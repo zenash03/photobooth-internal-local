@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Snap2Snap Cloud
 
-## Getting Started
+Multi-tenant SaaS for remotely managing photobooth machines.
 
-First, run the development server:
+This repository is a **pnpm workspace monorepo**. Phase 1 currently delivers workspace setup and the Next.js web application. API, gateway, worker, auth, payments, licensing, and device communication are not implemented yet.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Architecture
+
+| Area | Technology |
+| --- | --- |
+| Frontend | Next.js 16.5, React, TypeScript, Tailwind CSS |
+| UI (later) | shadcn/ui, Framer Motion |
+| Database (later) | Neon PostgreSQL, Prisma |
+| Auth (later) | Auth.js |
+| Storage (later) | MinIO |
+| Cache / queues (later) | Redis, BullMQ |
+| Device gateway (later) | Dedicated Node.js WebSocket process |
+| Payments (later) | Midtrans |
+| Deployment | Docker |
+
+## Repository layout
+
+```
+apps/
+  web/          Next.js control-plane UI
+  api/          HTTP API (placeholder)
+  gateway/      Device WebSocket gateway (placeholder)
+  worker/       Background jobs (placeholder)
+packages/
+  database/     Prisma / data access (placeholder)
+  contracts/    Shared types and DTOs (placeholder)
+  auth/         Authentication helpers (placeholder)
+  security/     Security utilities (placeholder)
+  storage/      Object storage client (placeholder)
+  shared/       Shared TypeScript config and common constants
+infrastructure/
+  docker/       Dockerfiles and Compose
+  monitoring/   Observability assets (placeholder)
+  deployment/   Deploy manifests (placeholder)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Responsibilities stay separated: `web` renders the UI, `api` owns HTTP, `gateway` owns device sockets, `worker` owns queues.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Prerequisites
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Node.js 22+
+- pnpm 9.15.4 (`packageManager` in the root `package.json`)
 
-## Learn More
+## Local development
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+pnpm install
+cp apps/web/.env.example apps/web/.env.local
+pnpm dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+pnpm typecheck
+pnpm lint
+```
 
-## Deploy on Vercel
+## Environment variables
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Templates:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `.env.example` — workspace-wide names
+- `apps/web/.env.example` — web app public URLs
+
+Copy an example file to `.env.local`. Do not commit secrets.
+
+## Docker
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml build
+docker compose -f infrastructure/docker/docker-compose.yml up
+```
+
+The web image uses Next.js `output: "standalone"`.

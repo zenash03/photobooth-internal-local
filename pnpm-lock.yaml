@@ -6,7 +6,13 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  apps/api: {}
+
+  apps/gateway: {}
+
+  apps/web:
     dependencies:
       next:
         specifier: 16.5.1
@@ -18,6 +24,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@snap2snap/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@tailwindcss/turbopack':
         specifier: 4.3.3
         version: 4.3.3
@@ -42,6 +51,20 @@ importers:
       typescript:
         specifier: ^5
         version: 5.9.3
+
+  apps/worker: {}
+
+  packages/auth: {}
+
+  packages/contracts: {}
+
+  packages/database: {}
+
+  packages/security: {}
+
+  packages/shared: {}
+
+  packages/storage: {}
 
 packages:
 
