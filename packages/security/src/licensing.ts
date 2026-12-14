@@ -1,0 +1,160 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  randomBytes,
+  sign,
+  verify,
+  type KeyObject,
+} from "node:crypto";
+
+
+// ---------------------------------------------------------------------------
+// Tokens and hashing
+// ---------------------------------------------------------------------------
+
+/** SHA-256 hex. Used for high-entropy secrets (license keys, session/device tokens), not passwords. */
+export function sha256(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+/** Random URL-safe token (default 32 bytes = 256 bits). */
+export function randomToken(bytes = 32): string {
+  return randomBytes(bytes).toString("base64url");
+}
+
+// ---------------------------------------------------------------------------
+// License keys: S2S-XXXXX-XXXXX-XXXXX-XXXXX (Crockford base32, 100 random bits)
+// ---------------------------------------------------------------------------
+
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const KEY_PREFIX = "S2S";
+const KEY_GROUPS = 4;
+const GROUP_LEN = 5;
+
+export function generateLicenseKey(): string {
+  const chars = KEY_GROUPS * GROUP_LEN; // 20 chars * 5 bits = 100 bits
+  const bytes = randomBytes(chars);
+  let body = "";
+  for (let i = 0; i < chars; i++) {
+    body += CROCKFORD[bytes[i]! & 31];
+  }
+  const groups: string[] = [];
+  for (let g = 0; g < KEY_GROUPS; g++) {
+    groups.push(body.slice(g * GROUP_LEN, (g + 1) * GROUP_LEN));
+  }
+  return [KEY_PREFIX, ...groups].join("-");
+}
+
+/**
+ * Canonical form used for hashing: upper case, no spaces/dashes, Crockford look-alikes mapped
+ * (O→0, I/L→1), so a key typed by hand still matches. Returns null when it cannot be a key.
+ */
+export function normalizeLicenseKey(input: string): string | null {
+  const cleaned = input
+    .toUpperCase()
+    .replace(/[\s-]/g, "")
+    .replace(/O/g, "0")
+    .replace(/[IL]/g, "1");
+  const body = cleaned.startsWith(KEY_PREFIX) ? cleaned.slice(KEY_PREFIX.length) : cleaned;
+  if (body.length !== KEY_GROUPS * GROUP_LEN) return null;
+  for (const ch of body) {
+    if (!CROCKFORD.includes(ch)) return null;
+  }
+  return KEY_PREFIX + body;
+}
+
+export function hashLicenseKey(key: string): string | null {
+  const normalized = normalizeLicenseKey(key);
+  return normalized ? sha256(normalized) : null;
+}
+
+/** Last group of the key, safe to show in lists ("…-7KQ2M"). */
+export function licenseKeyHint(key: string): string {
+  return key.slice(-GROUP_LEN);
+}
+
+
+// ---------------------------------------------------------------------------
+// License lease: a short-lived, Ed25519-signed statement the desktop app can verify offline.
+// Format: base64url(JSON payload) + "." + base64url(signature over the first part).
+// ---------------------------------------------------------------------------
+
+export type LicenseLeasePayload = {
+  v: 1;
+  licenseId: string;
+  deviceId: string;
+  organizationId: string;
+  hardwareId: string;
+  type: "LIFETIME" | "EXPIRING";
+  /** License end (ISO) for EXPIRING licenses, null for LIFETIME. */
+  licenseExpiresAt: string | null;
+  /** When this lease was issued (ISO). */
+  issuedAt: string;
+  /** The app may run offline until this time (ISO); renewed on every heartbeat. */
+  validUntil: string;
+};
+
+export function generateSigningKeyPair(): { privateKeyPem: string; publicKeyPem: string } {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  return {
+    privateKeyPem: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    publicKeyPem: publicKey.export({ type: "spki", format: "pem" }).toString(),
+  };
+}
+
+export function loadPrivateKey(pem: string): KeyObject {
+  return createPrivateKey(pem);
+}
+
+export function publicKeyPemFromPrivate(privateKey: KeyObject): string {
+  return createPublicKey(privateKey).export({ type: "spki", format: "pem" }).toString();
+}
+
+export function signLease(payload: LicenseLeasePayload, privateKey: KeyObject): string {
+  const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const signature = sign(null, Buffer.from(body, "utf8"), privateKey).toString("base64url");
+  return `${body}.${signature}`;
+}
+
+/** Reference verifier (what the desktop app should do). Returns the payload or null. */
+export function verifyLease(lease: string, publicKeyPem: string, now = new Date()): LicenseLeasePayload | null {
+  const [body, signature] = lease.split(".");
+  if (!body || !signature) return null;
+  const ok = verify(null, Buffer.from(body, "utf8"), createPublicKey(publicKeyPem), Buffer.from(signature, "base64url"));
+  if (!ok) return null;
+  const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as LicenseLeasePayload;
+  if (new Date(payload.validUntil) < now) return null;
+  if (payload.licenseExpiresAt && new Date(payload.licenseExpiresAt) < now) return null;
+  return payload;
+}
+
+// ---------------------------------------------------------------------------
+// Secrets at rest (e.g. owners' Midtrans server keys): AES-256-GCM.
+// Format: "v1:" + base64url(12-byte IV | 16-byte tag | ciphertext).
+// ---------------------------------------------------------------------------
+
+/** Parse a 32-byte key given as base64 (e.g. from `openssl rand -base64 32`). */
+export function parseSecretsKey(base64: string): Buffer {
+  const key = Buffer.from(base64, "base64");
+  if (key.length !== 32) throw new Error("Secrets key must be 32 bytes (base64)");
+  return key;
+}
+
+export function encryptSecret(plain: string, key: Buffer): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const ct = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  return `v1:${Buffer.concat([iv, cipher.getAuthTag(), ct]).toString("base64url")}`;
+}
+
+export function decryptSecret(sealed: string, key: Buffer): string {
+  if (!sealed.startsWith("v1:")) throw new Error("Unknown secret format");
+  const buf = Buffer.from(sealed.slice(3), "base64url");
+  const decipher = createDecipheriv("aes-256-gcm", key, buf.subarray(0, 12));
+  decipher.setAuthTag(buf.subarray(12, 28));
+  return Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString("utf8");
+}

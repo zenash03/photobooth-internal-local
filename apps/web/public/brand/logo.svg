@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" role="img" aria-label="Photobox">
+  <rect x="2" y="10" width="60" height="44" rx="12" fill="#E4572E"/>
+  <rect x="18" y="2" width="24" height="12" rx="4" fill="#E4572E"/>
+  <circle cx="32" cy="32" r="14" fill="#FFF8F0"/>
+  <circle cx="32" cy="32" r="7" fill="#E4572E"/>
+</svg>

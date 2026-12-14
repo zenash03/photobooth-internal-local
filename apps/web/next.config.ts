@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
     "@snap2snap/database",
     "@snap2snap/auth",
     "@snap2snap/security",
+    "@snap2snap/contracts",
   ],
   experimental: {
     agentFeedback: true,

@@ -1,10 +1,71 @@
+# Snap2Snap Cloud: Postgres + migrations/seed + web.
+#   cp infrastructure/docker/.env.example infrastructure/docker/.env
+#   node infrastructure/docker/gen-secrets.mjs
+#   docker compose -f infrastructure/docker/docker-compose.yml up -d --build
+# Open http://localhost:3000 (or WEB_PORT).
+name: snap2snap
+
 services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-snap2snap}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in infrastructure/docker/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-snap2snap}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Not published to the host. Uncomment to reach it with a local client (psql, Prisma Studio).
+    # ports:
+    #   - "127.0.0.1:5433:5432"
+
+  # One-shot: apply migrations and seed, then exit. `web` starts only if this succeeded.
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+      target: migrator
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-snap2snap}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-snap2snap}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   web:
     build:
       context: ../..
       dockerfile: infrastructure/docker/Dockerfile.web
+    restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"
     environment:
-      NEXT_PUBLIC_APP_URL: http://localhost:3000
-      NEXT_PUBLIC_API_URL: http://localhost:4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-snap2snap}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-snap2snap}
+      NEXT_PUBLIC_APP_URL: ${AUTH_URL:-http://localhost:3000}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET (run gen-secrets.mjs)}
+      # The address people open in the browser. https:// here also makes sign-in cookies secure.
+      AUTH_URL: ${AUTH_URL:-http://localhost:3000}
+      AUTH_TRUST_HOST: "true"
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
+      LICENSE_SIGNING_PRIVATE_KEY: ${LICENSE_SIGNING_PRIVATE_KEY:?Set LICENSE_SIGNING_PRIVATE_KEY (run gen-secrets.mjs)}
+      SECRETS_KEY: ${SECRETS_KEY:?Set SECRETS_KEY (run gen-secrets.mjs)}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_ENVIRONMENT: ${MIDTRANS_ENVIRONMENT:-sandbox}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      INTERNAL_SCHEDULER: "on"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:

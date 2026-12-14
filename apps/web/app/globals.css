@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Photobox brand, from the desktop app's default theme (photobooth-ps: src/theme/themes/default.ts). */
+@theme {
+  --color-cream: #fff8f0;
+  --color-cream-200: #f6ebdd;
+  --color-ink: #1f1a24;
+  --color-muted: #6b6472;
+  --color-line: #e9dfd3;
+  --color-brand: #e4572e;
+  --color-brand-600: #c94621;
+  --color-brand-50: #fdece5;
+  --color-accent: #2e86ab;
+  --color-accent-600: #236b8a;
+  --color-accent-50: #e3f1f7;
+  --color-ok: #2f9e6b;
+  --color-ok-50: #e3f4ec;
+  --color-warn: #e8a33d;
+  --color-warn-700: #9a5f0c;
+  --color-warn-50: #fdf2e0;
+  --color-bad: #c8323c;
+  --color-bad-50: #fbe6e7;
+
+  --font-sans: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-poppins), "Segoe UI", system-ui, sans-serif;
+
+  --radius-card: 16px;
+  --shadow-card: 0 1px 3px rgba(31, 26, 36, 0.08);
+  --shadow-lift: 0 6px 18px rgba(31, 26, 36, 0.12);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-cream);
+  color: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
 }
