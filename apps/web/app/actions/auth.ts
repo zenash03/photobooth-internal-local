@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 
 export type AuthFormState = {
   error?: string;
+  /** What the user typed (not the password), so the form keeps it after an error. */
+  values?: { email?: string; name?: string };
 };
 
 function formValue(formData: FormData, key: string): string {
@@ -22,18 +24,20 @@ export async function registerAction(
   const password = formValue(formData, "password");
   const name = formValue(formData, "name");
 
+  const values = { email, name };
   const result = await registerUser({ email, password, name });
   if (!result.ok) {
     if (result.error === "invalid_email") {
-      return { error: "Enter a valid email address." };
+      return { error: "Enter a valid email address.", values };
     }
     if (result.error === "invalid_password") {
       return {
         error:
           "Password must be 8–128 characters and include a letter and a number.",
+        values,
       };
     }
-    return { error: "An account with this email already exists." };
+    return { error: "An account with this email already exists.", values };
   }
 
   try {
@@ -44,7 +48,7 @@ export async function registerAction(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Invalid email or password." };
+      return { error: "Invalid email or password.", values };
     }
     throw error;
   }
@@ -67,7 +71,7 @@ export async function loginAction(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Invalid email or password." };
+      return { error: "Invalid email or password.", values: { email } };
     }
     throw error;
   }

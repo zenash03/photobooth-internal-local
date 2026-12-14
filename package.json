@@ -2,7 +2,7 @@
   "name": "snap2snap-cloud",
   "version": "0.1.0",
   "private": true,
-  "description": "Snap2Snap Cloud — multi-tenant SaaS for remotely managing photobooth machines",
+  "description": "Snap2Snap Cloud \u2014 multi-tenant SaaS for remotely managing photobooth machines",
   "scripts": {
     "dev": "pnpm --filter @snap2snap/web dev",
     "dev:web": "pnpm --filter @snap2snap/web dev",
@@ -11,13 +11,16 @@
     "typecheck": "pnpm --filter @snap2snap/database typecheck && pnpm --filter @snap2snap/security typecheck && pnpm --filter @snap2snap/auth typecheck && pnpm --filter @snap2snap/web typecheck",
     "typecheck:web": "pnpm --filter @snap2snap/web typecheck",
     "typecheck:database": "pnpm --filter @snap2snap/database typecheck",
-    "test": "pnpm --filter @snap2snap/auth test",
+    "test": "pnpm --filter @snap2snap/web test && pnpm --filter @snap2snap/auth test",
     "test:auth": "pnpm --filter @snap2snap/auth test",
     "db:generate": "pnpm --filter @snap2snap/database generate",
     "db:validate": "pnpm --filter @snap2snap/database validate",
     "db:migrate": "pnpm --filter @snap2snap/database migrate:dev",
     "db:migrate:deploy": "pnpm --filter @snap2snap/database migrate:deploy",
-    "db:ping": "pnpm --filter @snap2snap/database db:ping"
+    "db:ping": "pnpm --filter @snap2snap/database db:ping",
+    "test:web": "pnpm --filter @snap2snap/web test",
+    "db:seed": "pnpm --filter @snap2snap/database seed",
+    "demo:live": "pnpm --filter @snap2snap/database demo:live"
   },
   "engines": {
     "node": ">=22"

@@ -1,0 +1,241 @@
+# Device API (v1) — desktop app integration
+
+How the Photobox desktop app (`zenash03/photobooth-ps`) talks to Snap2Snap Cloud for licensing and health.
+Types and validation live in `packages/contracts/src/index.ts`; copy the types into the desktop app or share the package.
+
+Base URL: `https://<cloud-host>/api/device/v1`. All bodies are JSON. Errors look like:
+
+```json
+{ "error": { "code": "LICENSE_DISABLED", "message": "Human-readable text for the operator" } }
+```
+
+## Flow
+
+1. **First start / no token stored:** the operator types the license key in the staff panel → `POST /activate`.
+2. Store `deviceToken` in the Windows credential store, and the `lease` + `leasePublicKey` on disk.
+3. **Every 60 s** (`heartbeatIntervalSeconds`): `POST /heartbeat` with the hardware status. Replace the stored lease with the new one.
+4. **Before starting a guest session:** allow it only if the last known license status is `active` **and** the stored lease is valid (signature OK, `validUntil` in the future). A session already in progress is always allowed to finish.
+5. **Offline:** heartbeats fail → keep running on the stored lease. It is valid for 24 h after the last successful check-in (never past the license end date). After that, block new sessions and show "Connect to the internet to verify the license".
+
+Ideally this runs in the Electron main process (not the renderer), per the app's AGENTS.md rule 8.
+
+## `POST /activate`
+
+```json
+{
+  "licenseKey": "S2S-TT44J-Q8V9A-2QXDB-22GSH",
+  "hardwareId": "sha256 of Windows MachineGuid (stable per PC)",
+  "deviceName": "Booth Grand Indonesia",
+  "appVersion": "0.4.0",
+  "os": "Windows 11 Pro 23H2"
+}
+```
+
+The key is not case-sensitive and dashes/spaces are optional.
+
+`201` →
+
+```json
+{
+  "deviceId": "uuid",
+  "deviceToken": "secret — send as Authorization: Bearer <deviceToken>",
+  "license": { "status": "active", "type": "EXPIRING", "expiresAt": "2027-12-31T16:59:59.000Z", "message": null },
+  "lease": "<base64url payload>.<base64url Ed25519 signature>",
+  "leasePublicKey": "-----BEGIN PUBLIC KEY-----\n...",
+  "heartbeatIntervalSeconds": 60
+}
+```
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `BAD_REQUEST` | Body invalid |
+| 404 | `LICENSE_NOT_FOUND` | Wrong key |
+| 403 | `LICENSE_DISABLED` | Turned off by the provider (`message` has the reason) |
+| 403 | `LICENSE_EXPIRED` | Past its end date |
+| 409 | `LICENSE_IN_USE` | Already bound to a different PC; an admin must reset the binding |
+
+Activating again from the **same** PC (same `hardwareId`, e.g. after a reinstall) succeeds and issues a new token.
+
+## `POST /heartbeat`
+
+Header: `Authorization: Bearer <deviceToken>`
+
+```json
+{
+  "appVersion": "0.4.1",
+  "health": {
+    "agentConnected": true,
+    "agentVersion": "1.2.0",
+    "camera": { "state": "connected", "model": "Canon EOS 60D", "errorMessage": null },
+    "printer": { "state": "connected", "model": "DNP DS-RX1HS", "jobsQueued": 0, "mediaRemaining": 312, "mediaFormat": "6x4" },
+    "disk": { "freeBytes": 123456789, "totalBytes": 512000000000 },
+    "memory": { "usedBytes": 4000000000, "totalBytes": 16000000000 },
+    "cpuPercent": 12.5,
+    "activity": "idle",
+    "uptimeSeconds": 3600
+  }
+}
+```
+
+Every field in `health` is optional, but send what you have: the dashboard and notifications use it.
+
+| Reported | Raises |
+| --- | --- |
+| `camera.state` / `printer.state` becomes `disconnected` or `error` | Critical notification (with `errorMessage` as detail); "working again" when back to `connected` |
+| `printer.mediaRemaining` drops to 20 or less / to 0 | Warning "paper low" / critical "out of paper" |
+| `disk.freeBytes` drops under 5 GB | Warning "disk space low" |
+| No heartbeat for 3 minutes | Critical "booth offline"; "back online" on the next heartbeat |
+
+Send camera and printer state from the hardware agent's `DeviceStatus` as-is; omit a part you could not read (omitted parts never raise anything). `camera`/`printer` mirror the hardware agent's `DeviceStatus`
+(`state`: `disconnected | connecting | connected | error | unknown`).
+
+`200` →
+
+```json
+{
+  "serverTime": "2026-12-14T08:45:44.741Z",
+  "license": { "status": "disabled", "type": "LIFETIME", "expiresAt": null, "message": "Pembayaran tertunda" },
+  "lease": null,
+  "heartbeatIntervalSeconds": 60
+}
+```
+
+- `license.status` is `active`, `disabled` or `expired`. When it is not `active`, `lease` is `null`: finish the current session, then block new ones and show `license.message`.
+- `401 UNAUTHORIZED`: unknown token → go back to the activation screen.
+- `401 DEVICE_UNBOUND`: an admin moved the license to another PC → delete the stored token and lease, show the activation screen.
+
+## Verifying the lease offline
+
+`lease = base64url(JSON payload) + "." + base64url(signature)`; the signature is Ed25519 over the first part (as UTF-8 bytes).
+Node/Electron main process:
+
+```ts
+import { createPublicKey, verify } from "node:crypto";
+
+function verifyLease(lease: string, publicKeyPem: string, hardwareId: string): boolean {
+  const [body, sig] = lease.split(".");
+  if (!body || !sig) return false;
+  const ok = verify(null, Buffer.from(body), createPublicKey(publicKeyPem), Buffer.from(sig, "base64url"));
+  if (!ok) return false;
+  const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+  const now = Date.now();
+  return p.hardwareId === hardwareId && Date.parse(p.validUntil) > now &&
+    (p.licenseExpiresAt === null || Date.parse(p.licenseExpiresAt) > now);
+}
+```
+
+Embed the public key in the app build (from `pnpm --filter @snap2snap/web license:keygen`) rather than trusting the one in the activation response, so a fake server cannot issue leases.
+
+## `POST /logs`
+
+Header: `Authorization: Bearer <deviceToken>`. Send log lines and operational events in batches
+(at most 200 entries and 1 MB per request), for example every 10–30 s or as soon as an error happens.
+
+Queue entries on disk first and remove them only after a `200`: if the booth is offline, send the
+queue when it is back. Each entry has its own `id`, so resending a batch never stores it twice.
+
+```json
+{
+  "entries": [
+    {
+      "id": "6f1c2d3e-…",                // UUID made on the booth, unique per entry
+      "at": "2026-12-14T09:03:34.120Z",  // when it happened on the booth
+      "level": "error",                  // debug | info | warn | error | fatal
+      "source": "hardware-agent",        // optional: main | renderer | hardware-agent | …
+      "event": "print.failed",           // optional, see the table below
+      "code": "SPOOLER_ERROR",           // optional stable error code
+      "message": "Print job failed: spooler reported an error",
+      "sessionId": "sess-1010",          // optional: ties entries to one guest session
+      "frameId": "tpl-classic-strip",    // optional: template ref.id, on session.* and print.* events
+      "frameName": "Classic Strip",      // optional: template name as the owner sees it
+      "quantity": 2,                     // optional: sheets printed in this job (print.succeeded), default 1
+      "context": { "printer": "DNP DS-RX1HS", "jobId": "job-10" }  // optional, max 8 KB, no photos or personal data
+    }
+  ]
+}
+```
+
+`200` → `{ "accepted": 1, "duplicates": 0 }`. Errors as for the heartbeat (`401 UNAUTHORIZED`,
+`401 DEVICE_UNBOUND`, `400 BAD_REQUEST` with the failing field in `message`, `413` for a batch over 1 MB).
+
+### Events
+
+Send these from the places where they happen; the dashboard counts them ("Today": sessions, photos taken, prints, failure rates).
+
+**Frames:** put the selected template's `frameId` (`ref.id`) and `frameName` on `session.completed`,
+`print.succeeded` and `print.failed`, and the number of sheets in `quantity` on `print.succeeded`.
+The "Prints & frames" page and the "Most used frames" lists are built only from these fields.
+
+| `event` | When | Notification |
+| --- | --- | --- |
+| `app.started` | App launched | – |
+| `app.crashed` | Renderer/main process crashed (send on next start if needed) | Critical |
+| `session.started` / `session.completed` | Guest session begins / ends | – |
+| `capture.succeeded` / `capture.failed` | Each photo; failure with `code` such as `CAPTURE_TIMEOUT`, `CAMERA_BUSY` | Warning on failure |
+| `print.succeeded` / `print.failed` | Each print job; failure with `code` such as `SPOOLER_ERROR`, `PRINTER_OFFLINE`, `MEDIA_MISMATCH` | **Critical** on failure |
+
+Without an `event`, `level: "error"` raises a warning and `level: "fatal"` a critical notification.
+Repeats of the same problem on the same booth within 10 minutes are folded into one notification with
+a count (×3), so a broken printer does not flood the owner. Plain log lines are kept 14 days; session,
+capture and print events 400 days, because the revenue and print reports use them.
+
+## Payments (QRIS through Midtrans)
+
+The booth never talks to Midtrans and never holds a Midtrans key. It asks Cloud for a QR code; Cloud charges
+the right Midtrans account (the business's own, or the central Snap2Snap one, as set by staff) and tracks the result.
+Vouchers stay as they are: they need no call here.
+
+### `POST /payments`
+
+Start a payment when the guest picks a package. Requires `Authorization: Bearer <deviceToken>` and an active license.
+
+```json
+{ "reference": "sess-7f3a91c2-pay1", "amount": 35000, "description": "Paket 2 strip", "sessionId": "sess-7f3a91c2", "frameName": "Classic Strip" }
+```
+
+- `reference` (8–64 chars): **your** unique id for this attempt. Sending the same `reference` again returns the
+  same payment instead of a second QR code, so retry freely after a timeout. Use a new one for a new attempt.
+- `amount`: whole rupiah, 1,000–10,000,000.
+- `frameName` (optional): the frame the guest picked, shown in the revenue list.
+
+`201` response:
+
+```json
+{
+  "paymentId": "be639694-…", "orderId": "S2S-261214-7GFTIEP7L5", "status": "pending", "amount": 35000,
+  "qrString": "00020101021226…", "qrImageUrl": "https://api.midtrans.com/v2/qris/…/qr-code",
+  "expiresAt": "2026-12-14T09:40:26.000Z", "paidAt": null
+}
+```
+
+Draw the QR from `qrString` locally (any QR library), or show `qrImageUrl`. The QR expires after 10 minutes.
+
+### `GET /payments/{paymentId}`
+
+Poll every 2–3 s while the QR is on screen. Same body as above. `status` is one of:
+
+| `status` | Booth does |
+| --- | --- |
+| `pending` | Keep showing the QR |
+| `paid` | Start the session |
+| `expired` / `cancelled` / `failed` | Back to package selection (or offer a voucher) |
+| `refunded` | Only seen later, in reports |
+
+Cloud learns about the payment from Midtrans's notification and also asks Midtrans directly when you poll,
+so a lost notification does not leave the guest waiting.
+
+### `POST /payments/{paymentId}/cancel`
+
+The guest pressed "back" or the screen timed out. Returns the final payment. **If it comes back `paid`**
+(the guest paid at the last second), start the session anyway.
+
+### Errors
+
+| HTTP | `code` | Booth does |
+| --- | --- | --- |
+| 403 | `LICENSE_DISABLED` / `LICENSE_EXPIRED` | Same as heartbeat: no new sessions |
+| 503 | `PAYMENT_NOT_CONFIGURED` | Owner has not entered a Midtrans key yet: offer vouchers only |
+| 502 | `PAYMENT_PROVIDER_ERROR` | Midtrans refused or did not answer: "Try again", same `reference` |
+| 404 | `NOT_FOUND` | Payment id is not from this booth |
+
+Payments need the booth to be online; the offline lease covers vouchers only.

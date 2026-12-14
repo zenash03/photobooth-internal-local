@@ -8,14 +8,16 @@ datasource db {
 }
 
 model User {
-  id            String    @id @default(uuid()) @db.Uuid
-  email         String    @unique
-  name          String?
-  emailVerified DateTime?
-  image         String?
-  passwordHash  String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  name            String?
+  emailVerified   DateTime?
+  image           String?
+  passwordHash    String?
+  /// Snap2Snap staff: sees every tenant, generates licenses, turns them on/off.
+  isPlatformAdmin Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   memberships OrganizationMember[]
   accounts    Account[]
@@ -49,14 +51,28 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+/// A tenant: one photobox business with one or more photoboxes.
 model Organization {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String
-  slug      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                    String              @id @default(uuid()) @db.Uuid
+  name                  String
+  slug                  String              @unique
+  contactPhone          String?
+  /// Whose Midtrans account guests pay into (set by a platform admin).
+  paymentMode           PaymentMode         @default(OWN)
+  /// The tenant's own Midtrans server key, AES-256-GCM encrypted (used when paymentMode = OWN).
+  midtransServerKeyEnc  String?
+  midtransServerKeyHint String?
+  midtransEnvironment   MidtransEnvironment @default(SANDBOX)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
 
-  members OrganizationMember[]
+  members         OrganizationMember[]
+  licenses        License[]
+  photoboxes      Photobox[]
+  notifications   Notification[]
+  logs            DeviceLog[]
+  payments        Payment[]
+  licenseRequests LicenseRequest[]
 }
 
 enum OrganizationMemberRole {
@@ -67,11 +83,13 @@ enum OrganizationMemberRole {
 }
 
 model OrganizationMember {
-  id             String                  @id @default(uuid()) @db.Uuid
-  userId         String                  @db.Uuid
-  organizationId String                  @db.Uuid
-  role           OrganizationMemberRole
-  createdAt      DateTime                @default(now())
+  id                  String                 @id @default(uuid()) @db.Uuid
+  userId              String                 @db.Uuid
+  organizationId      String                 @db.Uuid
+  role                OrganizationMemberRole
+  /// Notifications created before this are shown as read for this member.
+  notificationsReadAt DateTime?
+  createdAt           DateTime               @default(now())
 
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -79,4 +97,272 @@ model OrganizationMember {
   @@unique([userId, organizationId])
   @@index([userId])
   @@index([organizationId])
+}
+
+// ---------------------------------------------------------------------------
+// Licenses and photoboxes (the desktop app installs)
+// ---------------------------------------------------------------------------
+
+enum LicenseType {
+  LIFETIME
+  EXPIRING
+}
+
+/// A license key for one photobox PC. The key itself is never stored, only its SHA-256.
+model License {
+  id             String      @id @default(uuid()) @db.Uuid
+  organizationId String      @db.Uuid
+  label          String
+  keyHash        String      @unique
+  keyHint        String
+  type           LicenseType
+  expiresAt      DateTime?
+  enabled        Boolean     @default(true)
+  disabledReason String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox     Photobox?
+  requests     LicenseRequest[]
+
+  @@index([organizationId])
+}
+
+enum LicenseRequestStatus {
+  PENDING
+  FULFILLED
+  DECLINED
+}
+
+/// A tenant asking the platform team for a license key (self sign-up flow).
+model LicenseRequest {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @db.Uuid
+  requestedById  String?              @db.Uuid
+  requestedBy    String
+  photoboxName   String
+  quantity       Int                  @default(1)
+  note           String?
+  status         LicenseRequestStatus @default(PENDING)
+  licenseId      String?              @db.Uuid
+  decisionNote   String?
+  decidedAt      DateTime?
+  createdAt      DateTime             @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  license      License?     @relation(fields: [licenseId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([organizationId])
+}
+
+enum ConnectionState {
+  ONLINE
+  OFFLINE
+}
+
+/// One photobox (a PC running the desktop app), bound to at most one license.
+model Photobox {
+  id                  String          @id @default(uuid()) @db.Uuid
+  organizationId      String          @db.Uuid
+  licenseId           String?         @unique @db.Uuid
+  name                String
+  location            String?
+  hardwareId          String
+  /// SHA-256 of the device token the desktop app authenticates with.
+  tokenHash           String?         @unique
+  appVersion          String?
+  os                  String?
+  activatedAt         DateTime        @default(now())
+  lastSeenAt          DateTime?
+  lastHealth          Json?
+  connectionState     ConnectionState @default(ONLINE)
+  connectionChangedAt DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  license       License?       @relation(fields: [licenseId], references: [id], onDelete: SetNull)
+  healthSamples HealthSample[]
+  notifications Notification[]
+  logs          DeviceLog[]
+  payments      Payment[]
+
+  @@index([organizationId])
+  @@index([lastSeenAt])
+}
+
+/// Heartbeat history, downsampled (every 5 minutes or on camera/printer change).
+model HealthSample {
+  id             String   @id @default(uuid()) @db.Uuid
+  photoboxId     String   @db.Uuid
+  recordedAt     DateTime @default(now())
+  cameraState    String?
+  printerState   String?
+  mediaRemaining Int?
+  diskFreeBytes  BigInt?
+  cpuPercent     Float?
+  memoryUsedPct  Float?
+  appVersion     String?
+  health         Json?
+
+  photobox Photobox @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+
+  @@index([photoboxId, recordedAt])
+}
+
+enum Severity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model Notification {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  photoboxId     String?  @db.Uuid
+  severity       Severity
+  /// Machine-readable kind, e.g. "photobox.offline", "printer.paper-low", "print.failed".
+  type           String
+  title          String
+  body           String?
+  /// Repeats with the same key within a short window are folded into one notification.
+  dedupeKey      String?
+  occurrences    Int      @default(1)
+  lastOccurredAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox     Photobox?    @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([photoboxId, createdAt])
+  @@index([dedupeKey, lastOccurredAt])
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+  FATAL
+}
+
+/// Log lines and events from the desktop app.
+model DeviceLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  photoboxId     String   @db.Uuid
+  /// The app's own id for the entry: resent batches are ignored.
+  clientId       String
+  level          LogLevel
+  source         String?
+  event          String?
+  code           String?
+  message        String
+  sessionId      String?
+  /// Frame (template) used, on session/print events.
+  frameId        String?
+  frameName      String?
+  /// Sheets printed, on print events.
+  quantity       Int?
+  context        Json?
+  at             DateTime
+  receivedAt     DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox     Photobox     @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+
+  @@unique([photoboxId, clientId])
+  @@index([organizationId, at])
+  @@index([photoboxId, at])
+  @@index([event, at])
+}
+
+// ---------------------------------------------------------------------------
+// Payments (Midtrans QRIS)
+// ---------------------------------------------------------------------------
+
+enum PaymentMode {
+  OWN
+  CENTRAL
+}
+
+enum MidtransEnvironment {
+  SANDBOX
+  PRODUCTION
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  EXPIRED
+  CANCELLED
+  FAILED
+  REFUNDED
+}
+
+model Payment {
+  id                    String              @id @default(uuid()) @db.Uuid
+  organizationId        String              @db.Uuid
+  photoboxId            String              @db.Uuid
+  orderId               String              @unique
+  clientReference       String
+  sessionId             String?
+  description           String?
+  frameName             String?
+  amount                Int
+  mode                  PaymentMode
+  environment           MidtransEnvironment
+  status                PaymentStatus       @default(PENDING)
+  paymentType           String              @default("qris")
+  acquirer              String?
+  issuer                String?
+  midtransTransactionId String?
+  qrString              String?
+  qrImageUrl            String?
+  expiresAt             DateTime?
+  paidAt                DateTime?
+  lastCheckedAt         DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox     Photobox       @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+  events       PaymentEvent[]
+
+  @@unique([photoboxId, clientReference], name: "photoboxId_clientReference")
+  @@index([organizationId, createdAt])
+  @@index([photoboxId, createdAt])
+  @@index([status, createdAt])
+}
+
+model PaymentEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  paymentId      String   @db.Uuid
+  source         String
+  midtransStatus String?
+  raw            Json?
+  createdAt      DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+}
+
+/// Who changed what (licenses, settings, members).
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  actorUserId    String?  @db.Uuid
+  actorEmail     String?
+  organizationId String?  @db.Uuid
+  action         String
+  targetType     String
+  targetId       String
+  details        Json?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([targetType, targetId])
 }

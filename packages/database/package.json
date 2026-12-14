@@ -13,15 +13,21 @@
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "db:ping": "tsx src/ping.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "seed": "tsx prisma/seed.ts",
+    "demo:live": "tsx prisma/demo-live.ts"
   },
   "dependencies": {
     "@prisma/adapter-neon": "7.4.2",
+    "@prisma/adapter-pg": "7.4.2",
     "@prisma/client": "7.4.2",
-    "dotenv": "^17.2.3"
+    "dotenv": "^17.2.3",
+    "pg": "^8"
   },
   "devDependencies": {
+    "@snap2snap/security": "workspace:*",
     "@types/node": "^22",
+    "@types/pg": "^8.23.1",
     "prisma": "7.4.2",
     "tsx": "^4.21.0",
     "typescript": "^5"

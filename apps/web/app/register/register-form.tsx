@@ -1,65 +1,35 @@
 "use client";
 
-import { registerAction } from "@/app/actions/auth";
+import Link from "next/link";
 import { useActionState } from "react";
+import { registerAction } from "@/app/actions/auth";
+import { Button, Field, FormError, inputClass } from "@/components/ui";
 
 export function RegisterForm() {
   const [state, formAction, pending] = useActionState(registerAction, {});
 
   return (
-    <div className="flex flex-col gap-6">
-      {state.error ? (
-        <p className="text-sm text-red-600" role="alert">
-          {state.error}
-        </p>
-      ) : null}
-      <form action={formAction} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-          Name
-          <input
-            autoComplete="name"
-            className="rounded-lg border border-zinc-200 px-3 py-2 text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50"
-            name="name"
-            type="text"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-          Email
-          <input
-            autoComplete="email"
-            className="rounded-lg border border-zinc-200 px-3 py-2 text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50"
-            name="email"
-            required
-            type="email"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-          Password
-          <input
-            autoComplete="new-password"
-            className="rounded-lg border border-zinc-200 px-3 py-2 text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50"
-            minLength={8}
-            name="password"
-            required
-            type="password"
-          />
-        </label>
-        <p className="text-xs text-zinc-500">
-          At least 8 characters, including a letter and a number.
-        </p>
-        <button
-          className="rounded-lg bg-zinc-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-950"
-          disabled={pending}
-          type="submit"
-        >
+    <div className="flex flex-col gap-5">
+      <FormError message={state.error} />
+      <form action={formAction} key={JSON.stringify(state.values ?? {})} className="flex flex-col gap-4">
+        <Field label="Your name">
+          <input autoComplete="name" className={inputClass} name="name" type="text" defaultValue={state.values?.name} />
+        </Field>
+        <Field label="Email">
+          <input autoComplete="email" className={inputClass} name="email" required type="email" defaultValue={state.values?.email} />
+        </Field>
+        <Field label="Password" hint="At least 8 characters, including a letter and a number.">
+          <input autoComplete="new-password" className={inputClass} minLength={8} name="password" required type="password" />
+        </Field>
+        <Button disabled={pending} type="submit" className="mt-1 py-2.5">
           {pending ? "Creating account…" : "Create account"}
-        </button>
+        </Button>
       </form>
-      <p className="text-sm text-zinc-500">
+      <p className="text-sm text-muted">
         Already have an account?{" "}
-        <a className="underline" href="/login">
+        <Link className="font-semibold text-brand-600 hover:underline" href="/login">
           Sign in
-        </a>
+        </Link>
       </p>
     </div>
   );

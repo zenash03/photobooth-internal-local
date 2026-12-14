@@ -1,18 +1,16 @@
-import { DashboardScreen } from "@/app/dashboard/dashboard-screen";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { homePath, requireViewer } from "@/lib/server/tenant";
 
+/** After sign-in: go to the first business, the platform admin area, or onboarding. */
 export default function DashboardPage() {
   return (
-    <Suspense fallback={<DashboardLoadingFallback />}>
-      <DashboardScreen />
+    <Suspense fallback={<p className="p-10 text-center text-sm text-muted">Loading…</p>}>
+      <Redirect />
     </Suspense>
   );
 }
 
-function DashboardLoadingFallback() {
-  return (
-    <div className="flex flex-1 items-center justify-center bg-zinc-50 px-6 font-sans dark:bg-black">
-      <p className="text-sm text-zinc-500">Loading dashboard…</p>
-    </div>
-  );
+async function Redirect(): Promise<null> {
+  redirect(homePath(await requireViewer()));
 }
