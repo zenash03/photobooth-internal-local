@@ -62,7 +62,7 @@ Responsibilities stay separated: `web` renders the UI, `api` owns HTTP, `gateway
 ## Local development
 
 ```bash
-pnpm install
+pnpm install                        # also generates the Prisma client
 cp .env.example .env.local          # then fill DATABASE_URL and AUTH_SECRET
 pnpm --filter @snap2snap/web keygen # prints LICENSE_SIGNING_PRIVATE_KEY and SECRETS_KEY for .env.local
 pnpm db:migrate
@@ -71,6 +71,8 @@ pnpm dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+If you see `Can't resolve './generated/prisma/client'`, run `pnpm db:generate` (the generated client is not in git). Run it again after pulling schema changes; Prisma 7's `migrate` no longer does it for you.
 
 `DATABASE_URL` can be a Neon URL (uses the Neon driver) or any other Postgres URL such as a local one (uses `pg`).
 
