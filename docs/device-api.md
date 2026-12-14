@@ -1,0 +1,118 @@
+# Device API (v1) — desktop app integration
+
+How the Photobox desktop app (`zenash03/photobooth-ps`) talks to Snap2Snap Cloud for licensing and health.
+Types and validation live in `packages/contracts/src/index.ts`; copy the types into the desktop app or share the package.
+
+Base URL: `https://<cloud-host>/api/device/v1`. All bodies are JSON. Errors look like:
+
+```json
+{ "error": { "code": "LICENSE_DISABLED", "message": "Human-readable text for the operator" } }
+```
+
+## Flow
+
+1. **First start / no token stored:** the operator types the license key in the staff panel → `POST /activate`.
+2. Store `deviceToken` in the Windows credential store, and the `lease` + `leasePublicKey` on disk.
+3. **Every 60 s** (`heartbeatIntervalSeconds`): `POST /heartbeat` with the hardware status. Replace the stored lease with the new one.
+4. **Before starting a guest session:** allow it only if the last known license status is `active` **and** the stored lease is valid (signature OK, `validUntil` in the future). A session already in progress is always allowed to finish.
+5. **Offline:** heartbeats fail → keep running on the stored lease. It is valid for 24 h after the last successful check-in (never past the license end date). After that, block new sessions and show "Connect to the internet to verify the license".
+
+Ideally this runs in the Electron main process (not the renderer), per the app's AGENTS.md rule 8.
+
+## `POST /activate`
+
+```json
+{
+  "licenseKey": "S2S-TT44J-Q8V9A-2QXDB-22GSH",
+  "hardwareId": "sha256 of Windows MachineGuid (stable per PC)",
+  "deviceName": "Booth Grand Indonesia",
+  "appVersion": "0.4.0",
+  "os": "Windows 11 Pro 23H2"
+}
+```
+
+The key is not case-sensitive and dashes/spaces are optional.
+
+`201` →
+
+```json
+{
+  "deviceId": "uuid",
+  "deviceToken": "secret — send as Authorization: Bearer <deviceToken>",
+  "license": { "status": "active", "type": "EXPIRING", "expiresAt": "2027-12-31T16:59:59.000Z", "message": null },
+  "lease": "<base64url payload>.<base64url Ed25519 signature>",
+  "leasePublicKey": "-----BEGIN PUBLIC KEY-----\n...",
+  "heartbeatIntervalSeconds": 60
+}
+```
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `BAD_REQUEST` | Body invalid |
+| 404 | `LICENSE_NOT_FOUND` | Wrong key |
+| 403 | `LICENSE_DISABLED` | Turned off by the provider (`message` has the reason) |
+| 403 | `LICENSE_EXPIRED` | Past its end date |
+| 409 | `LICENSE_IN_USE` | Already bound to a different PC; an admin must reset the binding |
+
+Activating again from the **same** PC (same `hardwareId`, e.g. after a reinstall) succeeds and issues a new token.
+
+## `POST /heartbeat`
+
+Header: `Authorization: Bearer <deviceToken>`
+
+```json
+{
+  "appVersion": "0.4.1",
+  "health": {
+    "agentConnected": true,
+    "agentVersion": "1.2.0",
+    "camera": { "state": "connected", "model": "Canon EOS 60D", "errorMessage": null },
+    "printer": { "state": "connected", "model": "DNP DS-RX1HS", "jobsQueued": 0, "mediaRemaining": 312, "mediaFormat": "6x4" },
+    "disk": { "freeBytes": 123456789, "totalBytes": 512000000000 },
+    "memory": { "usedBytes": 4000000000, "totalBytes": 16000000000 },
+    "cpuPercent": 12.5,
+    "activity": "idle",
+    "uptimeSeconds": 3600
+  }
+}
+```
+
+Every field in `health` is optional. `camera`/`printer` mirror the hardware agent's `DeviceStatus`
+(`state`: `disconnected | connecting | connected | error | unknown`).
+
+`200` →
+
+```json
+{
+  "serverTime": "2026-12-14T08:45:44.741Z",
+  "license": { "status": "disabled", "type": "LIFETIME", "expiresAt": null, "message": "Pembayaran tertunda" },
+  "lease": null,
+  "heartbeatIntervalSeconds": 60
+}
+```
+
+- `license.status` is `active`, `disabled` or `expired`. When it is not `active`, `lease` is `null`: finish the current session, then block new ones and show `license.message`.
+- `401 UNAUTHORIZED`: unknown token → go back to the activation screen.
+- `401 DEVICE_UNBOUND`: an admin moved the license to another PC → delete the stored token and lease, show the activation screen.
+
+## Verifying the lease offline
+
+`lease = base64url(JSON payload) + "." + base64url(signature)`; the signature is Ed25519 over the first part (as UTF-8 bytes).
+Node/Electron main process:
+
+```ts
+import { createPublicKey, verify } from "node:crypto";
+
+function verifyLease(lease: string, publicKeyPem: string, hardwareId: string): boolean {
+  const [body, sig] = lease.split(".");
+  if (!body || !sig) return false;
+  const ok = verify(null, Buffer.from(body), createPublicKey(publicKeyPem), Buffer.from(sig, "base64url"));
+  if (!ok) return false;
+  const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+  const now = Date.now();
+  return p.hardwareId === hardwareId && Date.parse(p.validUntil) > now &&
+    (p.licenseExpiresAt === null || Date.parse(p.licenseExpiresAt) > now);
+}
+```
+
+Embed the public key in the app build (from `pnpm --filter @snap2snap/web license:keygen`) rather than trusting the one in the activation response, so a fake server cannot issue leases.

@@ -10,3 +10,4 @@
 **/*.md
 !README.md
 **/infrastructure/docker/data
+**/src/generated

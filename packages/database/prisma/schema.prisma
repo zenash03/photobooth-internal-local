@@ -1,0 +1,130 @@
+// Snap2Snap Cloud — control-plane database.
+// Phase 1: organizations (B2B customers), users, web sessions, licenses, devices, audit log.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN // our team: sees and manages everything
+  OWNER // B2B customer: sees only their own organization
+}
+
+enum PaymentMode {
+  OWN     // guests pay into the owner's own Midtrans account
+  CENTRAL // guests pay into our Midtrans account; we settle to the owner
+}
+
+enum LicenseType {
+  LIFETIME
+  EXPIRING
+}
+
+/// A B2B customer (photobooth business). Owners log in under it; its booths and licenses belong to it.
+model Organization {
+  id           String      @id @default(uuid())
+  name         String
+  contactEmail String?
+  contactPhone String?
+  paymentMode  PaymentMode @default(OWN)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  users    User[]
+  licenses License[]
+  devices  Device[]
+}
+
+model User {
+  id             String        @id @default(uuid())
+  email          String        @unique
+  name           String
+  passwordHash   String
+  role           Role
+  organizationId String? // null for ADMIN
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  isActive       Boolean       @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  sessions Session[]
+
+  @@index([organizationId])
+}
+
+/// Web login session. The cookie holds a random token; only its SHA-256 is stored.
+model Session {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// A license key for one booth PC. The plain key is shown once at creation; only its SHA-256 is stored.
+model License {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  label          String // e.g. "Booth Mall Taman Anggrek"
+  keyHash        String       @unique
+  keyHint        String // last group of the key, for recognising it in lists
+  type           LicenseType
+  expiresAt      DateTime? // required when type = EXPIRING
+  enabled        Boolean      @default(true)
+  disabledReason String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  /// The PC this license is currently bound to (one PC per license).
+  device Device?
+
+  @@index([organizationId])
+}
+
+/// A booth PC running the desktop app. Created when a license is first activated on it.
+model Device {
+  id              String       @id @default(uuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  licenseId       String?      @unique // null after an admin resets the binding
+  license         License?     @relation(fields: [licenseId], references: [id], onDelete: SetNull)
+  name            String
+  hardwareId      String
+  tokenHash       String?      @unique // device API token (SHA-256)
+  appVersion      String?
+  os              String?
+  activatedAt     DateTime     @default(now())
+  lastSeenAt      DateTime?
+  lastHealth      Json? // latest heartbeat payload (camera, printer, disk, ...)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([organizationId])
+  @@index([hardwareId])
+}
+
+/// Who changed what (license toggles, extensions, binding resets, owner creation).
+model AuditLog {
+  id             String   @id @default(uuid())
+  actorUserId    String?
+  actorEmail     String?
+  organizationId String?
+  action         String // e.g. "license.disable"
+  targetType     String // e.g. "License"
+  targetId       String
+  details        Json?
+  createdAt      DateTime @default(now())
+
+  @@index([targetType, targetId])
+  @@index([organizationId])
+}

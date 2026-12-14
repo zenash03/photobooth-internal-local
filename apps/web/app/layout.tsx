@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Snap2Snap Cloud",
-  description: "Remote management platform for photobooth machines",
+  description: "License, health and payment management for Snap2Snap photobooths",
 };
 
 export default function RootLayout({

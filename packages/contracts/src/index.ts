@@ -1,1 +1,116 @@
-export {};
+/**
+ * Device API contract (v1): what the photobooth desktop app sends to Snap2Snap Cloud and gets back.
+ * Shared by the web app (validation) and, later, the desktop app (types).
+ */
+import { z } from "zod";
+
+export const DEVICE_API_VERSION = 1 as const;
+
+/** How often the desktop app should send a heartbeat. */
+export const HEARTBEAT_INTERVAL_SECONDS = 60;
+
+/** How long the desktop app may keep running without reaching the server. */
+export const OFFLINE_GRACE_HOURS = 24;
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+export const DEVICE_ERROR_CODES = [
+  "BAD_REQUEST",
+  "UNAUTHORIZED", // missing/unknown device token
+  "LICENSE_NOT_FOUND",
+  "LICENSE_DISABLED",
+  "LICENSE_EXPIRED",
+  "LICENSE_IN_USE", // already bound to another PC
+  "DEVICE_UNBOUND", // an admin reset the binding; activate again
+  "SERVER_MISCONFIGURED",
+] as const;
+export type DeviceErrorCode = (typeof DEVICE_ERROR_CODES)[number];
+
+export type DeviceApiError = { error: { code: DeviceErrorCode; message: string } };
+
+// ---------------------------------------------------------------------------
+// Health (mirrors the desktop app's hardware-agent HardwareStatus/DeviceStatus)
+// ---------------------------------------------------------------------------
+
+const deviceConnectionState = z.enum(["disconnected", "connecting", "connected", "error", "unknown"]);
+
+const hardwareDeviceStatus = z.object({
+  state: deviceConnectionState,
+  model: z.string().max(200).nullable().optional(),
+  errorMessage: z.string().max(1000).nullable().optional(),
+});
+
+export const healthSchema = z.object({
+  agentConnected: z.boolean().optional(),
+  agentVersion: z.string().max(64).optional(),
+  camera: hardwareDeviceStatus.optional(),
+  printer: hardwareDeviceStatus
+    .extend({
+      jobsQueued: z.number().int().min(0).optional(),
+      mediaRemaining: z.number().int().min(0).nullable().optional(),
+      mediaFormat: z.string().max(50).nullable().optional(),
+    })
+    .optional(),
+  disk: z.object({ freeBytes: z.number().min(0), totalBytes: z.number().min(0).optional() }).optional(),
+  memory: z.object({ usedBytes: z.number().min(0), totalBytes: z.number().min(0) }).optional(),
+  cpuPercent: z.number().min(0).max(100).optional(),
+  /** What the booth is doing right now, e.g. "idle", "in-session", "printing". */
+  activity: z.string().max(50).optional(),
+  uptimeSeconds: z.number().min(0).optional(),
+});
+export type DeviceHealth = z.infer<typeof healthSchema>;
+
+// ---------------------------------------------------------------------------
+// POST /api/device/v1/activate
+// ---------------------------------------------------------------------------
+
+export const activateRequestSchema = z.object({
+  licenseKey: z.string().min(10).max(64),
+  /** Stable per-PC id (e.g. Windows MachineGuid hashed by the app). */
+  hardwareId: z.string().min(8).max(200),
+  deviceName: z.string().min(1).max(100).optional(),
+  appVersion: z.string().max(64).optional(),
+  os: z.string().max(100).optional(),
+});
+export type ActivateRequest = z.infer<typeof activateRequestSchema>;
+
+export type LicenseStatus = "active" | "disabled" | "expired";
+
+export type LicenseState = {
+  status: LicenseStatus;
+  type: "LIFETIME" | "EXPIRING";
+  expiresAt: string | null;
+  /** Shown to the operator when status is not "active". */
+  message: string | null;
+};
+
+export type ActivateResponse = {
+  deviceId: string;
+  /** Secret for later calls: `Authorization: Bearer <deviceToken>`. Store it in the OS credential store. */
+  deviceToken: string;
+  license: LicenseState;
+  /** Ed25519-signed lease, verifiable offline with the public key below. */
+  lease: string;
+  leasePublicKey: string;
+  heartbeatIntervalSeconds: number;
+};
+
+// ---------------------------------------------------------------------------
+// POST /api/device/v1/heartbeat   (Authorization: Bearer <deviceToken>)
+// ---------------------------------------------------------------------------
+
+export const heartbeatRequestSchema = z.object({
+  appVersion: z.string().max(64).optional(),
+  health: healthSchema.optional(),
+});
+export type HeartbeatRequest = z.infer<typeof heartbeatRequestSchema>;
+
+export type HeartbeatResponse = {
+  serverTime: string;
+  license: LicenseState;
+  /** Fresh lease while the license is active; null when disabled/expired (the app must stop new sessions). */
+  lease: string | null;
+  heartbeatIntervalSeconds: number;
+};

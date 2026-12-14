@@ -9,6 +9,7 @@ const workspaceRoot = path.join(
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  transpilePackages: ["@snap2snap/database", "@snap2snap/security", "@snap2snap/contracts"],
   outputFileTracingRoot: workspaceRoot,
   experimental: {
     agentFeedback: true,

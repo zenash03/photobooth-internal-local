@@ -8,8 +8,13 @@
     "dev:web": "pnpm --filter @snap2snap/web dev",
     "lint": "pnpm --filter @snap2snap/web lint",
     "lint:web": "pnpm --filter @snap2snap/web lint",
-    "typecheck": "pnpm --filter @snap2snap/web typecheck",
-    "typecheck:web": "pnpm --filter @snap2snap/web typecheck"
+    "typecheck": "pnpm --filter @snap2snap/web --filter @snap2snap/database --filter @snap2snap/security --filter @snap2snap/contracts typecheck",
+    "typecheck:web": "pnpm --filter @snap2snap/web typecheck",
+    "build": "pnpm --filter @snap2snap/web build",
+    "db:generate": "pnpm --filter @snap2snap/database generate",
+    "db:migrate": "pnpm --filter @snap2snap/database migrate:dev",
+    "db:deploy": "pnpm --filter @snap2snap/database migrate:deploy",
+    "db:seed": "pnpm --filter @snap2snap/database seed"
   },
   "engines": {
     "node": ">=22"
