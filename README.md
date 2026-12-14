@@ -127,11 +127,76 @@ Templates:
 
 Copy an example file to `.env.local`. Do not commit secrets.
 
+## Demo accounts
+
+Set `SEED_DEMO=true` (in `packages/database/.env`, or `infrastructure/docker/.env` for Docker) and run the seed to get dummy data:
+
+| Account | Role | Password |
+| --- | --- | --- |
+| `SEED_ADMIN_EMAIL` (e.g. `admin@example.com`) | Admin | `SEED_ADMIN_PASSWORD` |
+| `admin2@demo.test` | Admin | `SEED_DEMO_PASSWORD` (default `demo-password-123`) |
+| `owner@demo.test` | Owner of "Demo Foto Studio" (own Midtrans account) | `SEED_DEMO_PASSWORD` |
+| `owner2@demo.test` | Owner of "Demo Event Booth" (central Midtrans account) | `SEED_DEMO_PASSWORD` |
+
+Each owner gets two licenses (one lifetime, one expiring in 30 days). Their keys are printed once, when they are created
+(`docker compose ... logs migrate`); the database keeps only hashes. The seed is safe to run again: existing rows are kept.
+Do not enable `SEED_DEMO` on a real deployment.
+
 ## Docker
 
+Runs Postgres, a one-shot `migrate` step (migrations + seed) and the web app. Needs Docker with Compose v2.
+
+1. Create the settings file and fill in the passwords:
+
 ```bash
-docker compose -f infrastructure/docker/docker-compose.yml build
-docker compose -f infrastructure/docker/docker-compose.yml up
+cp infrastructure/docker/.env.example infrastructure/docker/.env
 ```
 
-The web image uses Next.js `output: "standalone"`. Pass `DATABASE_URL`, `LICENSE_SIGNING_PRIVATE_KEY`, `SECRETS_KEY` and the Midtrans variables at runtime and run `pnpm db:deploy` against the database before starting a new version.
+2. Generate the two secrets into that file (only fills empty values, never overwrites):
+
+```bash
+node infrastructure/docker/gen-secrets.mjs
+```
+
+Without Node installed:
+
+```bash
+docker run --rm -v "$PWD/infrastructure/docker:/w" node:22-alpine node /w/gen-secrets.mjs /w/.env
+```
+
+3. Build and start:
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml up -d --build
+```
+
+4. Open [http://localhost:3000](http://localhost:3000). With `SEED_DEMO=true`, the demo license keys are in:
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml logs migrate
+```
+
+Useful commands:
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml ps
+```
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml logs -f web
+```
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml down
+```
+
+`down` keeps the database (volume `snap2snap_db-data`); `down -v` deletes it. After pulling new code, run `up -d --build` again: the
+`migrate` step applies new migrations before the web app starts.
+
+Notes:
+
+- Back up `infrastructure/docker/.env`. Losing `LICENSE_SIGNING_PRIVATE_KEY` makes booths re-verify (they recover on the next heartbeat); losing `SECRETS_KEY` means owners must re-enter their Midtrans keys.
+- `COOKIE_SECURE=false` lets you sign in over plain `http://` (localhost or another PC on the LAN). On a real server put HTTPS in front (Caddy, Nginx, Cloudflare Tunnel), set `COOKIE_SECURE=true`, and set `PUBLIC_BASE_URL` to the https address so Midtrans can reach `/api/midtrans/notification`.
+- The database port is not published. To open it with a local client, uncomment `ports` under `db` in `docker-compose.yml`.
+- `GET /api/health` reports whether the app can reach the database; the web container's health check uses it.
+- Images can also be built on their own: `docker build -f infrastructure/docker/Dockerfile.web .` (web) and `--target migrator` (migrations).

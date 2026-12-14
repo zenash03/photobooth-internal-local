@@ -15,6 +15,16 @@ export type CurrentUser = {
   organizationName: string | null;
 };
 
+/**
+ * Secure cookies are only sent over https. On by default in production; set COOKIE_SECURE=false
+ * to sign in over plain http (local Docker, LAN). Behind an https proxy keep it on.
+ */
+function cookieSecure(): boolean {
+  const v = process.env["COOKIE_SECURE"];
+  if (v === "true" || v === "false") return v === "true";
+  return process.env.NODE_ENV === "production";
+}
+
 export async function createSession(userId: string): Promise<void> {
   const token = randomToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 86400_000);
@@ -23,7 +33,7 @@ export async function createSession(userId: string): Promise<void> {
   await db.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(),
     sameSite: "lax",
     path: "/",
     expires: expiresAt,
