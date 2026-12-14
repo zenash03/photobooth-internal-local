@@ -2,7 +2,7 @@
 
 Multi-tenant SaaS for remotely managing photobooth machines.
 
-This repository is a **pnpm workspace monorepo**. Phase 1 currently delivers workspace setup, the Next.js web application, and the Neon/Prisma database package. API, gateway, worker, auth, payments, licensing, and device communication are not implemented yet.
+This repository is a **pnpm workspace monorepo**. Phase 1 currently delivers workspace setup, the Next.js web application, Neon/Prisma, and Auth.js authentication. API, gateway, worker, payments, licensing, and device communication are not implemented yet.
 
 ## Architecture
 
@@ -11,7 +11,7 @@ This repository is a **pnpm workspace monorepo**. Phase 1 currently delivers wor
 | Frontend | Next.js 16.5, React, TypeScript, Tailwind CSS |
 | UI (later) | shadcn/ui, Framer Motion |
 | Database | Neon PostgreSQL, Prisma 7 |
-| Auth (later) | Auth.js |
+| Auth | Auth.js (JWT sessions, Prisma adapter, Argon2id) |
 | Storage (later) | MinIO |
 | Cache / queues (later) | Redis, BullMQ |
 | Device gateway (later) | Dedicated Node.js WebSocket process |
@@ -29,8 +29,8 @@ apps/
 packages/
   database/     Prisma schema, migrations, Neon client
   contracts/    Shared types and DTOs (placeholder)
-  auth/         Authentication helpers (placeholder)
-  security/     Security utilities (placeholder)
+  auth/         Registration and credentials verification
+  security/     Argon2id password hashing
   storage/      Object storage client (placeholder)
   shared/       Shared TypeScript config and common constants
 infrastructure/
@@ -60,16 +60,26 @@ Open [http://localhost:3000](http://localhost:3000).
 pnpm db:generate
 pnpm db:migrate
 pnpm db:ping
+pnpm test
 pnpm typecheck
 pnpm lint
 ```
+
+Sign-in: [http://localhost:3000/login](http://localhost:3000/login).  
+Dashboard (authenticated): [http://localhost:3000/dashboard](http://localhost:3000/dashboard).
 
 ## Environment variables
 
 Templates:
 
-- `.env.example` — workspace-wide names, including Neon `DATABASE_URL` (pooled) and `DIRECT_URL` (migrations)
+- `.env.example` — workspace-wide names, including Neon `DATABASE_URL` / `DIRECT_URL` and Auth.js `AUTH_SECRET`, `AUTH_URL`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`
 - `apps/web/.env.example` — web app public URLs
+
+Email verification is **not** sent. `User.emailVerified` exists for later mail delivery. Production should require verified email once a mailer is in place.
+
+Login rate limiting is **not** implemented. Redis is not installed yet; do not treat in-process counters as production protection.
+
+Google OAuth callback URL: `http://localhost:3000/api/auth/callback/google`.
 
 Copy an example file to `.env.local`. Do not commit secrets.
 

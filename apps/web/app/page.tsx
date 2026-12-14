@@ -16,6 +16,17 @@ export default function Home() {
           monorepo.
         </p>
         <p className="font-mono text-sm text-zinc-500">{publicEnv.appUrl}</p>
+        <nav className="flex gap-4 text-sm font-medium">
+          <a className="underline" href="/login">
+            Sign in
+          </a>
+          <a className="underline" href="/register">
+            Create account
+          </a>
+          <a className="underline" href="/dashboard">
+            Dashboard
+          </a>
+        </nav>
       </main>
     </div>
   );
