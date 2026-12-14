@@ -10,8 +10,8 @@ This repository is a **pnpm workspace monorepo**. Everything currently runs in t
 | --- | --- | --- |
 | 1 | Login (admin / owner), owners, license keys (generate, lifetime or expiry date, on/off, reset PC binding), device activation + heartbeat, booth list | **Done** |
 | 2 | Booth health history (24 h availability, prints left), offline detection, in-app notifications for offline/online and camera, printer, paper and disk problems | **Done** |
-| 3 | Logs from the desktop app, notifications for errors and failed capture/print | Next |
-| 4 | Midtrans QRIS payments (owner's own account or central account), payment reports | Planned |
+| 3 | Logs and events from the desktop app (14 days), notifications for failed capture/print, errors and crashes (repeats folded), today's sessions/photos/prints with failure rates | **Done** |
+| 4 | Midtrans QRIS payments (owner's own account or central account), payment reports | Next |
 
 Users: **Admin** (our team, sees everything) and **Owner** (a B2B customer, sees only their own booths and licenses).
 Desktop app integration: [docs/device-api.md](docs/device-api.md).
@@ -106,8 +106,8 @@ pnpm --filter @snap2snap/web test
 ## Monitoring
 
 - A booth counts as **offline** after 3 minutes without a heartbeat. A sweep runs every 60 s inside the Next.js server (`apps/web/instrumentation.ts`); it is idempotent, so several instances are fine. On serverless hosting set `INTERNAL_SCHEDULER=off` and call `POST /api/cron/sweep` every minute with `Authorization: Bearer $CRON_SECRET` (`?prune=1` once an hour).
-- Health history is stored every 5 minutes per booth (and whenever camera/printer state changes) and kept 30 days; notifications are kept 90 days.
-- Notification rules live in `apps/web/lib/server/monitoring/rules.ts` (paper low at 20 prints, disk low under 5 GB).
+- Health history is stored every 5 minutes per booth (and whenever camera/printer state changes) and kept 30 days; device logs 14 days; notifications 90 days.
+- Notification rules live in `apps/web/lib/server/monitoring/rules.ts` (health: paper low at 20 prints, disk low under 5 GB) and `log-rules.ts` (failed capture/print, errors; repeats within 10 minutes are folded).
 
 ## Environment variables
 

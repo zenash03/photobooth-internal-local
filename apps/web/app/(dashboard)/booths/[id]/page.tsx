@@ -11,6 +11,8 @@ import { asHealth, onlineStatus } from "@/lib/server/device-status";
 import { availability, WINDOW_MS } from "@/lib/server/monitoring/availability";
 import { currentIssues, formatDuration } from "@/lib/server/monitoring/rules";
 import { listNotifications } from "@/lib/server/notifications";
+import { activityStats, startOfTodayWib } from "@/lib/server/stats";
+import { ActivityTiles } from "@/components/ActivityTiles";
 
 function gb(bytes: number | bigint | null | undefined): string {
   if (bytes === null || bytes === undefined) return "—";
@@ -37,13 +39,14 @@ export default async function BoothDetailPage({ params }: { params: Promise<{ id
 
   const now = new Date();
   const from = new Date(now.getTime() - WINDOW_MS);
-  const [samples, events] = await Promise.all([
+  const [samples, events, today] = await Promise.all([
     db.healthSample.findMany({
       where: { deviceId: device.id, recordedAt: { gte: from } },
       orderBy: { recordedAt: "asc" },
       select: { recordedAt: true, cameraState: true, printerState: true, mediaRemaining: true, diskFreeBytes: true, cpuPercent: true, memoryUsedPct: true },
     }),
     listNotifications(user, { deviceId: device.id, take: 20 }),
+    activityStats({ deviceId: device.id }, startOfTodayWib(now)),
   ]);
 
   const health = asHealth(device.lastHealth);
@@ -84,6 +87,16 @@ export default async function BoothDetailPage({ params }: { params: Promise<{ id
             {i.severity === "CRITICAL" ? "✕" : "▲"} {i.label}
           </Badge>
         ))}
+      </div>
+
+      <div className="mb-2 flex items-baseline justify-between">
+        <h2 className="text-sm font-semibold text-zinc-900">Today</h2>
+        <Link href={`/logs?booth=${device.id}`} className="text-sm text-zinc-500 hover:text-zinc-900">
+          View logs →
+        </Link>
+      </div>
+      <div className="mb-6">
+        <ActivityTiles stats={today} logsHref={`/logs?booth=${device.id}`} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">

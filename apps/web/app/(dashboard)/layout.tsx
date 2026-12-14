@@ -41,6 +41,7 @@ async function Navigation() {
           </span>
         </NavLink>
         <NavLink href="/booths">Booths</NavLink>
+        <NavLink href="/logs">Logs</NavLink>
         <NavLink href="/licenses">Licenses</NavLink>
         {isAdmin ? <NavLink href="/owners">Owners</NavLink> : null}
       </nav>

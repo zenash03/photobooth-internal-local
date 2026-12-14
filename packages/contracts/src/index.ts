@@ -114,3 +114,59 @@ export type HeartbeatResponse = {
   lease: string | null;
   heartbeatIntervalSeconds: number;
 };
+
+// ---------------------------------------------------------------------------
+// POST /api/device/v1/logs   (Authorization: Bearer <deviceToken>)
+// ---------------------------------------------------------------------------
+
+/** Operational events the dashboard understands (counts, failure rates, notifications). */
+export const DEVICE_EVENTS = [
+  "app.started",
+  "app.crashed",
+  "session.started",
+  "session.completed",
+  "capture.succeeded",
+  "capture.failed",
+  "print.succeeded",
+  "print.failed",
+] as const;
+export type DeviceEvent = (typeof DEVICE_EVENTS)[number];
+
+export const LOG_LEVELS = ["debug", "info", "warn", "error", "fatal"] as const;
+export type LogLevelName = (typeof LOG_LEVELS)[number];
+
+export const MAX_LOG_BATCH = 200;
+export const MAX_LOG_CONTEXT_BYTES = 8 * 1024;
+
+export const logEntrySchema = z.object({
+  /** Unique per entry (UUID), generated on the booth; resending the same id is ignored. */
+  id: z.string().min(8).max(64),
+  /** When it happened on the booth (ISO 8601). */
+  at: z.iso.datetime({ offset: true }),
+  level: z.enum(LOG_LEVELS),
+  /** Where it came from, e.g. "main", "renderer", "hardware-agent". */
+  source: z.string().max(50).optional(),
+  event: z.enum(DEVICE_EVENTS).optional(),
+  /** Stable error code, e.g. "CAPTURE_TIMEOUT", "PRINTER_OFFLINE". */
+  code: z.string().max(64).optional(),
+  message: z.string().min(1).max(2000),
+  sessionId: z.string().max(64).optional(),
+  /** Extra structured data (no photos, no personal data). Max 8 KB as JSON. */
+  context: z
+    .record(z.string(), z.unknown())
+    .refine((v) => JSON.stringify(v).length <= MAX_LOG_CONTEXT_BYTES, "context is larger than 8 KB")
+    .optional(),
+});
+export type LogEntry = z.infer<typeof logEntrySchema>;
+
+export const logsRequestSchema = z.object({
+  entries: z.array(logEntrySchema).min(1).max(MAX_LOG_BATCH),
+});
+export type LogsRequest = z.infer<typeof logsRequestSchema>;
+
+export type LogsResponse = {
+  /** Entries stored now. */
+  accepted: number;
+  /** Entries already received earlier (same id), safe to drop from the local queue. */
+  duplicates: number;
+};

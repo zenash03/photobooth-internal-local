@@ -26,6 +26,8 @@ export type NotificationItem = {
   title: string;
   body: string | null;
   createdAt: Date;
+  occurrences: number;
+  lastOccurredAt: Date;
   unread: boolean;
   device: { id: string; name: string } | null;
 };
@@ -43,10 +45,14 @@ export function NotificationList({ items, showDevice = true }: { items: Notifica
             <p className={cx("text-sm text-zinc-900", n.unread && "font-semibold")}>
               {n.unread ? <span className="sr-only">Unread: </span> : null}
               {n.title}
+              {n.occurrences > 1 ? (
+                <span className="ml-2 rounded bg-zinc-100 px-1.5 py-0.5 text-xs font-medium text-zinc-700">×{n.occurrences}</span>
+              ) : null}
             </p>
             {n.body ? <p className="mt-0.5 text-sm text-zinc-600">{n.body}</p> : null}
             <p className="mt-1 text-xs text-zinc-500">
               {formatDateTime(n.createdAt)}
+              {n.occurrences > 1 ? ` · last ${formatDateTime(n.lastOccurredAt)}` : null}
               {showDevice && n.device ? (
                 <>
                   {" · "}

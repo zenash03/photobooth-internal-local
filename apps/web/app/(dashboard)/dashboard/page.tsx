@@ -5,6 +5,8 @@ import { Card, CardTitle, PageHeader } from "@/components/ui";
 import { orgScope, requireUser } from "@/lib/server/auth";
 import { OFFLINE_AFTER_SECONDS } from "@/lib/server/config";
 import { listNotifications } from "@/lib/server/notifications";
+import { activityStats, startOfTodayWib } from "@/lib/server/stats";
+import { ActivityTiles } from "@/components/ActivityTiles";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -24,6 +26,7 @@ export default async function DashboardPage() {
     db.license.count({ where: { ...scope, enabled: true, type: "EXPIRING", expiresAt: { gt: now, lte: in30Days } } }),
     user.role === "ADMIN" ? db.organization.count() : Promise.resolve(null),
   ]);
+  const today = await activityStats(scope, startOfTodayWib(now));
   const alerts = (await listNotifications(user, { take: 30 })).filter((n) => n.severity !== "INFO").slice(0, 8);
 
   const stats: Array<{ label: string; value: number; href: string; note?: string }> = [
@@ -52,6 +55,8 @@ export default async function DashboardPage() {
           </Link>
         ))}
       </div>
+      <h2 className="mt-8 mb-2 text-sm font-semibold text-zinc-900">Today, all booths</h2>
+      <ActivityTiles stats={today} logsHref="/logs?range=24h" />
       <Card className="mt-6 p-3">
         <div className="flex items-baseline justify-between px-2 pt-2">
           <CardTitle>Recent alerts</CardTitle>

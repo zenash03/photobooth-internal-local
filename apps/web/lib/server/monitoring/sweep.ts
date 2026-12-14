@@ -5,10 +5,16 @@ import { createNotifications } from "./notify";
 export const OFFLINE_AFTER_SECONDS = 180;
 export const HEALTH_RETENTION_DAYS = 30;
 export const NOTIFICATION_RETENTION_DAYS = 90;
+export const LOG_RETENTION_DAYS = 14;
 
 const wibTime = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: "Asia/Jakarta" });
 
-export type SweepResult = { markedOffline: number; deletedSamples: number; deletedNotifications: number };
+export type SweepResult = {
+  markedOffline: number;
+  deletedSamples: number;
+  deletedNotifications: number;
+  deletedLogs: number;
+};
 
 /**
  * Mark booths that stopped sending heartbeats as offline (one notification per outage) and prune
@@ -43,7 +49,13 @@ export async function runSweep(now = new Date(), opts: { prune?: boolean } = {})
 
   let deletedSamples = 0;
   let deletedNotifications = 0;
+  let deletedLogs = 0;
   if (opts.prune) {
+    deletedLogs = (
+      await db.deviceLog.deleteMany({
+        where: { at: { lt: new Date(now.getTime() - LOG_RETENTION_DAYS * 86400_000) } },
+      })
+    ).count;
     deletedSamples = (
       await db.healthSample.deleteMany({
         where: { recordedAt: { lt: new Date(now.getTime() - HEALTH_RETENTION_DAYS * 86400_000) } },
@@ -56,5 +68,5 @@ export async function runSweep(now = new Date(), opts: { prune?: boolean } = {})
     ).count;
   }
 
-  return { markedOffline, deletedSamples, deletedNotifications };
+  return { markedOffline, deletedSamples, deletedNotifications, deletedLogs };
 }

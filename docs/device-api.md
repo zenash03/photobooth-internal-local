@@ -125,3 +125,48 @@ function verifyLease(lease: string, publicKeyPem: string, hardwareId: string): b
 ```
 
 Embed the public key in the app build (from `pnpm --filter @snap2snap/web license:keygen`) rather than trusting the one in the activation response, so a fake server cannot issue leases.
+
+## `POST /logs`
+
+Header: `Authorization: Bearer <deviceToken>`. Send log lines and operational events in batches
+(at most 200 entries and 1 MB per request), for example every 10–30 s or as soon as an error happens.
+
+Queue entries on disk first and remove them only after a `200`: if the booth is offline, send the
+queue when it is back. Each entry has its own `id`, so resending a batch never stores it twice.
+
+```json
+{
+  "entries": [
+    {
+      "id": "6f1c2d3e-…",                // UUID made on the booth, unique per entry
+      "at": "2026-12-14T09:03:34.120Z",  // when it happened on the booth
+      "level": "error",                  // debug | info | warn | error | fatal
+      "source": "hardware-agent",        // optional: main | renderer | hardware-agent | …
+      "event": "print.failed",           // optional, see the table below
+      "code": "SPOOLER_ERROR",           // optional stable error code
+      "message": "Print job failed: spooler reported an error",
+      "sessionId": "sess-1010",          // optional: ties entries to one guest session
+      "context": { "printer": "DNP DS-RX1HS", "jobId": "job-10" }  // optional, max 8 KB, no photos or personal data
+    }
+  ]
+}
+```
+
+`200` → `{ "accepted": 1, "duplicates": 0 }`. Errors as for the heartbeat (`401 UNAUTHORIZED`,
+`401 DEVICE_UNBOUND`, `400 BAD_REQUEST` with the failing field in `message`, `413` for a batch over 1 MB).
+
+### Events
+
+Send these from the places where they happen; the dashboard counts them ("Today": sessions, photos taken, prints, failure rates).
+
+| `event` | When | Notification |
+| --- | --- | --- |
+| `app.started` | App launched | – |
+| `app.crashed` | Renderer/main process crashed (send on next start if needed) | Critical |
+| `session.started` / `session.completed` | Guest session begins / ends | – |
+| `capture.succeeded` / `capture.failed` | Each photo; failure with `code` such as `CAPTURE_TIMEOUT`, `CAMERA_BUSY` | Warning on failure |
+| `print.succeeded` / `print.failed` | Each print job; failure with `code` such as `SPOOLER_ERROR`, `PRINTER_OFFLINE`, `MEDIA_MISMATCH` | **Critical** on failure |
+
+Without an `event`, `level: "error"` raises a warning and `level: "fatal"` a critical notification.
+Repeats of the same problem on the same booth within 10 minutes are folded into one notification with
+a count (×3), so a broken printer does not flood the owner. Logs are kept 14 days.
