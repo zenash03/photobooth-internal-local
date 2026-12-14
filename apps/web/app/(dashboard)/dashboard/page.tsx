@@ -7,6 +7,9 @@ import { OFFLINE_AFTER_SECONDS } from "@/lib/server/config";
 import { listNotifications } from "@/lib/server/notifications";
 import { activityStats, startOfTodayWib } from "@/lib/server/stats";
 import { ActivityTiles } from "@/components/ActivityTiles";
+import { formatIdr } from "@/lib/format";
+import { resolvePeriod } from "@/lib/server/payments/periods";
+import { paymentTotals } from "@/lib/server/payments/reports";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -26,16 +29,24 @@ export default async function DashboardPage() {
     db.license.count({ where: { ...scope, enabled: true, type: "EXPIRING", expiresAt: { gt: now, lte: in30Days } } }),
     user.role === "ADMIN" ? db.organization.count() : Promise.resolve(null),
   ]);
-  const today = await activityStats(scope, startOfTodayWib(now));
+  const [today, paidToday, paidMonth] = await Promise.all([
+    activityStats(scope, startOfTodayWib(now)),
+    paymentTotals(scope, resolvePeriod("today", now)),
+    paymentTotals(scope, resolvePeriod("month", now)),
+  ]);
   const alerts = (await listNotifications(user, { take: 30 })).filter((n) => n.severity !== "INFO").slice(0, 8);
 
-  const stats: Array<{ label: string; value: number; href: string; note?: string }> = [
+  const stats: Array<{ label: string; value: number | string; href: string; note?: string }> = [
     { label: "Booths online", value: online, href: "/booths", note: `of ${booths} activated` },
     { label: "Booths offline", value: booths - online, href: "/booths" },
     { label: "Active licenses", value: activeLicenses, href: "/licenses" },
     { label: "Expiring in 30 days", value: expiringSoon, href: "/licenses" },
     { label: "Licenses turned off", value: offLicenses, href: "/licenses" },
   ];
+  stats.unshift(
+    { label: "Paid today", value: formatIdr(paidToday.paidAmount), href: "/payments?period=today", note: `${paidToday.paidCount} payments` },
+    { label: "Paid this month", value: formatIdr(paidMonth.paidAmount), href: "/payments?period=month", note: `${paidMonth.paidCount} payments` },
+  );
   if (owners !== null) stats.push({ label: "Owners", value: owners, href: "/owners" });
 
   return (

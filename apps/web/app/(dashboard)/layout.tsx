@@ -41,9 +41,10 @@ async function Navigation() {
           </span>
         </NavLink>
         <NavLink href="/booths">Booths</NavLink>
+        <NavLink href="/payments">Payments</NavLink>
         <NavLink href="/logs">Logs</NavLink>
         <NavLink href="/licenses">Licenses</NavLink>
-        {isAdmin ? <NavLink href="/owners">Owners</NavLink> : null}
+        {isAdmin ? <NavLink href="/owners">Owners</NavLink> : <NavLink href="/settings">Settings</NavLink>}
       </nav>
       <div className="border-t border-zinc-200 px-3 pt-4">
         <p className="truncate text-sm font-medium text-zinc-900">{user.name}</p>

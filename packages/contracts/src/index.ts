@@ -25,6 +25,9 @@ export const DEVICE_ERROR_CODES = [
   "LICENSE_IN_USE", // already bound to another PC
   "DEVICE_UNBOUND", // an admin reset the binding; activate again
   "SERVER_MISCONFIGURED",
+  "NOT_FOUND",
+  "PAYMENT_NOT_CONFIGURED", // the owner's Midtrans account is not set up: use vouchers
+  "PAYMENT_PROVIDER_ERROR", // Midtrans refused or did not answer: try again or use vouchers
 ] as const;
 export type DeviceErrorCode = (typeof DEVICE_ERROR_CODES)[number];
 
@@ -169,4 +172,41 @@ export type LogsResponse = {
   accepted: number;
   /** Entries already received earlier (same id), safe to drop from the local queue. */
   duplicates: number;
+};
+
+// ---------------------------------------------------------------------------
+// Payments (Midtrans QRIS)
+//   POST /api/device/v1/payments              create (idempotent on `reference`)
+//   GET  /api/device/v1/payments/{paymentId}  status (poll every 2-3 s while the QR is shown)
+//   POST /api/device/v1/payments/{paymentId}/cancel
+// ---------------------------------------------------------------------------
+
+export const MIN_PAYMENT_IDR = 1_000;
+export const MAX_PAYMENT_IDR = 10_000_000;
+export const PAYMENT_EXPIRY_MINUTES = 10;
+
+export const createPaymentRequestSchema = z.object({
+  /** Idempotency key from the booth (e.g. a UUID per payment attempt). Retrying with it returns the same payment. */
+  reference: z.string().min(8).max(64),
+  /** Whole rupiah. */
+  amount: z.number().int().min(MIN_PAYMENT_IDR).max(MAX_PAYMENT_IDR),
+  /** What the guest pays for, e.g. the package name. Shown in reports. */
+  description: z.string().max(100).optional(),
+  sessionId: z.string().max(64).optional(),
+});
+export type CreatePaymentRequest = z.infer<typeof createPaymentRequestSchema>;
+
+export type PaymentStatusView = "pending" | "paid" | "expired" | "cancelled" | "failed" | "refunded";
+
+export type PaymentView = {
+  paymentId: string;
+  orderId: string;
+  status: PaymentStatusView;
+  amount: number;
+  /** Render this as a QR code on the booth screen. */
+  qrString: string | null;
+  /** Alternative: a QR image hosted by Midtrans. */
+  qrImageUrl: string | null;
+  expiresAt: string | null;
+  paidAt: string | null;
 };

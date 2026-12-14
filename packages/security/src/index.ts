@@ -1,4 +1,6 @@
 import {
+  createCipheriv,
+  createDecipheriv,
   createHash,
   createPrivateKey,
   createPublicKey,
@@ -163,4 +165,31 @@ export function verifyLease(lease: string, publicKeyPem: string, now = new Date(
   if (new Date(payload.validUntil) < now) return null;
   if (payload.licenseExpiresAt && new Date(payload.licenseExpiresAt) < now) return null;
   return payload;
+}
+
+// ---------------------------------------------------------------------------
+// Secrets at rest (e.g. owners' Midtrans server keys): AES-256-GCM.
+// Format: "v1:" + base64url(12-byte IV | 16-byte tag | ciphertext).
+// ---------------------------------------------------------------------------
+
+/** Parse a 32-byte key given as base64 (e.g. from `openssl rand -base64 32`). */
+export function parseSecretsKey(base64: string): Buffer {
+  const key = Buffer.from(base64, "base64");
+  if (key.length !== 32) throw new Error("Secrets key must be 32 bytes (base64)");
+  return key;
+}
+
+export function encryptSecret(plain: string, key: Buffer): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const ct = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  return `v1:${Buffer.concat([iv, cipher.getAuthTag(), ct]).toString("base64url")}`;
+}
+
+export function decryptSecret(sealed: string, key: Buffer): string {
+  if (!sealed.startsWith("v1:")) throw new Error("Unknown secret format");
+  const buf = Buffer.from(sealed.slice(3), "base64url");
+  const decipher = createDecipheriv("aes-256-gcm", key, buf.subarray(0, 12));
+  decipher.setAuthTag(buf.subarray(12, 28));
+  return Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString("utf8");
 }

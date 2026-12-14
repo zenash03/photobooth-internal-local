@@ -170,3 +170,63 @@ Send these from the places where they happen; the dashboard counts them ("Today"
 Without an `event`, `level: "error"` raises a warning and `level: "fatal"` a critical notification.
 Repeats of the same problem on the same booth within 10 minutes are folded into one notification with
 a count (×3), so a broken printer does not flood the owner. Logs are kept 14 days.
+
+## Payments (QRIS through Midtrans)
+
+The booth never talks to Midtrans and never holds a Midtrans key. It asks Cloud for a QR code; Cloud charges
+the right Midtrans account (the owner's own, or our central one, as set by the admin) and tracks the result.
+Vouchers stay as they are: they need no call here.
+
+### `POST /payments`
+
+Start a payment when the guest picks a package. Requires `Authorization: Bearer <deviceToken>` and an active license.
+
+```json
+{ "reference": "sess-7f3a91c2-pay1", "amount": 35000, "description": "Paket 2 strip", "sessionId": "sess-7f3a91c2" }
+```
+
+- `reference` (8–64 chars): **your** unique id for this attempt. Sending the same `reference` again returns the
+  same payment instead of a second QR code, so retry freely after a timeout. Use a new one for a new attempt.
+- `amount`: whole rupiah, 1,000–10,000,000.
+
+`201` response:
+
+```json
+{
+  "paymentId": "be639694-…", "orderId": "S2S-261214-7GFTIEP7L5", "status": "pending", "amount": 35000,
+  "qrString": "00020101021226…", "qrImageUrl": "https://api.midtrans.com/v2/qris/…/qr-code",
+  "expiresAt": "2026-12-14T09:40:26.000Z", "paidAt": null
+}
+```
+
+Draw the QR from `qrString` locally (any QR library), or show `qrImageUrl`. The QR expires after 10 minutes.
+
+### `GET /payments/{paymentId}`
+
+Poll every 2–3 s while the QR is on screen. Same body as above. `status` is one of:
+
+| `status` | Booth does |
+| --- | --- |
+| `pending` | Keep showing the QR |
+| `paid` | Start the session |
+| `expired` / `cancelled` / `failed` | Back to package selection (or offer a voucher) |
+| `refunded` | Only seen later, in reports |
+
+Cloud learns about the payment from Midtrans's notification and also asks Midtrans directly when you poll,
+so a lost notification does not leave the guest waiting.
+
+### `POST /payments/{paymentId}/cancel`
+
+The guest pressed "back" or the screen timed out. Returns the final payment. **If it comes back `paid`**
+(the guest paid at the last second), start the session anyway.
+
+### Errors
+
+| HTTP | `code` | Booth does |
+| --- | --- | --- |
+| 403 | `LICENSE_DISABLED` / `LICENSE_EXPIRED` | Same as heartbeat: no new sessions |
+| 503 | `PAYMENT_NOT_CONFIGURED` | Owner has not entered a Midtrans key yet: offer vouchers only |
+| 502 | `PAYMENT_PROVIDER_ERROR` | Midtrans refused or did not answer: "Try again", same `reference` |
+| 404 | `NOT_FOUND` | Payment id is not from this booth |
+
+Payments need the booth to be online; the offline lease covers vouchers only.

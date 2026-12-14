@@ -4,6 +4,7 @@ import { getDb } from "@snap2snap/database";
 import { LicenseStatusBadge, LicenseTerm, OnlineBadge } from "@/components/status";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, Table, Td, formatDateTime } from "@/components/ui";
 import { requireAdmin } from "@/lib/server/auth";
+import { PaymentSettingsForm } from "@/features/payments/PaymentSettingsForm";
 
 export default async function OwnerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -42,9 +43,15 @@ export default async function OwnerDetailPage({ params }: { params: Promise<{ id
               </li>
             ))}
           </ul>
-          <p className="mt-5 text-sm">
-            Midtrans: {org.paymentMode === "OWN" ? <Badge>Own account</Badge> : <Badge tone="blue">Central</Badge>}
-          </p>
+          <div className="mt-6 border-t border-zinc-100 pt-5">
+            <h3 className="mb-3 text-sm font-semibold text-zinc-900">
+              Midtrans {org.paymentMode === "OWN" ? <Badge>Own account</Badge> : <Badge tone="blue">Central</Badge>}
+            </h3>
+            <PaymentSettingsForm
+              org={{ id: org.id, paymentMode: org.paymentMode, midtransEnvironment: org.midtransEnvironment, midtransServerKeyHint: org.midtransServerKeyHint }}
+              canChangeMode
+            />
+          </div>
         </Card>
         <Card className="lg:col-span-2">
           <CardTitle>Licenses and booths</CardTitle>

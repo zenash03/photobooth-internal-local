@@ -38,6 +38,20 @@ enum LogLevel {
   FATAL
 }
 
+enum PaymentStatus {
+  PENDING
+  PAID
+  EXPIRED
+  CANCELLED
+  FAILED
+  REFUNDED
+}
+
+enum MidtransEnvironment {
+  SANDBOX
+  PRODUCTION
+}
+
 enum Severity {
   INFO
   WARNING
@@ -46,17 +60,23 @@ enum Severity {
 
 /// A B2B customer (photobooth business). Owners log in under it; its booths and licenses belong to it.
 model Organization {
-  id           String      @id @default(uuid())
-  name         String
-  contactEmail String?
-  contactPhone String?
-  paymentMode  PaymentMode @default(OWN)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id                    String              @id @default(uuid())
+  name                  String
+  contactEmail          String?
+  contactPhone          String?
+  paymentMode           PaymentMode         @default(OWN)
+  /// Owner's own Midtrans server key, AES-256-GCM encrypted (only used when paymentMode = OWN).
+  midtransServerKeyEnc  String?
+  /// Last 4 characters of the key, for display.
+  midtransServerKeyHint String?
+  midtransEnvironment   MidtransEnvironment @default(SANDBOX)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
 
   users    User[]
   licenses License[]
   devices  Device[]
+  payments Payment[]
 }
 
 model User {
@@ -136,6 +156,7 @@ model Device {
   healthSamples HealthSample[]
   notifications Notification[]
   logs          DeviceLog[]
+  payments      Payment[]
 
   @@index([organizationId])
   @@index([hardwareId])
@@ -224,4 +245,57 @@ model DeviceLog {
   @@index([deviceId, at])
   @@index([deviceId, event, at])
   @@index([at])
+}
+
+/// A guest payment at a booth (Midtrans QRIS).
+model Payment {
+  id                    String              @id @default(uuid())
+  organizationId        String
+  organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deviceId              String
+  device                Device              @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  /// Midtrans order_id (unique across all owners).
+  orderId               String              @unique
+  /// Idempotency key from the booth: the same key returns the same payment.
+  clientReference       String
+  sessionId             String?
+  description           String?
+  amount                Int // IDR, whole rupiah
+  /// Whose Midtrans account received it (snapshot at creation).
+  mode                  PaymentMode
+  environment           MidtransEnvironment
+  status                PaymentStatus       @default(PENDING)
+  paymentType           String              @default("qris")
+  acquirer              String?
+  issuer                String?
+  midtransTransactionId String?
+  qrString              String?
+  qrImageUrl            String?
+  expiresAt             DateTime?
+  paidAt                DateTime?
+  lastCheckedAt         DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  events PaymentEvent[]
+
+  @@unique([deviceId, clientReference])
+  @@index([organizationId, createdAt])
+  @@index([deviceId, createdAt])
+  @@index([status, createdAt])
+  @@index([paidAt])
+}
+
+/// Everything Midtrans told us about a payment (charge, notifications, status checks), for audit.
+model PaymentEvent {
+  id             String   @id @default(uuid())
+  paymentId      String
+  payment        Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  /// "charge" | "notification" | "status" | "cancel"
+  source         String
+  midtransStatus String?
+  raw            Json
+  createdAt      DateTime @default(now())
+
+  @@index([paymentId, createdAt])
 }

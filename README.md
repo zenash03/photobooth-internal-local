@@ -11,7 +11,7 @@ This repository is a **pnpm workspace monorepo**. Everything currently runs in t
 | 1 | Login (admin / owner), owners, license keys (generate, lifetime or expiry date, on/off, reset PC binding), device activation + heartbeat, booth list | **Done** |
 | 2 | Booth health history (24 h availability, prints left), offline detection, in-app notifications for offline/online and camera, printer, paper and disk problems | **Done** |
 | 3 | Logs and events from the desktop app (14 days), notifications for failed capture/print, errors and crashes (repeats folded), today's sessions/photos/prints with failure rates | **Done** |
-| 4 | Midtrans QRIS payments (owner's own account or central account), payment reports | Next |
+| 4 | Midtrans QRIS payments (owner's own account or central account), payment reports | Done |
 
 Users: **Admin** (our team, sees everything) and **Owner** (a B2B customer, sees only their own booths and licenses).
 Desktop app integration: [docs/device-api.md](docs/device-api.md).
@@ -73,7 +73,7 @@ cp apps/web/.env.example apps/web/.env.local
 ```
 
 Set `DATABASE_URL` in both files, and set the first admin's email/password in `packages/database/.env`.
-Generate the license signing key and paste the printed `LICENSE_SIGNING_PRIVATE_KEY=...` line into `apps/web/.env.local`:
+Generate the server secrets and paste the printed `LICENSE_SIGNING_PRIVATE_KEY=...` and `SECRETS_KEY=...` lines into `apps/web/.env.local`:
 
 ```bash
 pnpm --filter @snap2snap/web license:keygen
@@ -109,12 +109,20 @@ pnpm --filter @snap2snap/web test
 - Health history is stored every 5 minutes per booth (and whenever camera/printer state changes) and kept 30 days; device logs 14 days; notifications 90 days.
 - Notification rules live in `apps/web/lib/server/monitoring/rules.ts` (health: paper low at 20 prints, disk low under 5 GB) and `log-rules.ts` (failed capture/print, errors; repeats within 10 minutes are folded).
 
+## Payments
+
+- Guests pay by QRIS. The booth asks this server for a QR code (`docs/device-api.md`, Payments); the server charges Midtrans (Core API, `/v2/charge`) with the owner's own server key or with our central key, depending on the owner's setting. The admin picks the mode on the owner page; owners enter their own key under **Settings**.
+- Owners' server keys are stored encrypted (AES-256-GCM) with `SECRETS_KEY` and checked against Midtrans before saving.
+- Midtrans notifications arrive at `POST /api/midtrans/notification`; each charge adds that URL with `X-Append-Notification` (from `PUBLIC_BASE_URL`), so owners don't configure it. The server never trusts the notification body: it asks Midtrans for the order's status with the right key and updates from that answer.
+- **Payments** page: totals, paid revenue per day, per-owner summary with the amount to settle for central-account payments (before Midtrans fees), and a CSV export.
+- Not tested against real Midtrans yet (no sandbox keys); tested against a local fake of the same endpoints. `MIDTRANS_API_BASE_URL` points the client elsewhere for such tests: never set it in production.
+
 ## Environment variables
 
 Templates:
 
 - `.env.example` — workspace-wide names
-- `apps/web/.env.example` — web app: public URLs, `DATABASE_URL`, `LICENSE_SIGNING_PRIVATE_KEY`
+- `apps/web/.env.example` — web app: public URLs, `DATABASE_URL`, `LICENSE_SIGNING_PRIVATE_KEY`, `SECRETS_KEY`, Midtrans settings
 - `packages/database/.env.example` — Prisma CLI: `DATABASE_URL`, seed admin
 
 Copy an example file to `.env.local`. Do not commit secrets.
@@ -126,4 +134,4 @@ docker compose -f infrastructure/docker/docker-compose.yml build
 docker compose -f infrastructure/docker/docker-compose.yml up
 ```
 
-The web image uses Next.js `output: "standalone"`. Pass `DATABASE_URL` and `LICENSE_SIGNING_PRIVATE_KEY` at runtime and run `pnpm db:deploy` against the database before starting a new version.
+The web image uses Next.js `output: "standalone"`. Pass `DATABASE_URL`, `LICENSE_SIGNING_PRIVATE_KEY`, `SECRETS_KEY` and the Midtrans variables at runtime and run `pnpm db:deploy` against the database before starting a new version.

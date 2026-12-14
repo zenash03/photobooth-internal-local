@@ -13,6 +13,9 @@ import { currentIssues, formatDuration } from "@/lib/server/monitoring/rules";
 import { listNotifications } from "@/lib/server/notifications";
 import { activityStats, startOfTodayWib } from "@/lib/server/stats";
 import { ActivityTiles } from "@/components/ActivityTiles";
+import { formatIdr } from "@/lib/format";
+import { resolvePeriod } from "@/lib/server/payments/periods";
+import { paymentTotals } from "@/lib/server/payments/reports";
 
 function gb(bytes: number | bigint | null | undefined): string {
   if (bytes === null || bytes === undefined) return "—";
@@ -39,7 +42,7 @@ export default async function BoothDetailPage({ params }: { params: Promise<{ id
 
   const now = new Date();
   const from = new Date(now.getTime() - WINDOW_MS);
-  const [samples, events, today] = await Promise.all([
+  const [samples, events, today, paidToday] = await Promise.all([
     db.healthSample.findMany({
       where: { deviceId: device.id, recordedAt: { gte: from } },
       orderBy: { recordedAt: "asc" },
@@ -47,6 +50,7 @@ export default async function BoothDetailPage({ params }: { params: Promise<{ id
     }),
     listNotifications(user, { deviceId: device.id, take: 20 }),
     activityStats({ deviceId: device.id }, startOfTodayWib(now)),
+    paymentTotals({ deviceId: device.id }, resolvePeriod("today", now)),
   ]);
 
   const health = asHealth(device.lastHealth);
@@ -91,9 +95,14 @@ export default async function BoothDetailPage({ params }: { params: Promise<{ id
 
       <div className="mb-2 flex items-baseline justify-between">
         <h2 className="text-sm font-semibold text-zinc-900">Today</h2>
-        <Link href={`/logs?booth=${device.id}`} className="text-sm text-zinc-500 hover:text-zinc-900">
-          View logs →
-        </Link>
+        <span className="flex gap-4 text-sm">
+          <Link href={`/payments?booth=${device.id}&period=today`} className="text-zinc-500 hover:text-zinc-900">
+            Paid today: <span className="font-medium text-zinc-900">{formatIdr(paidToday.paidAmount)}</span> ({paidToday.paidCount}) →
+          </Link>
+          <Link href={`/logs?booth=${device.id}`} className="text-zinc-500 hover:text-zinc-900">
+            View logs →
+          </Link>
+        </span>
       </div>
       <div className="mb-6">
         <ActivityTiles stats={today} logsHref={`/logs?booth=${device.id}`} />
