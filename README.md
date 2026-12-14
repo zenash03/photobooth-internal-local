@@ -2,7 +2,7 @@
 
 Multi-tenant SaaS for remotely managing photobooth machines.
 
-This repository is a **pnpm workspace monorepo**. Phase 1 currently delivers workspace setup and the Next.js web application. API, gateway, worker, auth, payments, licensing, and device communication are not implemented yet.
+This repository is a **pnpm workspace monorepo**. Phase 1 currently delivers workspace setup, the Next.js web application, and the Neon/Prisma database package. API, gateway, worker, auth, payments, licensing, and device communication are not implemented yet.
 
 ## Architecture
 
@@ -10,7 +10,7 @@ This repository is a **pnpm workspace monorepo**. Phase 1 currently delivers wor
 | --- | --- |
 | Frontend | Next.js 16.5, React, TypeScript, Tailwind CSS |
 | UI (later) | shadcn/ui, Framer Motion |
-| Database (later) | Neon PostgreSQL, Prisma |
+| Database | Neon PostgreSQL, Prisma 7 |
 | Auth (later) | Auth.js |
 | Storage (later) | MinIO |
 | Cache / queues (later) | Redis, BullMQ |
@@ -27,7 +27,7 @@ apps/
   gateway/      Device WebSocket gateway (placeholder)
   worker/       Background jobs (placeholder)
 packages/
-  database/     Prisma / data access (placeholder)
+  database/     Prisma schema, migrations, Neon client
   contracts/    Shared types and DTOs (placeholder)
   auth/         Authentication helpers (placeholder)
   security/     Security utilities (placeholder)
@@ -57,6 +57,9 @@ pnpm dev
 Open [http://localhost:3000](http://localhost:3000).
 
 ```bash
+pnpm db:generate
+pnpm db:migrate
+pnpm db:ping
 pnpm typecheck
 pnpm lint
 ```
@@ -65,7 +68,7 @@ pnpm lint
 
 Templates:
 
-- `.env.example` — workspace-wide names
+- `.env.example` — workspace-wide names, including Neon `DATABASE_URL` (pooled) and `DIRECT_URL` (migrations)
 - `apps/web/.env.example` — web app public URLs
 
 Copy an example file to `.env.local`. Do not commit secrets.

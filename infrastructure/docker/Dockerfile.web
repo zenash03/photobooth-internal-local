@@ -21,6 +21,7 @@ FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY . .
+RUN pnpm --filter @snap2snap/database generate
 RUN pnpm --filter @snap2snap/web build
 
 FROM node:22-alpine AS runner

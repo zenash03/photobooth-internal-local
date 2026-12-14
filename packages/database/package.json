@@ -5,5 +5,24 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "validate": "prisma validate",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "db:ping": "tsx src/ping.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@prisma/adapter-neon": "7.4.2",
+    "@prisma/client": "7.4.2",
+    "dotenv": "^17.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "prisma": "7.4.2",
+    "tsx": "^4.21.0",
+    "typescript": "^5"
   }
 }
