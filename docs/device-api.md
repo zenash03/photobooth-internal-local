@@ -77,7 +77,16 @@ Header: `Authorization: Bearer <deviceToken>`
 }
 ```
 
-Every field in `health` is optional. `camera`/`printer` mirror the hardware agent's `DeviceStatus`
+Every field in `health` is optional, but send what you have: the dashboard and notifications use it.
+
+| Reported | Raises |
+| --- | --- |
+| `camera.state` / `printer.state` becomes `disconnected` or `error` | Critical notification (with `errorMessage` as detail); "working again" when back to `connected` |
+| `printer.mediaRemaining` drops to 20 or less / to 0 | Warning "paper low" / critical "out of paper" |
+| `disk.freeBytes` drops under 5 GB | Warning "disk space low" |
+| No heartbeat for 3 minutes | Critical "booth offline"; "back online" on the next heartbeat |
+
+Send camera and printer state from the hardware agent's `DeviceStatus` as-is; omit a part you could not read (omitted parts never raise anything). `camera`/`printer` mirror the hardware agent's `DeviceStatus`
 (`state`: `disconnected | connecting | connected | error | unknown`).
 
 `200` →

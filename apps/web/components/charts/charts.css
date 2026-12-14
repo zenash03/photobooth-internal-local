@@ -1,0 +1,13 @@
+/* Chart tokens (dataviz reference palette, light surface). */
+.viz-root {
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --gridline: #e7e7e7;
+  --axis: #c2c2c2;
+  --series-1: #257de0;
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-critical: #dc3c3d;
+  --status-none: #e7e7e7;
+}

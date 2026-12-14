@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { getDb } from "@snap2snap/database";
-import { Card, PageHeader } from "@/components/ui";
+import { NotificationList } from "@/components/notifications";
+import { Card, CardTitle, PageHeader } from "@/components/ui";
 import { orgScope, requireUser } from "@/lib/server/auth";
 import { OFFLINE_AFTER_SECONDS } from "@/lib/server/config";
+import { listNotifications } from "@/lib/server/notifications";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -22,6 +24,7 @@ export default async function DashboardPage() {
     db.license.count({ where: { ...scope, enabled: true, type: "EXPIRING", expiresAt: { gt: now, lte: in30Days } } }),
     user.role === "ADMIN" ? db.organization.count() : Promise.resolve(null),
   ]);
+  const alerts = (await listNotifications(user, { take: 30 })).filter((n) => n.severity !== "INFO").slice(0, 8);
 
   const stats: Array<{ label: string; value: number; href: string; note?: string }> = [
     { label: "Booths online", value: online, href: "/booths", note: `of ${booths} activated` },
@@ -49,6 +52,15 @@ export default async function DashboardPage() {
           </Link>
         ))}
       </div>
+      <Card className="mt-6 p-3">
+        <div className="flex items-baseline justify-between px-2 pt-2">
+          <CardTitle>Recent alerts</CardTitle>
+          <Link href="/notifications" className="text-sm text-zinc-500 hover:text-zinc-900">
+            All notifications →
+          </Link>
+        </div>
+        <NotificationList items={alerts} />
+      </Card>
     </>
   );
 }

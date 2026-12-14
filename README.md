@@ -9,8 +9,8 @@ This repository is a **pnpm workspace monorepo**. Everything currently runs in t
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 | Login (admin / owner), owners, license keys (generate, lifetime or expiry date, on/off, reset PC binding), device activation + heartbeat, booth list | **Done** |
-| 2 | Health history, offline detection | Next |
-| 3 | Logs from the desktop app, in-app notifications (errors, failed capture/print, booth offline) | Planned |
+| 2 | Booth health history (24 h availability, prints left), offline detection, in-app notifications for offline/online and camera, printer, paper and disk problems | **Done** |
+| 3 | Logs from the desktop app, notifications for errors and failed capture/print | Next |
 | 4 | Midtrans QRIS payments (owner's own account or central account), payment reports | Planned |
 
 Users: **Admin** (our team, sees everything) and **Owner** (a B2B customer, sees only their own booths and licenses).
@@ -100,7 +100,14 @@ Keep the signing private key secret and stable: changing it invalidates every le
 ```bash
 pnpm typecheck
 pnpm lint
+pnpm --filter @snap2snap/web test
 ```
+
+## Monitoring
+
+- A booth counts as **offline** after 3 minutes without a heartbeat. A sweep runs every 60 s inside the Next.js server (`apps/web/instrumentation.ts`); it is idempotent, so several instances are fine. On serverless hosting set `INTERNAL_SCHEDULER=off` and call `POST /api/cron/sweep` every minute with `Authorization: Bearer $CRON_SECRET` (`?prune=1` once an hour).
+- Health history is stored every 5 minutes per booth (and whenever camera/printer state changes) and kept 30 days; notifications are kept 90 days.
+- Notification rules live in `apps/web/lib/server/monitoring/rules.ts` (paper low at 20 prints, disk low under 5 GB).
 
 ## Environment variables
 

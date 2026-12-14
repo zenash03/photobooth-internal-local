@@ -1,0 +1,60 @@
+import { getDb } from "@snap2snap/database";
+import { createNotifications } from "./notify";
+
+/** Seconds without a heartbeat before a booth counts as offline (3 missed heartbeats). */
+export const OFFLINE_AFTER_SECONDS = 180;
+export const HEALTH_RETENTION_DAYS = 30;
+export const NOTIFICATION_RETENTION_DAYS = 90;
+
+const wibTime = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: "Asia/Jakarta" });
+
+export type SweepResult = { markedOffline: number; deletedSamples: number; deletedNotifications: number };
+
+/**
+ * Mark booths that stopped sending heartbeats as offline (one notification per outage) and prune
+ * old history. Idempotent: safe to run from several servers or a cron at the same time.
+ */
+export async function runSweep(now = new Date(), opts: { prune?: boolean } = {}): Promise<SweepResult> {
+  const db = getDb();
+  const cutoff = new Date(now.getTime() - OFFLINE_AFTER_SECONDS * 1000);
+
+  const stale = await db.device.findMany({
+    where: { licenseId: { not: null }, connectionState: "ONLINE", lastSeenAt: { lt: cutoff } },
+    select: { id: true, name: true, organizationId: true, lastSeenAt: true },
+  });
+
+  let markedOffline = 0;
+  for (const d of stale) {
+    const res = await db.device.updateMany({
+      where: { id: d.id, connectionState: "ONLINE", lastSeenAt: { lt: cutoff } },
+      data: { connectionState: "OFFLINE", connectionChangedAt: d.lastSeenAt ?? now },
+    });
+    if (res.count !== 1) continue; // another sweeper got it, or a heartbeat just arrived
+    markedOffline++;
+    await createNotifications(d, [
+      {
+        type: "device.offline",
+        severity: "CRITICAL",
+        title: `${d.name} is offline`,
+        body: d.lastSeenAt ? `No check-in since ${wibTime.format(d.lastSeenAt)} WIB.` : null,
+      },
+    ]);
+  }
+
+  let deletedSamples = 0;
+  let deletedNotifications = 0;
+  if (opts.prune) {
+    deletedSamples = (
+      await db.healthSample.deleteMany({
+        where: { recordedAt: { lt: new Date(now.getTime() - HEALTH_RETENTION_DAYS * 86400_000) } },
+      })
+    ).count;
+    deletedNotifications = (
+      await db.notification.deleteMany({
+        where: { createdAt: { lt: new Date(now.getTime() - NOTIFICATION_RETENTION_DAYS * 86400_000) } },
+      })
+    ).count;
+  }
+
+  return { markedOffline, deletedSamples, deletedNotifications };
+}

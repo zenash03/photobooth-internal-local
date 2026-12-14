@@ -16,13 +16,24 @@ enum Role {
 }
 
 enum PaymentMode {
-  OWN     // guests pay into the owner's own Midtrans account
+  OWN // guests pay into the owner's own Midtrans account
   CENTRAL // guests pay into our Midtrans account; we settle to the owner
 }
 
 enum LicenseType {
   LIFETIME
   EXPIRING
+}
+
+enum ConnectionState {
+  ONLINE
+  OFFLINE
+}
+
+enum Severity {
+  INFO
+  WARNING
+  CRITICAL
 }
 
 /// A B2B customer (photobooth business). Owners log in under it; its booths and licenses belong to it.
@@ -41,17 +52,19 @@ model Organization {
 }
 
 model User {
-  id             String        @id @default(uuid())
-  email          String        @unique
-  name           String
-  passwordHash   String
-  role           Role
-  organizationId String? // null for ADMIN
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  isActive       Boolean       @default(true)
-  lastLoginAt    DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id                  String        @id @default(uuid())
+  email               String        @unique
+  name                String
+  passwordHash        String
+  role                Role
+  organizationId      String? // null for ADMIN
+  organization        Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  isActive            Boolean       @default(true)
+  lastLoginAt         DateTime?
+  /// Notifications created before this are shown as read for this user.
+  notificationsReadAt DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
   sessions Session[]
 
@@ -93,24 +106,31 @@ model License {
 
 /// A booth PC running the desktop app. Created when a license is first activated on it.
 model Device {
-  id              String       @id @default(uuid())
-  organizationId  String
-  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  licenseId       String?      @unique // null after an admin resets the binding
-  license         License?     @relation(fields: [licenseId], references: [id], onDelete: SetNull)
-  name            String
-  hardwareId      String
-  tokenHash       String?      @unique // device API token (SHA-256)
-  appVersion      String?
-  os              String?
-  activatedAt     DateTime     @default(now())
-  lastSeenAt      DateTime?
-  lastHealth      Json? // latest heartbeat payload (camera, printer, disk, ...)
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  id                  String          @id @default(uuid())
+  organizationId      String
+  organization        Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  licenseId           String?         @unique // null after an admin resets the binding
+  license             License?        @relation(fields: [licenseId], references: [id], onDelete: SetNull)
+  name                String
+  hardwareId          String
+  tokenHash           String?         @unique // device API token (SHA-256)
+  appVersion          String?
+  os                  String?
+  activatedAt         DateTime        @default(now())
+  lastSeenAt          DateTime?
+  lastHealth          Json? // latest heartbeat payload (camera, printer, disk, ...)
+  /// Last known connection state; flipped by heartbeats (ONLINE) and the offline sweep (OFFLINE).
+  connectionState     ConnectionState @default(ONLINE)
+  connectionChangedAt DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  healthSamples HealthSample[]
+  notifications Notification[]
 
   @@index([organizationId])
   @@index([hardwareId])
+  @@index([connectionState, lastSeenAt])
 }
 
 /// Who changed what (license toggles, extensions, binding resets, owner creation).
@@ -127,4 +147,40 @@ model AuditLog {
 
   @@index([targetType, targetId])
   @@index([organizationId])
+}
+
+/// Health history, downsampled: stored at most every 5 minutes, plus whenever camera/printer state changes.
+model HealthSample {
+  id             String   @id @default(uuid())
+  deviceId       String
+  device         Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  recordedAt     DateTime @default(now())
+  cameraState    String?
+  printerState   String?
+  mediaRemaining Int?
+  diskFreeBytes  BigInt?
+  cpuPercent     Float?
+  memoryUsedPct  Float?
+  appVersion     String?
+  health         Json?
+
+  @@index([deviceId, recordedAt])
+}
+
+/// In-app notification. Owners see their organization's; admins see all.
+model Notification {
+  id             String   @id @default(uuid())
+  organizationId String
+  deviceId       String?
+  device         Device?  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  /// Machine-readable kind, e.g. "device.offline", "camera.problem", "printer.paper-low".
+  type           String
+  severity       Severity
+  title          String
+  body           String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([deviceId, createdAt])
+  @@index([createdAt])
 }

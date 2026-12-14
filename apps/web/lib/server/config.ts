@@ -23,5 +23,4 @@ export function getLeaseSigningKey(): { privateKey: KeyObject; publicKeyPem: str
 export const SESSION_COOKIE = "s2s_session";
 export const SESSION_TTL_DAYS = 7;
 
-/** A booth that has not sent a heartbeat for this long is shown as offline. */
-export const OFFLINE_AFTER_SECONDS = 180;
+export { OFFLINE_AFTER_SECONDS } from "./monitoring/sweep";

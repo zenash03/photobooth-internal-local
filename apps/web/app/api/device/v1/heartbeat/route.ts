@@ -3,9 +3,9 @@ import {
   heartbeatRequestSchema,
   type HeartbeatResponse,
 } from "@snap2snap/contracts";
-import { getDb } from "@snap2snap/database";
 import { authenticateDevice, deviceError, deviceJson, parseBody } from "@/lib/server/device-api";
 import { issueLease, licenseState } from "@/lib/server/licenses";
+import { recordHeartbeat } from "@/lib/server/monitoring/heartbeat";
 
 /**
  * Called by the desktop app every HEARTBEAT_INTERVAL_SECONDS. Records health and returns the
@@ -23,14 +23,7 @@ export async function POST(request: Request): Promise<Response> {
   const { appVersion, health } = parsed.data;
 
   const now = new Date();
-  const updated = await getDb().device.update({
-    where: { id: device.id },
-    data: {
-      lastSeenAt: now,
-      ...(appVersion ? { appVersion } : {}),
-      ...(health ? { lastHealth: health } : {}),
-    },
-  });
+  const updated = await recordHeartbeat(device, { appVersion, health }, now);
 
   const state = licenseState(device.license, now);
   const body: HeartbeatResponse = {
