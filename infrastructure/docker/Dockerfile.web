@@ -17,6 +17,9 @@ COPY packages/database/package.json packages/database/package.json
 COPY packages/auth/package.json packages/auth/package.json
 COPY packages/security/package.json packages/security/package.json
 COPY packages/storage/package.json packages/storage/package.json
+# packages/database runs `prisma generate` on install, so it needs its schema and config.
+COPY packages/database/prisma.config.ts packages/database/load-env.ts packages/database/
+COPY packages/database/prisma packages/database/prisma
 RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
