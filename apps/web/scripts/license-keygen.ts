@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { generateSigningKeyPair } from "@snap2snap/security";
 
 const secretsOnly = process.argv.includes("--secrets-only");
-console.log("# Add to apps/web/.env.local (keep secret, back them up: losing SECRETS_KEY means owners must re-enter their Midtrans keys):");
+console.log("# Add to .env.local in the repository root (keep secret, back them up: losing SECRETS_KEY means owners must re-enter their Midtrans keys):");
 if (!secretsOnly) {
   const { privateKeyPem, publicKeyPem } = generateSigningKeyPair();
   console.log(`LICENSE_SIGNING_PRIVATE_KEY="${privateKeyPem.trim().replace(/\n/g, "\\n")}"`);
