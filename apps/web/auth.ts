@@ -1,5 +1,9 @@
 import { getPooledDatabaseUrl } from "@snap2snap/database/env";
-import { verifyUserCredentials } from "@snap2snap/auth";
+import {
+  allowOAuthSignIn,
+  disableAdapterUserCreation,
+  verifyUserCredentials,
+} from "@snap2snap/auth";
 import { getPrisma } from "@snap2snap/database";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
@@ -38,7 +42,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
   const google = googleCredentials();
 
   return {
-    adapter: PrismaAdapter(getPrisma()),
+    adapter: disableAdapterUserCreation(PrismaAdapter(getPrisma())),
     session: { strategy: "jwt" as const },
     trustHost: true,
     useSecureCookies: authUrl.startsWith("https://"),
@@ -78,6 +82,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
       }),
     ],
     callbacks: {
+      async signIn({ user, account }) {
+        if (account?.provider === "credentials") {
+          return true;
+        }
+        return allowOAuthSignIn({ email: user.email ?? null });
+      },
       jwt({ token, user }) {
         if (user?.id) {
           token.sub = user.id;

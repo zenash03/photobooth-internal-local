@@ -13,6 +13,8 @@
     "typecheck:database": "pnpm --filter @snap2snap/database typecheck",
     "test": "pnpm --filter @snap2snap/auth test",
     "test:auth": "pnpm --filter @snap2snap/auth test",
+    "org:bootstrap": "pnpm --filter @snap2snap/auth bootstrap",
+    "org:provision": "pnpm --filter @snap2snap/auth provision",
     "db:generate": "pnpm --filter @snap2snap/database generate",
     "db:validate": "pnpm --filter @snap2snap/database validate",
     "db:migrate": "pnpm --filter @snap2snap/database migrate:dev",

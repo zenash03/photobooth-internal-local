@@ -5,6 +5,7 @@ import { getPrisma } from "@snap2snap/database";
 import { isArgon2idHash } from "@snap2snap/security";
 import { verifyUserCredentials } from "./credentials";
 import { registerUser } from "./register";
+import { createCredentialsUser } from "./users";
 
 const prisma = getPrisma();
 const createdUserIds: string[] = [];
@@ -28,9 +29,9 @@ after(async () => {
   await prisma.$disconnect();
 });
 
-test("registers a user and stores an Argon2id password hash", async () => {
+test("provisioned credentials user stores an Argon2id password hash", async () => {
   const email = uniqueEmail();
-  const result = await registerUser({
+  const result = await createCredentialsUser({
     email,
     password: "CorrectHorse1",
     name: "Ada",
@@ -53,9 +54,28 @@ test("registers a user and stores an Argon2id password hash", async () => {
   assert.equal(isArgon2idHash(stored.passwordHash), true);
 });
 
-test("accepts the correct password and rejects an incorrect password", async () => {
+test("public registration is rejected and does not create a user", async () => {
   const email = uniqueEmail();
   const result = await registerUser({
+    email,
+    password: "CorrectHorse1",
+    name: "Ada",
+  });
+
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.error, "registration_disabled");
+  }
+
+  const stored = await prisma.user.findUnique({
+    where: { email },
+  });
+  assert.equal(stored, null);
+});
+
+test("accepts the correct password and rejects an incorrect password", async () => {
+  const email = uniqueEmail();
+  const result = await createCredentialsUser({
     email,
     password: "CorrectHorse1",
   });
@@ -74,25 +94,37 @@ test("accepts the correct password and rejects an incorrect password", async () 
   assert.equal(invalid, null);
 });
 
-test("rejects duplicate email registration", async () => {
+test("does not overwrite an existing password hash when provisioning again", async () => {
   const email = uniqueEmail();
-  const first = await registerUser({
+  const first = await createCredentialsUser({
     email: email.toUpperCase(),
     password: "CorrectHorse1",
   });
   assert.equal(first.ok, true);
-  if (first.ok) {
-    createdUserIds.push(first.user.id);
+  if (!first.ok) {
+    return;
+  }
+  createdUserIds.push(first.user.id);
+
+  const storedBefore = await prisma.user.findUniqueOrThrow({
+    where: { id: first.user.id },
+    select: { passwordHash: true },
+  });
+
+  const second = await createCredentialsUser({
+    email,
+    password: "DifferentHorse1",
+  });
+  assert.equal(second.ok, true);
+  if (second.ok) {
+    assert.equal(second.created, false);
   }
 
-  const second = await registerUser({
-    email,
-    password: "CorrectHorse1",
+  const storedAfter = await prisma.user.findUniqueOrThrow({
+    where: { id: first.user.id },
+    select: { passwordHash: true },
   });
-  assert.equal(second.ok, false);
-  if (!second.ok) {
-    assert.equal(second.error, "email_taken");
-  }
+  assert.equal(storedAfter.passwordHash, storedBefore.passwordHash);
 });
 
 test("rejects credentials login when no password hash exists", async () => {
@@ -109,7 +141,7 @@ test("rejects credentials login when no password hash exists", async () => {
 
 test("keeps organization memberships after additional user registration", async () => {
   const ownerEmail = uniqueEmail();
-  const owner = await registerUser({
+  const owner = await createCredentialsUser({
     email: ownerEmail,
     password: "CorrectHorse1",
     name: "Owner",
@@ -137,7 +169,7 @@ test("keeps organization memberships after additional user registration", async 
     },
   });
 
-  const second = await registerUser({
+  const second = await createCredentialsUser({
     email: uniqueEmail(),
     password: "CorrectHorse1",
   });

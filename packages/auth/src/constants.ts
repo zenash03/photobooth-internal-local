@@ -1,0 +1,6 @@
+export const MEMORIABADI_ORGANIZATION_NAME = "MemoriAbadi";
+export const MEMORIABADI_ORGANIZATION_SLUG = "memori-abadi";
+
+export const PUBLIC_REGISTRATION_ENABLED = false;
+export const PUBLIC_ORGANIZATION_CREATION_ENABLED = false;
+export const ORGANIZATION_MANAGEMENT_UI_ENABLED = false;

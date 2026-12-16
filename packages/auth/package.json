@@ -8,7 +8,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test src/auth.test.ts"
+    "test": "tsx --test src/*.test.ts",
+    "bootstrap": "tsx src/bootstrap-cli.ts",
+    "provision": "tsx src/provision-cli.ts"
   },
   "dependencies": {
     "@snap2snap/database": "workspace:*",

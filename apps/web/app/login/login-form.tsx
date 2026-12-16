@@ -59,10 +59,7 @@ export function LoginForm({
         </form>
       ) : null}
       <p className="text-sm text-zinc-500">
-        No account?{" "}
-        <a className="underline" href="/register">
-          Create one
-        </a>
+        Accounts are provisioned by an administrator.
       </p>
     </div>
   );
