@@ -24,7 +24,7 @@ export async function photoboxSummaries(organizationId: string, now = new Date()
   ]);
   const summaries = boxes.map((b): PhotoboxSummary => {
     const health = asHealth(b.lastHealth);
-    const status = b.licenseId ? onlineStatus(b.lastSeenAt, now) : "never";
+    const status = onlineStatus(b.lastSeenAt, now);
     return {
       id: b.id,
       name: b.name,

@@ -23,7 +23,14 @@ async function TenantShell({ children, params }: { children: ReactNode; params: 
   return (
     <AppShell
       viewer={ctx.viewer}
-      top={<TenantSwitcher current={ctx.tenant} tenants={tenants} roleLabel={roleLabel(ctx.role)} />}
+      top={
+        <TenantSwitcher
+          current={ctx.tenant}
+          tenants={tenants}
+          roleLabel={roleLabel(ctx.role)}
+          canCreateTenant={ctx.viewer.isPlatformAdmin}
+        />
+      }
       nav={
         <>
           <NavLink href={base} exact icon={<Icon name="home" />}>

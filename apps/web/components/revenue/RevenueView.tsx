@@ -128,7 +128,7 @@ export async function RevenueView({
 
       {owedTotal > 0 ? (
         <p className="mt-4 rounded-xl bg-accent-50 px-4 py-3 text-sm text-accent-600">
-          {formatIdr(owedTotal)} of this was paid into the central Snap2Snap Midtrans account; our team settles it to you (before Midtrans fees).
+          {formatIdr(owedTotal)} of this was paid into the central MemoriAbadi Midtrans account; our team settles it to you (before Midtrans fees).
         </p>
       ) : null}
 

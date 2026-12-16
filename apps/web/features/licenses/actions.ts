@@ -5,6 +5,7 @@ import { getPrisma } from "@snap2snap/database";
 import { generateLicenseKey, hashLicenseKey, licenseKeyHint } from "@snap2snap/security";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
+import { EXPIRY_NOTICE_RESET } from "@/lib/server/expiry-notice";
 import { canManage, requireTenant, type TenantContext } from "@/lib/server/tenant";
 
 export type ActionResult = { error: string | null; ok: string | null };
@@ -84,7 +85,7 @@ const createInput = z.object({
 export async function createLicense(slug: string, _prev: CreateLicenseState, formData: FormData): Promise<CreateLicenseState> {
   const ctx = await platformCtx(slug);
   const values = formValues(formData);
-  if (!ctx) return { error: "Only the Snap2Snap team can generate licenses.", created: null, values };
+  if (!ctx) return { error: "Only the MemoriAbadi team can generate licenses.", created: null, values };
   const base = createInput.safeParse({ label: formData.get("label"), requestId: formData.get("requestId") || undefined });
   const expiry = expiryInput.safeParse({ type: formData.get("type"), expiresAt: formData.get("expiresAt") || undefined });
   if (!base.success) return { error: base.error.issues[0]?.message ?? "Invalid input", created: null, values };
@@ -132,7 +133,7 @@ async function licenseOf(ctx: TenantContext, id: string) {
 
 export async function setLicenseEnabled(slug: string, _prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const ctx = await platformCtx(slug);
-  if (!ctx) return { error: "Only the Snap2Snap team can turn licenses on or off.", ok: null };
+  if (!ctx) return { error: "Only the MemoriAbadi team can turn licenses on or off.", ok: null };
   const license = await licenseOf(ctx, String(formData.get("licenseId") ?? ""));
   if (!license) return { error: "License not found.", ok: null };
   const enabled = formData.get("enabled") === "true";
@@ -151,12 +152,15 @@ export async function setLicenseEnabled(slug: string, _prev: ActionResult, formD
 
 export async function updateLicenseExpiry(slug: string, _prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const ctx = await platformCtx(slug);
-  if (!ctx) return { error: "Only the Snap2Snap team can change a license's duration.", ok: null };
+  if (!ctx) return { error: "Only the MemoriAbadi team can change a license's duration.", ok: null };
   const license = await licenseOf(ctx, String(formData.get("licenseId") ?? ""));
   if (!license) return { error: "License not found.", ok: null };
   const expiry = expiryInput.safeParse({ type: formData.get("type"), expiresAt: formData.get("expiresAt") || undefined });
   if (!expiry.success) return { error: expiry.error.issues[0]?.message ?? "Invalid input", ok: null };
-  await getPrisma().license.update({ where: { id: license.id }, data: expiry.data });
+  await getPrisma().license.update({
+    where: { id: license.id },
+    data: { ...expiry.data, ...EXPIRY_NOTICE_RESET },
+  });
   await audit(ctx.viewer, {
     action: "license.update-expiry",
     targetType: "License",
@@ -172,22 +176,27 @@ export async function updateLicenseExpiry(slug: string, _prev: ActionResult, for
 }
 
 /**
- * Unbind the license from its PC so it can be activated on another one. The old PC keeps its token
- * only so its next heartbeat gets a clear DEVICE_UNBOUND answer; it can no longer run.
+ * Unbind the license from its PC. Device identity and token stay so the booth can keep reporting
+ * health; the key can then be activated on another PC.
  */
 export async function resetLicenseBinding(slug: string, _prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const ctx = await platformCtx(slug);
-  if (!ctx) return { error: "Only the Snap2Snap team can move a license to another PC.", ok: null };
+  if (!ctx) return { error: "Only the MemoriAbadi team can move a license to another PC.", ok: null };
   const license = await licenseOf(ctx, String(formData.get("licenseId") ?? ""));
   if (!license) return { error: "License not found.", ok: null };
   if (!license.photobox) return { error: "This license is not bound to any PC.", ok: null };
-  await getPrisma().photobox.update({ where: { id: license.photobox.id }, data: { licenseId: null } });
+  const { unbindLicensePhotobox } = await import("@/lib/server/device-activate");
+  const { unbound } = await unbindLicensePhotobox({
+    licenseId: license.id,
+    photoboxId: license.photobox.id,
+  });
+  if (!unbound) return { error: "This license is not bound to any PC.", ok: null };
   await audit(ctx.viewer, {
     action: "license.reset-binding",
     targetType: "License",
     targetId: license.id,
     organizationId: ctx.tenant.id,
-    details: { photoboxId: license.photobox.id, hardwareId: license.photobox.hardwareId },
+    details: { photoboxId: license.photobox.id, hardwareId: license.photobox.hardwareId, tokenRevoked: false },
   });
   revalidatePath(`/t/${slug}/licenses`);
   return { error: null, ok: "Unbound. The key can now be activated on another PC." };

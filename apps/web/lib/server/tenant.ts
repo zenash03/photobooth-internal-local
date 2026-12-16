@@ -49,9 +49,21 @@ export async function requireViewer(): Promise<Viewer> {
   return viewer;
 }
 
+const PLATFORM_ADMIN_GATE_MS = 8_000;
+
 export async function requirePlatformAdmin(): Promise<Viewer> {
-  const viewer = await requireViewer();
-  if (!viewer.isPlatformAdmin) notFound();
+  const viewer = await Promise.race([
+    getViewer(),
+    new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), PLATFORM_ADMIN_GATE_MS);
+    }),
+  ]);
+  if (!viewer) {
+    redirect("/");
+  }
+  if (!viewer.isPlatformAdmin) {
+    redirect("/dashboard");
+  }
   return viewer;
 }
 

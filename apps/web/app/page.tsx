@@ -36,7 +36,7 @@ const FEATURES = [
 ] as const;
 
 const STEPS = [
-  { n: "1", title: "Create your business", body: "Sign up and add your photobox business. Invite your team as admins, operators or viewers." },
+  { n: "1", title: "Get a provisioned account", body: "MemoriAbadi sets up your business and accounts. Sign in with the credentials you were given." },
   { n: "2", title: "Activate each Photobox", body: "Type the license key into the Photobox app once. The booth appears on your monitoring page." },
   { n: "3", title: "Watch, fix, get paid", body: "Follow every booth live, react to alerts, and check revenue, prints and favourite frames." },
 ] as const;
@@ -146,7 +146,7 @@ export default function LandingPage() {
       <footer className="border-t border-line/70">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted">
           <Wordmark />
-          <p>Snap2Snap Cloud · the control room for the Photobox app</p>
+          <p>MemoriAbadi Cloud · the control room for the Photobox app</p>
         </div>
       </footer>
     </div>

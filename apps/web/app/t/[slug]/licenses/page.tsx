@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPrisma } from "@snap2snap/database";
@@ -12,7 +13,27 @@ export const metadata: Metadata = { title: "Licenses" };
 
 const wibDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" });
 
-export default async function LicensesPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ request?: string }> }) {
+export default function LicensesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ request?: string }>;
+}) {
+  return (
+    <Suspense fallback={<p className="text-sm text-muted">Loading licenses…</p>}>
+      <LicensesBody params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function LicensesBody({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ request?: string }>;
+}) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const ctx = await requireTenant(slug);
   const base = `/t/${slug}`;
@@ -38,8 +59,8 @@ export default async function LicensesPage({ params, searchParams }: { params: P
         title="Licenses"
         description={
           staff
-            ? "You are signed in as Snap2Snap staff: you can generate keys, turn licenses on or off, change their duration and move them to another PC."
-            : "Each photobox needs its own license key. Enter the key in the desktop app to activate it. Turning keys on or off and renewals are handled by the Snap2Snap team."
+            ? "You are signed in as MemoriAbadi staff: you can generate keys, turn licenses on or off, change their duration and move them to another PC."
+            : "Each photobox needs its own license key. Enter the key in the desktop app to activate it. Turning keys on or off and renewals are handled by the MemoriAbadi team."
         }
       />
 
@@ -71,7 +92,7 @@ export default async function LicensesPage({ params, searchParams }: { params: P
                     {r.note ? <span className="text-muted"> · “{r.note}”</span> : null}
                   </p>
                   <p className="text-xs text-muted">
-                    {r.requestedBy} · {timeAgo(r.createdAt)} <Badge tone="amber">Waiting for Snap2Snap</Badge>
+                    {r.requestedBy} · {timeAgo(r.createdAt)} <Badge tone="amber">Waiting for MemoriAbadi</Badge>
                   </p>
                 </div>
                 {staff ? (

@@ -9,16 +9,15 @@ export async function deviceWithOrg(request: Request) {
   const device = await authenticateDevice(request);
   if (!device) return { response: deviceError(401, "UNAUTHORIZED", "Unknown device token") };
   if (!device.license) {
-    return { response: deviceError(401, "DEVICE_UNBOUND", "This PC is no longer bound to a license. Activate again.") };
+    return { response: deviceError(401, "DEVICE_UNBOUND", "This PC has no license assigned.") };
   }
   const organization = await getPrisma().organization.findUniqueOrThrow({ where: { id: device.organizationId } });
   return { device: { ...device, license: device.license, organization } };
 }
 
+/** Expiration and disable are warnings, not payment/session shutdowns. Unbound is handled by deviceWithOrg. */
 export function licenseBlock(license: Parameters<typeof licenseState>[0]): Response | null {
-  const state = licenseState(license);
-  if (state.status === "disabled") return deviceError(403, "LICENSE_DISABLED", state.message ?? "License disabled");
-  if (state.status === "expired") return deviceError(403, "LICENSE_EXPIRED", state.message ?? "License expired");
+  void license;
   return null;
 }
 

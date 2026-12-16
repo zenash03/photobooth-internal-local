@@ -35,6 +35,7 @@ services:
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       SEED_DEMO: ${SEED_DEMO:-false}
+      ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-false}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
     depends_on:
       db:

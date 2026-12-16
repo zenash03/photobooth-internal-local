@@ -8,8 +8,16 @@ import {
   getStatus,
   MidtransError,
   newOrderId,
+  type MidtransCredentials,
   type MidtransTransaction,
 } from "./midtrans";
+import {
+  classifyChargeFailure,
+  isChargeRetryable,
+  isProviderNotFound,
+  providerBlocksNewCharge,
+  shouldReturnExistingPayment,
+} from "./payment-retry";
 import { mapMidtransStatus, nextStatus, type PaymentStatusName } from "./status-rules";
 
 export function toView(p: Payment): PaymentView {
@@ -36,16 +44,198 @@ function json(value: unknown): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(value ?? null)) as Prisma.InputJsonValue;
 }
 
-/** Create a QRIS payment for a booth. Same `reference` from the same booth returns the existing payment. */
-export async function createPayment(device: Photobox & { organization: Organization }, input: CreatePaymentRequest): Promise<Payment> {
+export type PaymentMidtransPort = {
+  credentialsFor: typeof credentialsFor;
+  chargeQris: typeof chargeQris;
+  getStatus: typeof getStatus;
+  newOrderId: typeof newOrderId;
+};
+
+const defaultPort: PaymentMidtransPort = {
+  credentialsFor,
+  chargeQris,
+  getStatus,
+  newOrderId,
+};
+
+async function applyChargeResult(
+  paymentId: string,
+  charge: MidtransTransaction,
+): Promise<Payment> {
+  const db = getPrisma();
+  await db.paymentEvent.create({
+    data: {
+      paymentId,
+      source: "charge",
+      midtransStatus: charge.transaction_status ?? null,
+      raw: json(charge),
+    },
+  });
+  return db.payment.update({
+    where: { id: paymentId },
+    data: {
+      status: "PENDING",
+      midtransTransactionId: charge.transaction_id ?? null,
+      acquirer: charge.acquirer ?? null,
+      qrString: charge.qr_string ?? null,
+      qrImageUrl: charge.actions?.find((a) => a.name === "generate-qr-code")?.url ?? null,
+      expiresAt:
+        parseMidtransTime(charge.expiry_time) ?? new Date(Date.now() + PAYMENT_EXPIRY_MINUTES * 60_000),
+      lastCheckedAt: new Date(),
+    },
+  });
+}
+
+async function recordChargeFailure(
+  paymentId: string,
+  err: unknown,
+  kind: "timeout" | "rejected",
+): Promise<void> {
+  const db = getPrisma();
+  if (kind === "timeout") {
+    // Keep PENDING without QR so a retry can probe Midtrans before charging again.
+    await db.payment.update({
+      where: { id: paymentId },
+      data: { lastCheckedAt: new Date() },
+    });
+    await db.paymentEvent.create({
+      data: {
+        paymentId,
+        source: "charge_timeout",
+        midtransStatus: err instanceof MidtransError ? err.statusCode : null,
+        raw: json(err instanceof MidtransError ? err.body : { error: String(err) }),
+      },
+    });
+    return;
+  }
+  await db.payment.update({
+    where: { id: paymentId },
+    data: { status: "FAILED", lastCheckedAt: new Date() },
+  });
+  await db.paymentEvent.create({
+    data: {
+      paymentId,
+      source: "charge",
+      midtransStatus: err instanceof MidtransError ? err.statusCode : null,
+      raw: json(err instanceof MidtransError ? err.body : { error: String(err) }),
+    },
+  });
+}
+
+async function chargePayment(
+  payment: Payment,
+  device: Photobox & { organization: Organization },
+  input: CreatePaymentRequest,
+  creds: MidtransCredentials,
+  port: PaymentMidtransPort,
+): Promise<Payment> {
+  try {
+    const charge = await port.chargeQris(creds, {
+      orderId: payment.orderId,
+      amount: input.amount,
+      expiryMinutes: PAYMENT_EXPIRY_MINUTES,
+      itemName: input.description ?? "Photobooth session",
+    });
+    return applyChargeResult(payment.id, charge);
+  } catch (err) {
+    await recordChargeFailure(payment.id, err, classifyChargeFailure(err));
+    throw err;
+  }
+}
+
+/**
+ * When the same reference already exists in a retryable state, verify Midtrans for the previous
+ * orderId before issuing a new charge. Concurrent claimers lose the conditional update and return
+ * the winner's row.
+ */
+async function resumeOrRetry(
+  existing: Payment,
+  device: Photobox & { organization: Organization },
+  input: CreatePaymentRequest,
+  port: PaymentMidtransPort,
+): Promise<Payment> {
+  const db = getPrisma();
+  const creds = port.credentialsFor(device.organization);
+
+  try {
+    const tx = await port.getStatus(creds, existing.orderId);
+    if (providerBlocksNewCharge(tx)) {
+      return applyStatus(existing, tx, "status_before_retry");
+    }
+  } catch (err) {
+    if (!isProviderNotFound(err)) {
+      // Unreachable Midtrans: do not invent a second charge for an order that may already exist.
+      throw err;
+    }
+  }
+
+  const nextOrderId = port.newOrderId();
+  const claimed = await db.payment.updateMany({
+    where: {
+      id: existing.id,
+      status: { in: ["FAILED", "PENDING"] },
+      qrString: null,
+    },
+    data: {
+      orderId: nextOrderId,
+      status: "PENDING",
+      midtransTransactionId: null,
+      acquirer: null,
+      issuer: null,
+      qrString: null,
+      qrImageUrl: null,
+      expiresAt: null,
+      paidAt: null,
+      lastCheckedAt: new Date(),
+      amount: input.amount,
+      sessionId: input.sessionId ?? null,
+      frameName: input.frameName ?? null,
+      description: input.description ?? null,
+    },
+  });
+
+  if (claimed.count !== 1) {
+    return db.payment.findUniqueOrThrow({ where: { id: existing.id } });
+  }
+
+  await db.paymentEvent.create({
+    data: {
+      paymentId: existing.id,
+      source: "charge_retry",
+      midtransStatus: null,
+      raw: json({ previousOrderId: existing.orderId, newOrderId: nextOrderId }),
+    },
+  });
+
+  const claimedPayment = await db.payment.findUniqueOrThrow({ where: { id: existing.id } });
+  return chargePayment(claimedPayment, device, input, creds, port);
+}
+
+async function resolveExisting(
+  existing: Payment,
+  device: Photobox & { organization: Organization },
+  input: CreatePaymentRequest,
+  port: PaymentMidtransPort,
+): Promise<Payment> {
+  if (shouldReturnExistingPayment(existing)) return existing;
+  if (isChargeRetryable(existing)) return resumeOrRetry(existing, device, input, port);
+  return existing;
+}
+
+/** Create a QRIS payment for a booth. Same `reference` from the same booth is idempotent and retry-safe. */
+export async function createPayment(
+  device: Photobox & { organization: Organization },
+  input: CreatePaymentRequest,
+  port: PaymentMidtransPort = defaultPort,
+): Promise<Payment> {
   const db = getPrisma();
   const existing = await db.payment.findUnique({
     where: { photoboxId_clientReference: { photoboxId: device.id, clientReference: input.reference } },
   });
-  if (existing) return existing;
+  if (existing) return resolveExisting(existing, device, input, port);
 
-  const creds = credentialsFor(device.organization); // throws PaymentNotConfiguredError
-  const orderId = newOrderId();
+  const creds = port.credentialsFor(device.organization);
+  const orderId = port.newOrderId();
   let payment: Payment;
   try {
     payment = await db.payment.create({
@@ -63,61 +253,25 @@ export async function createPayment(device: Photobox & { organization: Organizat
       },
     });
   } catch (err) {
-    // The same reference raced in twice: return the one that won.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      return db.payment.findUniqueOrThrow({
+      const winner = await db.payment.findUniqueOrThrow({
         where: { photoboxId_clientReference: { photoboxId: device.id, clientReference: input.reference } },
       });
+      return resolveExisting(winner, device, input, port);
     }
     throw err;
   }
 
-  let charge: MidtransTransaction;
-  try {
-    charge = await chargeQris(creds, {
-      orderId,
-      amount: input.amount,
-      expiryMinutes: PAYMENT_EXPIRY_MINUTES,
-      itemName: input.description ?? "Photobooth session",
-    });
-  } catch (err) {
-    await db.payment.update({ where: { id: payment.id }, data: { status: "FAILED", lastCheckedAt: new Date() } });
-    await db.paymentEvent.create({
-      data: {
-        paymentId: payment.id,
-        source: "charge",
-        midtransStatus: err instanceof MidtransError ? err.statusCode : null,
-        raw: json(err instanceof MidtransError ? err.body : { error: String(err) }),
-      },
-    });
-    throw err;
-  }
-
-  await db.paymentEvent.create({
-    data: { paymentId: payment.id, source: "charge", midtransStatus: charge.transaction_status ?? null, raw: json(charge) },
-  });
-  return db.payment.update({
-    where: { id: payment.id },
-    data: {
-      midtransTransactionId: charge.transaction_id ?? null,
-      acquirer: charge.acquirer ?? null,
-      qrString: charge.qr_string ?? null,
-      qrImageUrl: charge.actions?.find((a) => a.name === "generate-qr-code")?.url ?? null,
-      expiresAt:
-        parseMidtransTime(charge.expiry_time) ?? new Date(Date.now() + PAYMENT_EXPIRY_MINUTES * 60_000),
-      lastCheckedAt: new Date(),
-    },
-  });
+  return chargePayment(payment, device, input, creds, port);
 }
 
 /** Apply a transaction status that came from Midtrans's own API (never from an unverified body). */
-async function applyStatus(payment: Payment, tx: MidtransTransaction, source: string): Promise<Payment> {
+export async function applyStatus(payment: Payment, tx: MidtransTransaction, source: string): Promise<Payment> {
   const db = getPrisma();
   await db.paymentEvent.create({
     data: { paymentId: payment.id, source, midtransStatus: tx.transaction_status ?? null, raw: json(tx) },
   });
 
-  // Guard against a mismatched order: amount must match what we charged.
   if (tx.gross_amount && Math.round(Number(tx.gross_amount)) !== payment.amount) {
     console.error(`[payments] amount mismatch for ${payment.orderId}: ${tx.gross_amount} vs ${payment.amount}`);
     return db.payment.update({ where: { id: payment.id }, data: { lastCheckedAt: new Date() } });
@@ -169,7 +323,6 @@ export async function cancelPayment(payment: Payment & { organization: Organizat
     const tx = await cancelTransaction(creds, payment.orderId);
     return await applyStatus(payment, tx, "cancel");
   } catch (err) {
-    // Already paid/expired on Midtrans' side: take its status instead.
     if (err instanceof MidtransError) return refreshFromMidtrans(payment, "status");
     throw err;
   }

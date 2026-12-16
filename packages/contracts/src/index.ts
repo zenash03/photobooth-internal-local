@@ -23,11 +23,12 @@ export const DEVICE_ERROR_CODES = [
   "LICENSE_DISABLED",
   "LICENSE_EXPIRED",
   "LICENSE_IN_USE", // already bound to another PC
-  "DEVICE_UNBOUND", // an admin reset the binding; activate again
+  "DEVICE_UNBOUND", // valid device token, no license assigned (payments)
   "SERVER_MISCONFIGURED",
   "NOT_FOUND",
   "PAYMENT_NOT_CONFIGURED", // the owner's Midtrans account is not set up: use vouchers
   "PAYMENT_PROVIDER_ERROR", // Midtrans refused or did not answer: try again or use vouchers
+  "RATE_LIMITED", // too many requests; back off and retry
 ] as const;
 export type DeviceErrorCode = (typeof DEVICE_ERROR_CODES)[number];
 
@@ -85,7 +86,7 @@ export type LicenseState = {
   status: LicenseStatus;
   type: "LIFETIME" | "EXPIRING";
   expiresAt: string | null;
-  /** Shown to the operator when status is not "active". */
+  /** Operator-facing warning. Expired/disabled must not shut down booth operations. */
   message: string | null;
 };
 
@@ -106,6 +107,8 @@ export type ActivateResponse = {
 
 export const heartbeatRequestSchema = z.object({
   appVersion: z.string().max(64).optional(),
+  /** If sent, must match the bound Photobox.hardwareId; omitted on older Booth builds. */
+  hardwareId: z.string().min(8).max(200).optional(),
   health: healthSchema.optional(),
 });
 export type HeartbeatRequest = z.infer<typeof heartbeatRequestSchema>;
@@ -113,7 +116,11 @@ export type HeartbeatRequest = z.infer<typeof heartbeatRequestSchema>;
 export type HeartbeatResponse = {
   serverTime: string;
   license: LicenseState;
-  /** Fresh lease while the license is active; null when disabled/expired (the app must stop new sessions). */
+  /**
+   * Fresh lease while a license is bound (including expired/disabled).
+   * Null only when the device is unbound. Use `license.status` for warnings — do not treat
+   * expired/disabled as an operational shutdown. `lease: null` is not a shutdown reason by itself.
+   */
   lease: string | null;
   heartbeatIntervalSeconds: number;
 };

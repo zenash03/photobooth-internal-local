@@ -96,6 +96,18 @@ export default async function PhotoboxOverview({ params }: { params: Promise<{ s
               <dt className="text-muted">Printer</dt>
               <dd><HardwareState state={health?.printer?.state} /></dd>
             </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-muted">Hardware agent</dt>
+              <dd>
+                {health?.agentConnected === true ? (
+                  <HardwareState state="connected" />
+                ) : health?.agentConnected === false ? (
+                  <HardwareState state="disconnected" />
+                ) : (
+                  <HardwareState state={undefined} />
+                )}
+              </dd>
+            </div>
             <div>
               <dt className="mb-1 text-muted">Paper</dt>
               <dd><PaperBar remaining={health?.printer?.mediaRemaining} /></dd>

@@ -7,13 +7,15 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
     "argon2": "^0.44.0"
   },
   "devDependencies": {
     "@types/node": "^22",
+    "tsx": "^4.21.0",
     "typescript": "^5"
   }
 }

@@ -80,7 +80,7 @@ export async function savePaymentSettings(slug: string, _prev: FormState, formDa
       data.midtransServerKeyEnc = encryptSecret(v.serverKey, secretsKey());
     } catch (err) {
       if (err instanceof PaymentNotConfiguredError) {
-        return { error: "The server cannot store keys yet (SECRETS_KEY is not set). Contact Snap2Snap.", ok: null, values };
+        return { error: "The server cannot store keys yet (SECRETS_KEY is not set). Contact MemoriAbadi.", ok: null, values };
       }
       throw err;
     }
@@ -100,12 +100,14 @@ export async function savePaymentSettings(slug: string, _prev: FormState, formDa
   return { error: null, ok: note, values };
 }
 
-export async function removeServerKey(slug: string): Promise<void> {
+export async function removeServerKey(slug: string, prev?: FormState): Promise<FormState> {
+  void prev;
   const ctx = await managerCtx(slug);
-  if (!ctx) return;
+  if (!ctx) return { error: "Only owners and admins can remove the Midtrans key.", ok: null, values: {} };
   await getPrisma().organization.update({ where: { id: ctx.tenant.id }, data: { midtransServerKeyEnc: null, midtransServerKeyHint: null } });
   await audit(ctx.viewer, { action: "payments.key_removed", targetType: "Organization", targetId: ctx.tenant.id, organizationId: ctx.tenant.id });
   revalidatePath(`/t/${slug}/settings`);
+  return { error: null, ok: "Saved Midtrans key removed.", values: {} };
 }
 
 const ROLES = ["OWNER", "ADMIN", "OPERATOR", "VIEWER"] as const;
@@ -127,7 +129,13 @@ export async function addMember(slug: string, _prev: FormState, formData: FormDa
   if (!canGrant(ctx, parsed.data.role)) return { error: "Only an owner can add another owner.", ok: null, values };
   const db = getPrisma();
   const user = await db.user.findUnique({ where: { email: parsed.data.email }, select: { id: true } });
-  if (!user) return { error: "No account with this email. Ask them to sign up first, then add them here.", ok: null, values };
+  if (!user) {
+    return {
+      error: "No account with this email. Ask MemoriAbadi to provision their account, then add them here.",
+      ok: null,
+      values,
+    };
+  }
   const existing = await db.organizationMember.findUnique({ where: { userId_organizationId: { userId: user.id, organizationId: ctx.tenant.id } } });
   if (existing) return { error: "This person is already a member.", ok: null, values };
   await db.organizationMember.create({ data: { userId: user.id, organizationId: ctx.tenant.id, role: parsed.data.role } });
@@ -136,28 +144,35 @@ export async function addMember(slug: string, _prev: FormState, formData: FormDa
   return { error: null, ok: `${parsed.data.email} added.`, values: {} };
 }
 
-export async function updateMember(slug: string, formData: FormData): Promise<void> {
+export async function updateMember(slug: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const values = { userId: String(formData.get("userId") ?? ""), op: String(formData.get("op") ?? ""), role: String(formData.get("role") ?? "") };
   const ctx = await managerCtx(slug);
-  if (!ctx) return;
-  const userId = String(formData.get("userId") ?? "");
-  const op = String(formData.get("op") ?? "");
+  if (!ctx) return { error: "Only owners and admins can manage people.", ok: null, values };
+  const userId = values.userId;
+  const op = values.op;
   const role = z.enum(ROLES).safeParse(formData.get("role"));
-  if (!z.string().uuid().safeParse(userId).success) return;
+  if (!z.string().uuid().safeParse(userId).success) return { error: "Invalid member.", ok: null, values };
   const db = getPrisma();
   const member = await db.organizationMember.findUnique({ where: { userId_organizationId: { userId, organizationId: ctx.tenant.id } } });
-  if (!member) return;
-  if (!canGrant(ctx, member.role)) return;
+  if (!member) return { error: "Member not found.", ok: null, values };
+  if (!canGrant(ctx, member.role)) return { error: "You cannot change this member.", ok: null, values };
   const owners = await db.organizationMember.count({ where: { organizationId: ctx.tenant.id, role: "OWNER" } });
   const lastOwner = member.role === "OWNER" && owners <= 1;
 
   if (op === "remove") {
-    if (lastOwner) return; // a business always keeps an owner
+    if (lastOwner) return { error: "A business must keep at least one owner.", ok: null, values };
     await db.organizationMember.delete({ where: { id: member.id } });
     await audit(ctx.viewer, { action: "member.remove", targetType: "User", targetId: userId, organizationId: ctx.tenant.id });
-  } else if (op === "role" && role.success && role.data !== member.role) {
-    if (!canGrant(ctx, role.data) || lastOwner) return;
+    revalidatePath(`/t/${slug}/settings`);
+    return { error: null, ok: "Member removed.", values: {} };
+  }
+  if (op === "role" && role.success && role.data !== member.role) {
+    if (!canGrant(ctx, role.data)) return { error: "Only an owner can grant the owner role.", ok: null, values };
+    if (lastOwner) return { error: "A business must keep at least one owner.", ok: null, values };
     await db.organizationMember.update({ where: { id: member.id }, data: { role: role.data } });
     await audit(ctx.viewer, { action: "member.role", targetType: "User", targetId: userId, organizationId: ctx.tenant.id, details: { from: member.role, to: role.data } });
+    revalidatePath(`/t/${slug}/settings`);
+    return { error: null, ok: "Role updated.", values: {} };
   }
-  revalidatePath(`/t/${slug}/settings`);
+  return { error: null, ok: null, values };
 }

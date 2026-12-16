@@ -11,7 +11,7 @@
     "typecheck": "pnpm --filter @snap2snap/database typecheck && pnpm --filter @snap2snap/security typecheck && pnpm --filter @snap2snap/auth typecheck && pnpm --filter @snap2snap/web typecheck",
     "typecheck:web": "pnpm --filter @snap2snap/web typecheck",
     "typecheck:database": "pnpm --filter @snap2snap/database typecheck",
-    "test": "pnpm --filter @snap2snap/web test && pnpm --filter @snap2snap/auth test",
+    "test": "pnpm --filter @snap2snap/security test && pnpm --filter @snap2snap/web test && pnpm --filter @snap2snap/auth test && pnpm --filter @snap2snap/database test",
     "test:auth": "pnpm --filter @snap2snap/auth test",
     "org:bootstrap": "pnpm --filter @snap2snap/auth bootstrap",
     "org:provision": "pnpm --filter @snap2snap/auth provision",
@@ -21,6 +21,7 @@
     "db:migrate:deploy": "pnpm --filter @snap2snap/database migrate:deploy",
     "db:ping": "pnpm --filter @snap2snap/database db:ping",
     "test:web": "pnpm --filter @snap2snap/web test",
+    "test:security": "pnpm --filter @snap2snap/security test",
     "db:seed": "pnpm --filter @snap2snap/database seed",
     "demo:live": "pnpm --filter @snap2snap/database demo:live"
   },

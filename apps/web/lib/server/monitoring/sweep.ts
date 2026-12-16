@@ -1,4 +1,5 @@
 import { getPrisma } from "@snap2snap/database";
+import { notifyExpiredLicenses, type ExpiryNoticeDb } from "@/lib/server/expiry-notice";
 import { createNotifications } from "./notify";
 
 /** Seconds without a heartbeat before a booth counts as offline (3 missed heartbeats). */
@@ -14,21 +15,23 @@ const wibTime = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone:
 
 export type SweepResult = {
   markedOffline: number;
+  expiryNoticesSent: number;
+  expiryNoticesFailed: number;
   deletedSamples: number;
   deletedNotifications: number;
   deletedLogs: number;
 };
 
 /**
- * Mark booths that stopped sending heartbeats as offline (one notification per outage) and prune
- * old history. Idempotent: safe to run from several servers or a cron at the same time.
+ * Mark credentialed booths that stopped sending heartbeats as offline (one notification per outage)
+ * and prune old history. Unlicensed devices with a token are included. Idempotent.
  */
 export async function runSweep(now = new Date(), opts: { prune?: boolean } = {}): Promise<SweepResult> {
   const db = getPrisma();
   const cutoff = new Date(now.getTime() - OFFLINE_AFTER_SECONDS * 1000);
 
   const stale = await db.photobox.findMany({
-    where: { licenseId: { not: null }, connectionState: "ONLINE", lastSeenAt: { lt: cutoff } },
+    where: { tokenHash: { not: null }, connectionState: "ONLINE", lastSeenAt: { lt: cutoff } },
     select: { id: true, name: true, organizationId: true, lastSeenAt: true },
   });
 
@@ -49,6 +52,8 @@ export async function runSweep(now = new Date(), opts: { prune?: boolean } = {})
       },
     ]);
   }
+
+  const expiry = await notifyExpiredLicenses(now, { db: db as unknown as ExpiryNoticeDb });
 
   let deletedSamples = 0;
   let deletedNotifications = 0;
@@ -76,5 +81,12 @@ export async function runSweep(now = new Date(), opts: { prune?: boolean } = {})
     ).count;
   }
 
-  return { markedOffline, deletedSamples, deletedNotifications, deletedLogs };
+  return {
+    markedOffline,
+    expiryNoticesSent: expiry.sent,
+    expiryNoticesFailed: expiry.failed,
+    deletedSamples,
+    deletedNotifications,
+    deletedLogs,
+  };
 }

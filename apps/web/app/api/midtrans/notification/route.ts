@@ -1,5 +1,6 @@
 import { getPrisma } from "@snap2snap/database";
 import { refreshFromMidtrans } from "@/lib/server/payments/service";
+import { clientIp, enforceRateLimit, rateLimitResponse } from "@/lib/server/rate-limit";
 
 /**
  * Midtrans HTTP notification. The body is only used to find the order: the status is then fetched
@@ -15,6 +16,13 @@ export async function POST(request: Request): Promise<Response> {
   }
   const orderId = typeof body.order_id === "string" ? body.order_id.slice(0, 64) : null;
   if (!orderId) return Response.json({ error: "order_id missing" }, { status: 400 });
+
+  const limited = await enforceRateLimit({
+    bucket: "midtrans-webhook",
+    key: `${clientIp(request)}:${orderId}`,
+    required: false,
+  });
+  if (!limited.ok) return rateLimitResponse(limited.retryAfterSec, "http");
 
   const payment = await getPrisma().payment.findUnique({ where: { orderId }, include: { organization: true } });
   if (!payment) return Response.json({ ignored: true });

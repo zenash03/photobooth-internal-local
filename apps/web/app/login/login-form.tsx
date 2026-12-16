@@ -1,15 +1,24 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { googleSignInAction, loginAction } from "@/app/actions/auth";
+import { AUTH_FLASH_COOKIE } from "@/lib/auth-flash-cookie";
 import { Button, Field, FormError, inputClass } from "@/components/ui";
 
 export function LoginForm({ googleEnabled, oauthError }: { googleEnabled: boolean; oauthError?: string | undefined }) {
   const [state, formAction, pending] = useActionState(loginAction, {});
+  const [flash] = useState(oauthError);
+
+  useEffect(() => {
+    if (!oauthError) {
+      return;
+    }
+    document.cookie = `${AUTH_FLASH_COOKIE}=; path=/; max-age=0`;
+  }, [oauthError]);
 
   return (
     <div className="flex flex-col gap-5">
-      <FormError message={state.error ?? oauthError} />
+      <FormError message={state.error ?? flash} />
       <form action={formAction} key={state.values?.email ?? ""} className="flex flex-col gap-4">
         <Field label="Email">
           <input autoComplete="email" className={inputClass} name="email" required type="email" defaultValue={state.values?.email} />

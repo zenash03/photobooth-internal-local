@@ -45,7 +45,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Platform overview" description="Every business on Snap2Snap Cloud. Open a business to act as staff on its licenses, photoboxes and settings." />
+      <PageHeader title="Platform overview" description="Every business on MemoriAbadi Cloud. Open a business to act as staff on its licenses, photoboxes and settings." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Open license requests" value={requests.length} note={requests.length ? "▲ waiting for a key" : "✓ none waiting"} tone={requests.length ? "warn" : "ok"} />
         <Stat label="Photoboxes online" value={`${totalOnline} / ${totalBoxes}`} note={`${tenants.length} businesses`} />

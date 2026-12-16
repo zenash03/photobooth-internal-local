@@ -14,8 +14,8 @@ Base URL: `https://<cloud-host>/api/device/v1`. All bodies are JSON. Errors look
 1. **First start / no token stored:** the operator types the license key in the staff panel → `POST /activate`.
 2. Store `deviceToken` in the Windows credential store, and the `lease` + `leasePublicKey` on disk.
 3. **Every 60 s** (`heartbeatIntervalSeconds`): `POST /heartbeat` with the hardware status. Replace the stored lease with the new one.
-4. **Before starting a guest session:** allow it only if the last known license status is `active` **and** the stored lease is valid (signature OK, `validUntil` in the future). A session already in progress is always allowed to finish.
-5. **Offline:** heartbeats fail → keep running on the stored lease. It is valid for 24 h after the last successful check-in (never past the license end date). After that, block new sessions and show "Connect to the internet to verify the license".
+4. **Before starting a guest session:** allow it if the stored lease is valid (signature OK, `validUntil` in the future). If `license.status` is `expired` or `disabled`, show `license.message` as a warning — do not block sessions, vouchers, camera, or printing.
+5. **Offline:** heartbeats fail → keep running on the stored lease for 24 h after the last successful check-in (`validUntil`). After that, connect to the internet to refresh the lease. License calendar expiry (`licenseExpiresAt`) is a warning, not an offline shutdown.
 
 Ideally this runs in the Electron main process (not the renderer), per the app's AGENTS.md rule 8.
 
@@ -50,8 +50,7 @@ The key is not case-sensitive and dashes/spaces are optional.
 | --- | --- | --- |
 | 400 | `BAD_REQUEST` | Body invalid |
 | 404 | `LICENSE_NOT_FOUND` | Wrong key |
-| 403 | `LICENSE_DISABLED` | Turned off by the provider (`message` has the reason) |
-| 403 | `LICENSE_EXPIRED` | Past its end date |
+| 403 | `LICENSE_DISABLED` | Turned off by the provider (`message` has the reason). Existing bound devices keep their token. |
 | 409 | `LICENSE_IN_USE` | Already bound to a different PC; an admin must reset the binding |
 
 Activating again from the **same** PC (same `hardwareId`, e.g. after a reinstall) succeeds and issues a new token.
@@ -100,9 +99,10 @@ Send camera and printer state from the hardware agent's `DeviceStatus` as-is; om
 }
 ```
 
-- `license.status` is `active`, `disabled` or `expired`. When it is not `active`, `lease` is `null`: finish the current session, then block new ones and show `license.message`.
+- `license.status` is `active`, `disabled` or `expired`. Show `license.message` as a warning when status is not `active`. **Do not shut down sessions, vouchers, camera, or printing because of `expired` or `disabled`.** Use `license.status`, not `lease: null`, to decide what to display.
+- A bound license (including expired/disabled) still returns a fresh `lease` so the booth can keep running offline. `lease: null` means the device is **unbound** (no license assigned), not that the license expired.
 - `401 UNAUTHORIZED`: unknown token → go back to the activation screen.
-- `401 DEVICE_UNBOUND`: an admin moved the license to another PC → delete the stored token and lease, show the activation screen.
+- No license assigned (admin reset the binding): heartbeat still succeeds. `license.status` is `disabled`, `lease` is `null`. Keep the stored token. `401 DEVICE_UNBOUND` is reserved for payment calls when the token is valid but no license is assigned.
 
 ## Verifying the lease offline
 
@@ -119,8 +119,7 @@ function verifyLease(lease: string, publicKeyPem: string, hardwareId: string): b
   if (!ok) return false;
   const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
   const now = Date.now();
-  return p.hardwareId === hardwareId && Date.parse(p.validUntil) > now &&
-    (p.licenseExpiresAt === null || Date.parse(p.licenseExpiresAt) > now);
+  return p.hardwareId === hardwareId && Date.parse(p.validUntil) > now;
 }
 ```
 
@@ -155,8 +154,8 @@ queue when it is back. Each entry has its own `id`, so resending a batch never s
 }
 ```
 
-`200` → `{ "accepted": 1, "duplicates": 0 }`. Errors as for the heartbeat (`401 UNAUTHORIZED`,
-`401 DEVICE_UNBOUND`, `400 BAD_REQUEST` with the failing field in `message`, `413` for a batch over 1 MB).
+`200` → `{ "accepted": 1, "duplicates": 0 }`. Errors: `401 UNAUTHORIZED`, `400 BAD_REQUEST` with the
+failing field in `message`, `413` for a batch over 1 MB. Unassigned licenses still accept logs.
 
 ### Events
 
@@ -193,8 +192,11 @@ Start a payment when the guest picks a package. Requires `Authorization: Bearer 
 { "reference": "sess-7f3a91c2-pay1", "amount": 35000, "description": "Paket 2 strip", "sessionId": "sess-7f3a91c2", "frameName": "Classic Strip" }
 ```
 
-- `reference` (8–64 chars): **your** unique id for this attempt. Sending the same `reference` again returns the
-  same payment instead of a second QR code, so retry freely after a timeout. Use a new one for a new attempt.
+- `reference` (8–64 chars): **your** unique id for this guest attempt. Sending the same `reference` again is
+  idempotent: if Cloud already has a QR (or a paid/expired/cancelled outcome) it returns that payment. If the
+  previous charge failed or timed out before a QR was stored, Cloud checks Midtrans for the old order first,
+  then may issue a **new** Midtrans `orderId` on the same payment row and charge again. Use a **new**
+  `reference` for a brand-new guest attempt.
 - `amount`: whole rupiah, 1,000–10,000,000.
 - `frameName` (optional): the frame the guest picked, shown in the revenue list.
 
@@ -235,7 +237,8 @@ The guest pressed "back" or the screen timed out. Returns the final payment. **I
 | --- | --- | --- |
 | 403 | `LICENSE_DISABLED` / `LICENSE_EXPIRED` | Same as heartbeat: no new sessions |
 | 503 | `PAYMENT_NOT_CONFIGURED` | Owner has not entered a Midtrans key yet: offer vouchers only |
-| 502 | `PAYMENT_PROVIDER_ERROR` | Midtrans refused or did not answer: "Try again", same `reference` |
+| 502 | `PAYMENT_PROVIDER_ERROR` | Midtrans refused or did not answer: "Try again", same `reference` (Cloud will not double-charge; it probes Midtrans first) |
+| 429 | `RATE_LIMITED` | Too many requests; wait for `Retry-After` then retry |
 | 404 | `NOT_FOUND` | Payment id is not from this booth |
 
 Payments need the booth to be online; the offline lease covers vouchers only.

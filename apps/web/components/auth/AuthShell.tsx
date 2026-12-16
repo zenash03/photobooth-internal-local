@@ -25,7 +25,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
             ))}
           </ul>
         </div>
-        <p className="relative z-10 text-sm text-white/70">Snap2Snap Cloud · works with the Photobox desktop app</p>
+        <p className="relative z-10 text-sm text-white/70">MemoriAbadi Cloud · works with the Photobox desktop app</p>
         <div aria-hidden className="absolute -right-10 bottom-16 flex rotate-[-8deg] gap-3 opacity-90">
           {[0, 1, 2].map((i) => (
             <div key={i} className="w-20 rounded-md bg-white p-1.5 shadow-lg" style={{ transform: `translateY(${i * 18}px)` }}>

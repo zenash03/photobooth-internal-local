@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { getPrisma } from "@snap2snap/database";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, Table, Td, inputClass } from "@/components/ui";
-import { updateMember } from "@/features/settings/actions";
-import { AddMemberForm, BusinessForm, PaymentSettingsForm } from "@/features/settings/SettingsForms";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, Table, Td } from "@/components/ui";
+import {
+  AddMemberForm,
+  BusinessForm,
+  MemberRoleForm,
+  PaymentSettingsForm,
+  RemoveMemberForm,
+} from "@/features/settings/SettingsForms";
 import { canManage, requireTenant, roleLabel } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -38,7 +43,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   ]);
   const ownerPowers = ctx.role === "OWNER" || ctx.role === "PLATFORM";
   const owners = members.filter((m) => m.role === "OWNER").length;
-  const update = updateMember.bind(null, slug);
 
   return (
     <>
@@ -78,28 +82,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
                   {locked ? (
                     <Badge tone={m.role === "OWNER" ? "brand" : "zinc"}>{roleLabel(m.role)}</Badge>
                   ) : (
-                    <form action={update} className="flex items-center gap-2">
-                      <input type="hidden" name="userId" value={m.user.id} />
-                      <input type="hidden" name="op" value="role" />
-                      <select name="role" defaultValue={m.role} aria-label={`Role of ${m.user.email}`} className={`${inputClass} w-36 py-1.5`}>
-                        {ownerPowers ? <option value="OWNER">Owner</option> : null}
-                        <option value="ADMIN">Admin</option>
-                        <option value="OPERATOR">Operator</option>
-                        <option value="VIEWER">Viewer</option>
-                      </select>
-                      <button type="submit" className="text-xs font-semibold text-brand-600 hover:underline">Change</button>
-                    </form>
+                    <MemberRoleForm slug={slug} userId={m.user.id} email={m.user.email} role={m.role} canGrantOwner={ownerPowers} />
                   )}
                 </Td>
                 <Td className="text-right">
                   {locked ? (
                     isLastOwner ? <span className="text-xs text-muted">Last owner</span> : null
                   ) : (
-                    <form action={update}>
-                      <input type="hidden" name="userId" value={m.user.id} />
-                      <input type="hidden" name="op" value="remove" />
-                      <button type="submit" className="text-xs font-semibold text-bad hover:underline">Remove</button>
-                    </form>
+                    <RemoveMemberForm slug={slug} userId={m.user.id} email={m.user.email} />
                   )}
                 </Td>
               </tr>

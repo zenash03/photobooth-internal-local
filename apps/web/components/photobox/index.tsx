@@ -84,6 +84,18 @@ export function PhotoboxCard({ box, href }: { box: PhotoboxSummary; href: string
             <dd className="mt-0.5"><HardwareState state={h?.printer?.state} /></dd>
           </div>
           <div className="col-span-2">
+            <dt className="text-xs text-muted">Hardware agent</dt>
+            <dd className="mt-0.5">
+              {h?.agentConnected === true ? (
+                <Badge tone="green">✓ Connected{h.agentVersion ? ` · ${h.agentVersion}` : ""}</Badge>
+              ) : h?.agentConnected === false ? (
+                <Badge tone="red">✕ Disconnected</Badge>
+              ) : (
+                <span className="text-muted">Not reported</span>
+              )}
+            </dd>
+          </div>
+          <div className="col-span-2">
             <dt className="text-xs text-muted">Paper</dt>
             <dd className="mt-1"><PaperBar remaining={h?.printer?.mediaRemaining} /></dd>
           </div>

@@ -3,29 +3,23 @@ import type { Metadata } from "next";
 import { isGoogleAuthConfigured } from "@/auth";
 import { LoginForm } from "@/app/login/login-form";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { takeAuthFlash } from "@/lib/auth-flash";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default function LoginPage() {
   return (
     <AuthShell title="Welcome back" subtitle="Sign in to see your photoboxes.">
       <Suspense>
-        <LoginPageForm searchParams={searchParams} />
+        <LoginPageForm />
       </Suspense>
     </AuthShell>
   );
 }
 
-async function LoginPageForm({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const params = await searchParams;
-  const oauthError =
-    params.error === "OAuthAccountNotLinked"
-      ? "This email is already registered with a different sign-in method."
-      : params.error === "AccessDenied"
-        ? "This Google account is not provisioned."
-        : params.error
-          ? "Sign-in could not be completed."
-          : undefined;
-
-  return <LoginForm googleEnabled={isGoogleAuthConfigured()} oauthError={oauthError} />;
+async function LoginPageForm() {
+  const flash = await takeAuthFlash();
+  return (
+    <LoginForm googleEnabled={isGoogleAuthConfigured()} oauthError={flash} />
+  );
 }

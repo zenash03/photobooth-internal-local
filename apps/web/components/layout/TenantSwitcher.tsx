@@ -6,8 +6,18 @@ import { cx } from "@/components/ui";
 
 type Tenant = { id: string; name: string; slug: string };
 
-/** Current business + menu to switch to another one or add a new business. */
-export function TenantSwitcher({ current, tenants, roleLabel }: { current: Tenant; tenants: Tenant[]; roleLabel: string }) {
+/** Current business + menu to switch to another one (staff may also open the add-business flow). */
+export function TenantSwitcher({
+  current,
+  tenants,
+  roleLabel,
+  canCreateTenant = false,
+}: {
+  current: Tenant;
+  tenants: Tenant[];
+  roleLabel: string;
+  canCreateTenant?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -60,10 +70,14 @@ export function TenantSwitcher({ current, tenants, roleLabel }: { current: Tenan
               {t.name}
             </Link>
           ))}
-          <div className="my-1 border-t border-line" />
-          <Link role="menuitem" href="/onboarding" onClick={() => setOpen(false)} className="block px-3 py-2 text-sm font-medium text-ink hover:bg-cream">
-            + Add a business
-          </Link>
+          {canCreateTenant ? (
+            <>
+              <div className="my-1 border-t border-line" />
+              <Link role="menuitem" href="/onboarding" onClick={() => setOpen(false)} className="block px-3 py-2 text-sm font-medium text-ink hover:bg-cream">
+                + Add a business
+              </Link>
+            </>
+          ) : null}
         </div>
       ) : null}
     </div>

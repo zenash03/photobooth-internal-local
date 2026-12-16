@@ -1,0 +1,31 @@
+export type RateLimitResult = { ok: true } | { ok: false; retryAfterSec: number };
+
+export type RateLimitBucket =
+  | "login"
+  | "device-activate"
+  | "device-payment"
+  | "device-heartbeat"
+  | "device-logs"
+  | "midtrans-webhook";
+
+export type RateLimitPolicy = {
+  /** Maximum successful increments inside the window. */
+  limit: number;
+  /** Sliding/fixed window length in seconds. */
+  windowSec: number;
+};
+
+export type RateLimitStore = {
+  /** Atomically increment key and return the count after increment within the TTL window. */
+  increment(key: string, windowSec: number): Promise<number>;
+};
+
+export const RATE_LIMIT_POLICIES: Record<RateLimitBucket, RateLimitPolicy> = {
+  login: { limit: 10, windowSec: 60 },
+  "device-activate": { limit: 20, windowSec: 60 },
+  "device-payment": { limit: 60, windowSec: 60 },
+  // Photoboxes heartbeat every 60s; allow bursts for reconnect storms.
+  "device-heartbeat": { limit: 120, windowSec: 60 },
+  "device-logs": { limit: 120, windowSec: 60 },
+  "midtrans-webhook": { limit: 120, windowSec: 60 },
+};

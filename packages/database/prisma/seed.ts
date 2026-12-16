@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto";
 import { generateLicenseKey, hashLicenseKey, hashPassword, licenseKeyHint, randomToken, sha256 } from "@snap2snap/security";
 import "../load-env";
 import { getPrisma, type Prisma } from "../src/index";
+import { assertDemoSeedAllowed } from "../src/seed-guards";
 
 const db = getPrisma();
 const DAY = 86400_000;
@@ -295,6 +296,7 @@ async function seedTenant(t: DemoTenant, password: string, seed: number): Promis
 
 async function main() {
   console.log("Seeding:");
+  assertDemoSeedAllowed();
   const email = process.env["SEED_ADMIN_EMAIL"]?.trim().toLowerCase();
   const password = process.env["SEED_ADMIN_PASSWORD"];
   if (email && password) {

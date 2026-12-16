@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { PUBLIC_ORGANIZATION_CREATION_ENABLED } from "@snap2snap/auth";
 import { getPrisma, Prisma } from "@snap2snap/database";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
@@ -15,9 +16,23 @@ const input = z.object({
   phone: z.string().trim().max(30).optional(),
 });
 
-/** Create a tenant (photobox business) and make the current user its owner. */
+/**
+ * Create a tenant. Public self-serve creation stays disabled; only platform admins may create
+ * additional organizations (aligned with PUBLIC_ORGANIZATION_CREATION_ENABLED / bootstrap CLI).
+ */
 export async function createTenant(_prev: CreateTenantState, formData: FormData): Promise<CreateTenantState> {
   const viewer = await requireViewer();
+  if (!PUBLIC_ORGANIZATION_CREATION_ENABLED && !viewer.isPlatformAdmin) {
+    return {
+      error: "Business creation is disabled. Ask the MemoriAbadi team to set up your organization.",
+      values: {
+        name: String(formData.get("name") ?? ""),
+        slug: String(formData.get("slug") ?? ""),
+        phone: String(formData.get("phone") ?? ""),
+      },
+    };
+  }
+
   const values = {
     name: String(formData.get("name") ?? ""),
     slug: String(formData.get("slug") ?? ""),

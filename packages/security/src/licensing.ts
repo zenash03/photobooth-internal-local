@@ -120,16 +120,72 @@ export function signLease(payload: LicenseLeasePayload, privateKey: KeyObject): 
   return `${body}.${signature}`;
 }
 
-/** Reference verifier (what the desktop app should do). Returns the payload or null. */
-export function verifyLease(lease: string, publicKeyPem: string, now = new Date()): LicenseLeasePayload | null {
-  const [body, signature] = lease.split(".");
-  if (!body || !signature) return null;
-  const ok = verify(null, Buffer.from(body, "utf8"), createPublicKey(publicKeyPem), Buffer.from(signature, "base64url"));
-  if (!ok) return null;
-  const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as LicenseLeasePayload;
-  if (new Date(payload.validUntil) < now) return null;
-  if (payload.licenseExpiresAt && new Date(payload.licenseExpiresAt) < now) return null;
-  return payload;
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function parseTime(value: unknown): number | null {
+  if (typeof value !== "string" || value.length === 0) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function parseLeasePayload(raw: unknown): LicenseLeasePayload | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const p = raw as Record<string, unknown>;
+  if (p.v !== 1) return null;
+  if (!isNonEmptyString(p.licenseId) || !isNonEmptyString(p.deviceId) || !isNonEmptyString(p.organizationId) || !isNonEmptyString(p.hardwareId)) {
+    return null;
+  }
+  if (p.type !== "LIFETIME" && p.type !== "EXPIRING") return null;
+  if (p.licenseExpiresAt !== null && parseTime(p.licenseExpiresAt) === null) return null;
+  if (parseTime(p.issuedAt) === null || parseTime(p.validUntil) === null) return null;
+  return {
+    v: 1,
+    licenseId: p.licenseId,
+    deviceId: p.deviceId,
+    organizationId: p.organizationId,
+    hardwareId: p.hardwareId,
+    type: p.type,
+    licenseExpiresAt: p.licenseExpiresAt as string | null,
+    issuedAt: p.issuedAt as string,
+    validUntil: p.validUntil as string,
+  };
+}
+
+/**
+ * Reference verifier (what the desktop app should do). Returns the payload or null.
+ * Never throws on malformed input. `hardwareId` must match the signed payload (the PC's real id).
+ */
+export function verifyLease(
+  lease: string,
+  publicKeyPem: string,
+  hardwareId: string,
+  now = new Date(),
+): LicenseLeasePayload | null {
+  try {
+    if (!isNonEmptyString(lease) || !isNonEmptyString(publicKeyPem) || !isNonEmptyString(hardwareId)) return null;
+    const parts = lease.split(".");
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+    const [body, signature] = parts;
+    const ok = verify(
+      null,
+      Buffer.from(body, "utf8"),
+      createPublicKey(publicKeyPem),
+      Buffer.from(signature, "base64url"),
+    );
+    if (!ok) return null;
+    const payload = parseLeasePayload(JSON.parse(Buffer.from(body, "base64url").toString("utf8")));
+    if (!payload) return null;
+    if (payload.hardwareId !== hardwareId) return null;
+    const nowMs = now.getTime();
+    const validUntilMs = parseTime(payload.validUntil);
+    if (validUntilMs === null || validUntilMs <= nowMs) return null;
+    // licenseExpiresAt is informational (Booth warning). Operational validity is validUntil only.
+    return payload;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------

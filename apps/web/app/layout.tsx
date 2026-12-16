@@ -23,7 +23,7 @@ const poppins = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Snap2Snap Cloud", template: "%s · Snap2Snap Cloud" },
+  title: { default: "MemoriAbadi Cloud", template: "%s · MemoriAbadi Cloud" },
   description: "Licenses, live monitoring and QRIS revenue for every Photobox you run.",
 };
 

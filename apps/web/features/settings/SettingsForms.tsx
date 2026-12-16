@@ -2,7 +2,14 @@
 
 import { useActionState } from "react";
 import { Button, Field, FormError, FormSuccess, inputClass } from "@/components/ui";
-import { addMember, removeServerKey, saveBusiness, savePaymentSettings, type FormState } from "./actions";
+import {
+  addMember,
+  removeServerKey,
+  saveBusiness,
+  savePaymentSettings,
+  updateMember,
+  type FormState,
+} from "./actions";
 
 const initial: FormState = { error: null, ok: null, values: {} };
 
@@ -35,13 +42,13 @@ export function PaymentSettingsForm({ slug, org, canChangeMode }: { slug: string
           <Field label="Whose Midtrans account guests pay into" hint="Staff only.">
             <select name="paymentMode" defaultValue={state.values["paymentMode"] || org.paymentMode} className={inputClass}>
               <option value="OWN">The business&apos;s own Midtrans account</option>
-              <option value="CENTRAL">Snap2Snap central Midtrans account</option>
+              <option value="CENTRAL">MemoriAbadi central Midtrans account</option>
             </select>
           </Field>
         ) : (
           <p className="text-sm text-ink">
             Guests pay into:{" "}
-            <span className="font-semibold">{org.paymentMode === "OWN" ? "your own Midtrans account" : "the central Snap2Snap account"}</span>
+            <span className="font-semibold">{org.paymentMode === "OWN" ? "your own Midtrans account" : "the central MemoriAbadi account"}</span>
             {org.paymentMode === "CENTRAL" ? ". We settle your paid total to you. Nothing to set up here." : null}
           </p>
         )}
@@ -67,12 +74,28 @@ export function PaymentSettingsForm({ slug, org, canChangeMode }: { slug: string
         <FormSuccess message={state.ok} />
         {editable ? <Button type="submit" disabled={pending}>{pending ? "Checking with Midtrans…" : "Save"}</Button> : null}
       </form>
-      {org.midtransServerKeyHint ? (
-        <form action={removeServerKey.bind(null, slug)}>
-          <button type="submit" className="text-xs font-semibold text-bad hover:underline">Remove saved key</button>
-        </form>
-      ) : null}
+      {org.midtransServerKeyHint ? <RemoveServerKeyForm slug={slug} /> : null}
     </div>
+  );
+}
+
+function RemoveServerKeyForm({ slug }: { slug: string }) {
+  const [state, action, pending] = useActionState(removeServerKey.bind(null, slug), initial);
+  return (
+    <form
+      action={action}
+      onSubmit={(e) => {
+        if (!confirm("Remove the saved Midtrans server key? Booths cannot create QRIS payments until a key is saved again.")) {
+          e.preventDefault();
+        }
+      }}
+    >
+      <FormError message={state.error} />
+      <FormSuccess message={state.ok} />
+      <button type="submit" disabled={pending} className="text-xs font-semibold text-bad hover:underline">
+        {pending ? "Removing…" : "Remove saved key"}
+      </button>
+    </form>
   );
 }
 
@@ -96,6 +119,62 @@ export function AddMemberForm({ slug, canAddOwner }: { slug: string; canAddOwner
         <FormError message={state.error} />
         <FormSuccess message={state.ok} />
       </div>
+    </form>
+  );
+}
+
+export function MemberRoleForm({
+  slug,
+  userId,
+  email,
+  role,
+  canGrantOwner,
+}: {
+  slug: string;
+  userId: string;
+  email: string;
+  role: string;
+  canGrantOwner: boolean;
+}) {
+  const [state, action, pending] = useActionState(updateMember.bind(null, slug), initial);
+  return (
+    <form action={action} className="flex flex-col items-start gap-1">
+      <input type="hidden" name="userId" value={userId} />
+      <input type="hidden" name="op" value="role" />
+      <div className="flex items-center gap-2">
+        <select name="role" defaultValue={role} aria-label={`Role of ${email}`} className={`${inputClass} w-36 py-1.5`}>
+          {canGrantOwner ? <option value="OWNER">Owner</option> : null}
+          <option value="ADMIN">Admin</option>
+          <option value="OPERATOR">Operator</option>
+          <option value="VIEWER">Viewer</option>
+        </select>
+        <button type="submit" disabled={pending} className="text-xs font-semibold text-brand-600 hover:underline">
+          {pending ? "Saving…" : "Change"}
+        </button>
+      </div>
+      <FormError message={state.error} />
+      <FormSuccess message={state.ok} />
+    </form>
+  );
+}
+
+export function RemoveMemberForm({ slug, userId, email }: { slug: string; userId: string; email: string }) {
+  const [state, action, pending] = useActionState(updateMember.bind(null, slug), initial);
+  return (
+    <form
+      action={action}
+      onSubmit={(e) => {
+        if (!confirm(`Remove ${email} from this business?`)) e.preventDefault();
+      }}
+      className="flex flex-col items-end gap-1"
+    >
+      <input type="hidden" name="userId" value={userId} />
+      <input type="hidden" name="op" value="remove" />
+      <button type="submit" disabled={pending} className="text-xs font-semibold text-bad hover:underline">
+        {pending ? "Removing…" : "Remove"}
+      </button>
+      <FormError message={state.error} />
+      <FormSuccess message={state.ok} />
     </form>
   );
 }

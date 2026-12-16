@@ -7,6 +7,7 @@ import {
 import { getPrisma } from "@snap2snap/database";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
+import type { AdapterAccount } from "next-auth/adapters";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 
@@ -34,7 +35,27 @@ function googleCredentials():
 }
 
 export function isGoogleAuthConfigured(): boolean {
-  return googleCredentials() !== undefined;
+  return readEnv("AUTH_SECRET") !== undefined && googleCredentials() !== undefined;
+}
+
+function createAuthAdapter() {
+  const prisma = getPrisma();
+  const adapter = PrismaAdapter(prisma);
+  return disableAdapterUserCreation({
+    ...adapter,
+    async getUserByAccount(
+      providerAccount: Pick<AdapterAccount, "provider" | "providerAccountId">,
+    ) {
+      const account = await prisma.account.findFirst({
+        where: {
+          provider: providerAccount.provider,
+          providerAccountId: providerAccount.providerAccountId,
+        },
+        include: { user: true },
+      });
+      return account?.user ?? null;
+    },
+  });
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth(() => {
@@ -42,7 +63,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
   const google = googleCredentials();
 
   return {
-    adapter: disableAdapterUserCreation(PrismaAdapter(getPrisma())),
+    adapter: createAuthAdapter(),
     session: { strategy: "jwt" as const },
     trustHost: true,
     useSecureCookies: authUrl.startsWith("https://"),

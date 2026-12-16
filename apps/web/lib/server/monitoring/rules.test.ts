@@ -48,6 +48,13 @@ describe("evaluateHealth", () => {
     assert.deepEqual(types(evaluateHealth("B", d(6), d(4))), ["disk.low"]);
     assert.deepEqual(evaluateHealth("B", d(4), d(3)), []);
   });
+
+  it("raises when the hardware agent disconnects, then recovers", () => {
+    assert.deepEqual(types(evaluateHealth("B", { agentConnected: true }, { agentConnected: false })), ["agent.problem"]);
+    assert.deepEqual(evaluateHealth("B", { agentConnected: false }, { agentConnected: false }), []);
+    assert.deepEqual(types(evaluateHealth("B", { agentConnected: false }, { agentConnected: true })), ["agent.recovered"]);
+    assert.deepEqual(evaluateHealth("B", { agentConnected: true }, { camera: ok }), [], "omitted agentConnected is not a change");
+  });
 });
 
 describe("shouldSample", () => {
@@ -75,10 +82,11 @@ describe("currentIssues", () => {
     const { currentIssues } = await import("./rules");
     assert.deepEqual(currentIssues(null), []);
     const issues = currentIssues({
+      agentConnected: false,
       camera: { state: "error" },
       printer: { state: "connected", mediaRemaining: 5 },
       disk: { freeBytes: 1e9 },
     });
-    assert.deepEqual(issues.map((i) => i.label), ["Camera error", "Paper low", "Disk low"]);
+    assert.deepEqual(issues.map((i) => i.label), ["Hardware agent disconnected", "Camera error", "Paper low", "Disk low"]);
   });
 });

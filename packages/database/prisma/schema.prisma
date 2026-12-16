@@ -119,6 +119,12 @@ model License {
   expiresAt      DateTime?
   enabled        Boolean     @default(true)
   disabledReason String?
+  /// Delivery of the one-time "this license expired" email for the current expiresAt.
+  expiryNoticeStatus      String?
+  expiryNoticeExpiresAt   DateTime?
+  expiryNoticeSentAt      DateTime?
+  expiryNoticeAttemptedAt DateTime?
+  expiryNoticeError       String?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
@@ -127,6 +133,7 @@ model License {
   requests     LicenseRequest[]
 
   @@index([organizationId])
+  @@index([type, expiresAt])
 }
 
 enum LicenseRequestStatus {

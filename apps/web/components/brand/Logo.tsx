@@ -15,10 +15,10 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Wordmark({ href = "/", className, invert }: { href?: string; className?: string; invert?: boolean }) {
   return (
-    <Link href={href} className={cx("inline-flex items-center gap-2.5", className)} aria-label="Snap2Snap Cloud home">
+    <Link href={href} className={cx("inline-flex items-center gap-2.5", className)} aria-label="MemoriAbadi Cloud home">
       <LogoMark />
       <span className={cx("font-display text-lg leading-none font-bold", invert ? "text-white" : "text-ink")}>
-        Snap2Snap <span className="text-brand">Cloud</span>
+        MemoriAbadi <span className="text-brand">Cloud</span>
       </span>
     </Link>
   );

@@ -4,6 +4,8 @@ import { Icon } from "@/components/layout/icons";
 import { NavLink } from "@/components/layout/NavLink";
 import { requirePlatformAdmin } from "@/lib/server/tenant";
 
+export const maxDuration = 10;
+
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <Suspense fallback={<ShellSkeleton />}>
@@ -19,7 +21,7 @@ async function AdminShell({ children }: { children: ReactNode }) {
       viewer={viewer}
       top={
         <div className="rounded-2xl bg-ink px-3 py-2.5 text-white">
-          <p className="text-xs text-white/60">Snap2Snap team</p>
+          <p className="text-xs text-white/60">MemoriAbadi team</p>
           <p className="font-display text-sm font-semibold">Platform admin</p>
         </div>
       }

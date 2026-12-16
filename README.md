@@ -1,4 +1,4 @@
-# Snap2Snap Cloud
+# MemoriAbadi Cloud
 
 Multi-tenant SaaS for remotely managing photobooth machines.
 
@@ -6,13 +6,13 @@ This repository is a **pnpm workspace monorepo**. The Next.js web app (`apps/web
 
 ## What it does
 
-- **Landing page, sign-up and sign-in.** Anyone can sign up and create a business (a tenant). A user can belong to several businesses as Owner, Admin, Operator or Viewer.
-- **Licenses.** A business requests license keys; the Snap2Snap team (platform admins) generates them: lifetime or until a date, can turn them on/off (the booth stops within a minute) and move them to another PC. Keys are shown once and stored only as hashes.
+- **Landing page and sign-in.** Public self-serve sign-up and org creation are disabled. Accounts and the primary MemoriAbadi organization are provisioned by staff (`pnpm org:bootstrap` / `pnpm org:provision`). A user can belong to several businesses as Owner, Admin, Operator or Viewer.
+- **Licenses.** A business requests license keys; the MemoriAbadi team (platform admins) generates them: lifetime or until a date, can turn them on/off (the booth stops within a minute) and move them to another PC. Keys are shown once and stored only as hashes.
 - **Dashboard** per business: revenue today/this month, prints today, photoboxes online, 30-day revenue chart, most used frames, recent alerts.
 - **Live monitoring** wall: camera, printer, paper, connection of every photobox. Offline after 3 minutes without a heartbeat.
 - **Photobox pages** (click any photobox): Overview, Monitoring (24h availability, paper chart, health history), Revenue, Prints & frames (sheets per day, most used frames, failed prints) and Logs.
 - **Notifications** in the website for offline booths, camera/printer/paper/disk problems, failed captures and prints, and app errors.
-- **Revenue** from Midtrans QRIS payments, per photobox and per day, with CSV export. Each business uses its own Midtrans account (key entered in Settings) or the central Snap2Snap account.
+- **Revenue** from Midtrans QRIS payments, per photobox and per day, with CSV export. Each business uses its own Midtrans account (key entered in Settings) or the central MemoriAbadi account.
 - **Platform admin** (`/admin`): every business, open license requests, platform-wide revenue.
 
 How the desktop app talks to the website: [`docs/device-api.md`](docs/device-api.md).
@@ -66,7 +66,7 @@ pnpm install                        # also generates the Prisma client
 cp .env.example .env.local          # then fill DATABASE_URL and AUTH_SECRET
 pnpm --filter @snap2snap/web keygen # prints LICENSE_SIGNING_PRIVATE_KEY and SECRETS_KEY for .env.local
 pnpm db:migrate
-pnpm db:seed                        # first platform admin (SEED_ADMIN_*); demo data with SEED_DEMO=true
+pnpm db:seed                        # first platform admin (SEED_ADMIN_*); demo needs SEED_DEMO=true and ALLOW_DEMO_SEED=true
 pnpm dev
 ```
 
@@ -114,7 +114,7 @@ License and payment settings (`LICENSE_SIGNING_PRIVATE_KEY`, `SECRETS_KEY`, `MID
 
 Email verification is **not** sent. `User.emailVerified` exists for later mail delivery. Production should require verified email once a mailer is in place.
 
-Login rate limiting is **not** implemented. Redis is not installed yet; do not treat in-process counters as production protection.
+Rate limiting (login, device activate, payments; softer limits on heartbeat/logs/Midtrans webhook) uses Redis via `REDIS_URL`. In production, required buckets fail closed if Redis is unavailable. Local/dev may use `RATE_LIMIT_MODE=memory` (not production-safe). Set `RATE_LIMIT_MODE=off` only for emergencies.
 
 Google OAuth callback URL: `http://localhost:3000/api/auth/callback/google`.
 

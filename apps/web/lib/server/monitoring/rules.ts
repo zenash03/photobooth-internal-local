@@ -56,6 +56,22 @@ function hardwareChange(
 export function evaluateHealth(boothName: string, prev: DeviceHealth | null, next: DeviceHealth): NotificationDraft[] {
   const out: NotificationDraft[] = [];
 
+  if (next.agentConnected === false && prev?.agentConnected !== false) {
+    out.push({
+      type: "agent.problem",
+      severity: "CRITICAL",
+      title: `${boothName}: hardware agent disconnected`,
+      body: next.agentVersion ? `Hardware agent ${next.agentVersion} is not connected.` : "The desktop app cannot talk to the camera/printer agent.",
+    });
+  } else if (next.agentConnected === true && prev?.agentConnected === false) {
+    out.push({
+      type: "agent.recovered",
+      severity: "INFO",
+      title: `${boothName}: hardware agent is working again`,
+      body: next.agentVersion ?? null,
+    });
+  }
+
   const camera = hardwareChange("camera", "camera", boothName, prev?.camera, next.camera);
   if (camera) out.push(camera);
   const printer = hardwareChange("printer", "printer", boothName, prev?.printer, next.printer);
@@ -119,6 +135,7 @@ export type Issue = { severity: SeverityLevel; label: string };
 export function currentIssues(h: DeviceHealth | null): Issue[] {
   if (!h) return [];
   const out: Issue[] = [];
+  if (h.agentConnected === false) out.push({ severity: "CRITICAL", label: "Hardware agent disconnected" });
   if (h.camera && PROBLEM_STATES.has(h.camera.state)) out.push({ severity: "CRITICAL", label: `Camera ${h.camera.state}` });
   if (h.printer && PROBLEM_STATES.has(h.printer.state)) out.push({ severity: "CRITICAL", label: `Printer ${h.printer.state}` });
   const paper = h.printer?.mediaRemaining;

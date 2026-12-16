@@ -1,8 +1,11 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { signIn, signOut } from "@/auth";
 import { AuthError } from "next-auth";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { enforceRateLimit, rateLimitFormError } from "@/lib/server/rate-limit";
 
 export type AuthFormState = {
   error?: string;
@@ -13,6 +16,10 @@ export type AuthFormState = {
 function formValue(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";
+}
+
+function emailRateKey(email: string): string {
+  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex").slice(0, 32);
 }
 
 export async function registerAction(
@@ -32,6 +39,17 @@ export async function loginAction(
 ): Promise<AuthFormState> {
   const email = formValue(formData, "email");
   const password = formValue(formData, "password");
+
+  const hdrs = await headers();
+  const ip = (hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() || hdrs.get("x-real-ip") || "unknown").slice(0, 128);
+  const limited = await enforceRateLimit({
+    bucket: "login",
+    key: `${ip}:${emailRateKey(email || "empty")}`,
+    required: true,
+  });
+  if (!limited.ok) {
+    return { error: rateLimitFormError(limited.retryAfterSec), values: { email } };
+  }
 
   try {
     await signIn("credentials", {

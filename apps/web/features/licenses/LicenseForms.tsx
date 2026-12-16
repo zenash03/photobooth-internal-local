@@ -98,7 +98,15 @@ function NewKey({ label, licenseKey }: { label: string; licenseKey: string }) {
 export function ToggleLicenseForm({ slug, licenseId, enabled }: { slug: string; licenseId: string; enabled: boolean }) {
   const [state, action, pending] = useActionState(setLicenseEnabled.bind(null, slug), initial);
   return (
-    <form action={action} className="space-y-3">
+    <form
+      action={action}
+      onSubmit={(e) => {
+        if (enabled && !confirm("Turn this license off? The booth will stop accepting new sessions within about a minute.")) {
+          e.preventDefault();
+        }
+      }}
+      className="space-y-3"
+    >
       <input type="hidden" name="licenseId" value={licenseId} />
       <input type="hidden" name="enabled" value={enabled ? "false" : "true"} />
       {enabled ? (
@@ -107,6 +115,7 @@ export function ToggleLicenseForm({ slug, licenseId, enabled }: { slug: string; 
         </Field>
       ) : null}
       <FormError message={state.error} />
+      <FormSuccess message={state.ok} />
       <Button type="submit" variant={enabled ? "danger" : "primary"} disabled={pending}>
         {enabled ? "Turn license off" : "Turn license on"}
       </Button>
@@ -149,7 +158,7 @@ export function ResetBindingForm({ slug, licenseId }: { slug: string; licenseId:
     <form
       action={action}
       onSubmit={(e) => {
-        if (!confirm("Unbind this license from its PC? The booth will stop working until the key is activated again.")) e.preventDefault();
+        if (!confirm("Unbind this license from its PC? The booth keeps its identity and can still report health. Licensed sessions stay off until the key is activated on a photobox.")) e.preventDefault();
       }}
       className="space-y-2"
     >
