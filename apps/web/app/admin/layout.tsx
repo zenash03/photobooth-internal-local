@@ -1,0 +1,42 @@
+import { Suspense, type ReactNode } from "react";
+import { AppShell, ShellSkeleton } from "@/components/layout/AppShell";
+import { Icon } from "@/components/layout/icons";
+import { NavLink } from "@/components/layout/NavLink";
+import { requirePlatformAdmin } from "@/lib/server/tenant";
+
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<ShellSkeleton />}>
+      <AdminShell>{children}</AdminShell>
+    </Suspense>
+  );
+}
+
+async function AdminShell({ children }: { children: ReactNode }) {
+  const viewer = await requirePlatformAdmin();
+  return (
+    <AppShell
+      viewer={viewer}
+      top={
+        <div className="rounded-2xl bg-ink px-3 py-2.5 text-white">
+          <p className="text-xs text-white/60">Snap2Snap team</p>
+          <p className="font-display text-sm font-semibold">Platform admin</p>
+        </div>
+      }
+      nav={
+        <>
+          <NavLink href="/admin" exact icon={<Icon name="shield" />}>
+            Overview
+          </NavLink>
+          {viewer.tenants.map((t) => (
+            <NavLink key={t.id} href={`/t/${t.slug}`} icon={<Icon name="users" />}>
+              {t.name}
+            </NavLink>
+          ))}
+        </>
+      }
+    >
+      {children}
+    </AppShell>
+  );
+}

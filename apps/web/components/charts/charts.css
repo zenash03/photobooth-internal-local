@@ -1,0 +1,15 @@
+/* Chart tokens: Photobox brand on a white card. Series use the brand's blue accent so they never read as a status;
+   status colors are the desktop app's success / warning / danger, always paired with an icon and words. */
+.viz-root {
+  --surface-1: #ffffff;
+  --text-primary: #1f1a24;
+  --text-secondary: #6b6472;
+  --gridline: #f1e9df;
+  --axis: #d9ccbd;
+  --series-1: #2e86ab;
+  --series-2: #e4572e;
+  --status-good: #2f9e6b;
+  --status-warning: #e8a33d;
+  --status-critical: #c8323c;
+  --status-none: #ece4d9;
+}

@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 
 export type AuthFormState = {
   error?: string;
+  /** What the user typed (not the password), so the form keeps it after an error. */
+  values?: { email?: string; name?: string };
 };
 
 function formValue(formData: FormData, key: string): string {
@@ -39,7 +41,7 @@ export async function loginAction(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Invalid email or password." };
+      return { error: "Invalid email or password.", values: { email } };
     }
     throw error;
   }

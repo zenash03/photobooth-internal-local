@@ -2,7 +2,20 @@
 
 Multi-tenant SaaS for remotely managing photobooth machines.
 
-This repository is a **pnpm workspace monorepo**. Phase 1 currently delivers workspace setup, the Next.js web application, Neon/Prisma, and Auth.js authentication. API, gateway, worker, payments, licensing, and device communication are not implemented yet.
+This repository is a **pnpm workspace monorepo**. The Next.js web app (`apps/web`) currently does everything: the website, the device API the photobox desktop app calls, and the Midtrans webhook. `api`, `gateway` and `worker` are still placeholders.
+
+## What it does
+
+- **Landing page, sign-up and sign-in.** Anyone can sign up and create a business (a tenant). A user can belong to several businesses as Owner, Admin, Operator or Viewer.
+- **Licenses.** A business requests license keys; the Snap2Snap team (platform admins) generates them: lifetime or until a date, can turn them on/off (the booth stops within a minute) and move them to another PC. Keys are shown once and stored only as hashes.
+- **Dashboard** per business: revenue today/this month, prints today, photoboxes online, 30-day revenue chart, most used frames, recent alerts.
+- **Live monitoring** wall: camera, printer, paper, connection of every photobox. Offline after 3 minutes without a heartbeat.
+- **Photobox pages** (click any photobox): Overview, Monitoring (24h availability, paper chart, health history), Revenue, Prints & frames (sheets per day, most used frames, failed prints) and Logs.
+- **Notifications** in the website for offline booths, camera/printer/paper/disk problems, failed captures and prints, and app errors.
+- **Revenue** from Midtrans QRIS payments, per photobox and per day, with CSV export. Each business uses its own Midtrans account (key entered in Settings) or the central Snap2Snap account.
+- **Platform admin** (`/admin`): every business, open license requests, platform-wide revenue.
+
+How the desktop app talks to the website: [`docs/device-api.md`](docs/device-api.md).
 
 ## Architecture
 
@@ -15,7 +28,7 @@ This repository is a **pnpm workspace monorepo**. Phase 1 currently delivers wor
 | Storage (later) | MinIO |
 | Cache / queues (later) | Redis, BullMQ |
 | Device gateway (later) | Dedicated Node.js WebSocket process |
-| Payments (later) | Midtrans |
+| Payments | Midtrans Core API (QRIS) |
 | Deployment | Docker |
 
 ## Repository layout
@@ -28,9 +41,9 @@ apps/
   worker/       Background jobs (placeholder)
 packages/
   database/     Prisma schema, migrations, Neon client
-  contracts/    Shared types and DTOs (placeholder)
+  contracts/    Device API request/response schemas (zod), shared with the desktop app
   auth/         Registration and credentials verification
-  security/     Argon2id password hashing
+  security/     Argon2id passwords, license keys, signed leases, secret encryption
   storage/      Object storage client (placeholder)
   shared/       Shared TypeScript config and common constants
 infrastructure/
@@ -49,12 +62,33 @@ Responsibilities stay separated: `web` renders the UI, `api` owns HTTP, `gateway
 ## Local development
 
 ```bash
-pnpm install
-cp apps/web/.env.example apps/web/.env.local
+pnpm install                        # also generates the Prisma client
+cp .env.example .env.local          # then fill DATABASE_URL and AUTH_SECRET
+pnpm --filter @snap2snap/web keygen # prints LICENSE_SIGNING_PRIVATE_KEY and SECRETS_KEY for .env.local
+pnpm db:migrate
+pnpm db:seed                        # first platform admin (SEED_ADMIN_*); demo data with SEED_DEMO=true
 pnpm dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+If you see `Can't resolve './generated/prisma/client'`, run `pnpm db:generate` (the generated client is not in git). Run it again after pulling schema changes; Prisma 7's `migrate` no longer does it for you.
+
+`DATABASE_URL` can be a Neon URL (uses the Neon driver) or any other Postgres URL such as a local one (uses `pg`).
+
+### Demo accounts
+
+With `SEED_DEMO=true`, `pnpm db:seed` creates made-up businesses, photoboxes and 30 days of payments, prints (with frames), failures and health data. All demo accounts use `SEED_DEMO_PASSWORD` (default `demo-password-123`):
+
+| Email | What you see |
+|---|---|
+| `staff@demo.test` | Platform admin: all businesses, license requests, issue keys, turn licenses on/off |
+| `owner@demo.test` | Owner of "Demo Foto Studio" (3 photoboxes, own Midtrans account, 1 open license request) |
+| `crew@demo.test` | Operator at "Demo Foto Studio" (no Settings) |
+| `owner2@demo.test` | Owner of "Demo Event Booth" (2 photoboxes, central Midtrans account) |
+| `newowner@demo.test` | Signed up, no business yet (onboarding) |
+
+The demo photoboxes don't send real heartbeats, so they turn offline after 3 minutes. Run `pnpm demo:live` next to `pnpm dev` to keep them online (one stays offline on purpose). Never enable `SEED_DEMO` on a production database.
 
 ```bash
 pnpm db:generate
@@ -74,6 +108,9 @@ Templates:
 
 - `.env.example` — workspace-wide names, including Neon `DATABASE_URL` / `DIRECT_URL` and Auth.js `AUTH_SECRET`, `AUTH_URL`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`
 - `apps/web/.env.example` — web app public URLs
+- `infrastructure/docker/.env.example` — everything the Docker stack needs
+
+License and payment settings (`LICENSE_SIGNING_PRIVATE_KEY`, `SECRETS_KEY`, `MIDTRANS_*`, `PUBLIC_BASE_URL`, `INTERNAL_SCHEDULER`, `CRON_SECRET`) are described in `.env.example`. Back up `LICENSE_SIGNING_PRIVATE_KEY` and `SECRETS_KEY`: changing the first invalidates booths' offline leases, losing the second means businesses must re-enter their Midtrans keys.
 
 Email verification is **not** sent. `User.emailVerified` exists for later mail delivery. Production should require verified email once a mailer is in place.
 
@@ -85,9 +122,30 @@ Copy an example file to `.env.local`. Do not commit secrets.
 
 ## Docker
 
+Runs Postgres, a one-shot migrate + seed step, and the website. From the repo root:
+
 ```bash
-docker compose -f infrastructure/docker/docker-compose.yml build
-docker compose -f infrastructure/docker/docker-compose.yml up
+cp infrastructure/docker/.env.example infrastructure/docker/.env
 ```
+
+```bash
+node infrastructure/docker/gen-secrets.mjs
+```
+
+Without Node installed, generate the secrets with Docker instead:
+
+```bash
+docker run --rm -v "$PWD/infrastructure/docker:/w" node:22-alpine node /w/gen-secrets.mjs /w/.env
+```
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml up -d --build
+```
+
+Open [http://localhost:3000](http://localhost:3000). Change the passwords in `infrastructure/docker/.env` first (database password: letters and digits only) and set `SEED_DEMO=false` for real use. `gen-secrets.mjs` never overwrites existing secrets; back up that `.env`.
+
+- The website only starts after migrations succeeded; after pulling new code, the same `up -d --build` migrates first.
+- Data survives `down`; `down -v` deletes it.
+- For a real server, put HTTPS in front and set `AUTH_URL` and `PUBLIC_BASE_URL` to the https address.
 
 The web image uses Next.js `output: "standalone"`.

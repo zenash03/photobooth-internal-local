@@ -1,0 +1,68 @@
+import { Suspense, type ReactNode } from "react";
+import { AppShell, ShellSkeleton } from "@/components/layout/AppShell";
+import { Icon } from "@/components/layout/icons";
+import { NavLink } from "@/components/layout/NavLink";
+import { TenantSwitcher } from "@/components/layout/TenantSwitcher";
+import { unreadCount } from "@/lib/server/notifications";
+import { canManage, requireTenant, roleLabel } from "@/lib/server/tenant";
+
+export default function TenantLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
+  return (
+    <Suspense fallback={<ShellSkeleton />}>
+      <TenantShell params={params}>{children}</TenantShell>
+    </Suspense>
+  );
+}
+
+async function TenantShell({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const ctx = await requireTenant(slug);
+  const unread = await unreadCount(ctx);
+  const base = `/t/${slug}`;
+  const tenants = ctx.viewer.tenants.some((t) => t.id === ctx.tenant.id) ? ctx.viewer.tenants : [ctx.tenant, ...ctx.viewer.tenants];
+  return (
+    <AppShell
+      viewer={ctx.viewer}
+      top={<TenantSwitcher current={ctx.tenant} tenants={tenants} roleLabel={roleLabel(ctx.role)} />}
+      nav={
+        <>
+          <NavLink href={base} exact icon={<Icon name="home" />}>
+            Dashboard
+          </NavLink>
+          <NavLink href={`${base}/monitoring`} icon={<Icon name="pulse" />}>
+            Monitoring
+          </NavLink>
+          <NavLink href={`${base}/photoboxes`} icon={<Icon name="booth" />}>
+            Photoboxes
+          </NavLink>
+          <NavLink href={`${base}/revenue`} icon={<Icon name="wallet" />}>
+            Revenue
+          </NavLink>
+          <NavLink href={`${base}/notifications`} icon={<Icon name="bell" />}>
+            <span className="flex items-center justify-between gap-2">
+              Notifications
+              {unread > 0 ? (
+                <span className="rounded-full bg-bad px-2 py-0.5 text-[11px] font-bold text-white" aria-label={`${unread} unread`}>
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              ) : null}
+            </span>
+          </NavLink>
+          <NavLink href={`${base}/logs`} icon={<Icon name="logs" />}>
+            Logs
+          </NavLink>
+          <NavLink href={`${base}/licenses`} icon={<Icon name="key" />}>
+            Licenses
+          </NavLink>
+          {canManage(ctx.role) ? (
+            <NavLink href={`${base}/settings`} icon={<Icon name="settings" />}>
+              Settings
+            </NavLink>
+          ) : null}
+        </>
+      }
+    >
+      {children}
+    </AppShell>
+  );
+}
