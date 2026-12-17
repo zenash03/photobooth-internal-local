@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
   ],
   experimental: {
     agentFeedback: true,
+    // Frame uploads: an 8 MB PNG plus its preview go through a Server Action (and the auth proxy).
+    serverActions: { bodySizeLimit: "12mb" },
+    proxyClientMaxBodySize: "12mb",
   },
   cacheComponents: true,
   partialPrefetching: true,

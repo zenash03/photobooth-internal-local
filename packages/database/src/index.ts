@@ -11,4 +11,6 @@ export {
   OrganizationMemberRole,
   PaymentMode,
   PaymentStatus,
+  FrameAudience,
+  FrameFormat,
 } from "./generated/prisma/client";

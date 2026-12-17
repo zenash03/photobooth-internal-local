@@ -73,6 +73,9 @@ model Organization {
   logs            DeviceLog[]
   payments        Payment[]
   licenseRequests LicenseRequest[]
+  frames          Frame[]
+  frameUses       FrameUse[]
+  frameAudience   FrameAudienceOrganization[]
 }
 
 enum OrganizationMemberRole {
@@ -365,4 +368,70 @@ model AuditLog {
 
   @@index([organizationId, createdAt])
   @@index([targetType, targetId])
+}
+
+enum FrameFormat {
+  STRIP
+  POSTCARD
+}
+
+enum FrameAudience {
+  ALL
+  SELECTED
+}
+
+/// A photo frame: a transparent PNG drawn over photo slots. Booths download it as the desktop app's SVG template.
+model Frame {
+  id             String        @id @default(uuid()) @db.Uuid
+  /// The business that uploaded it; null = published by Snap2Snap staff.
+  organizationId String?       @db.Uuid
+  name           String
+  format         FrameFormat
+  /// Photo slots in order (photo-1, photo-2, …): [{ x, y, width, height }] in print pixels.
+  slots          Json
+  overlayPng     Bytes
+  /// Small picture for the booth's frame picker and the website.
+  previewPng     Bytes
+  /// Bumped on every change, so booths know to download it again.
+  version        Int           @default(1)
+  /// Staff frames only: every business, or only the ones in audienceOrgs.
+  audience       FrameAudience @default(ALL)
+  archivedAt     DateTime?
+  createdById    String?       @db.Uuid
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization?               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  audienceOrgs FrameAudienceOrganization[]
+  uses         FrameUse[]
+
+  @@index([organizationId])
+}
+
+/// Businesses that can use a staff frame published to SELECTED businesses.
+model FrameAudienceOrganization {
+  frameId        String @db.Uuid
+  organizationId String @db.Uuid
+
+  frame        Frame        @relation(fields: [frameId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([frameId, organizationId])
+  @@index([organizationId])
+}
+
+/// A business's choice for one frame. No row = on, for every photobox.
+model FrameUse {
+  frameId        String   @db.Uuid
+  organizationId String   @db.Uuid
+  enabled        Boolean  @default(true)
+  /// Empty = every photobox of the business.
+  photoboxIds    String[] @db.Uuid
+  updatedAt      DateTime @updatedAt
+
+  frame        Frame        @relation(fields: [frameId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([frameId, organizationId])
+  @@index([organizationId])
 }
