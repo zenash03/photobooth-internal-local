@@ -123,7 +123,13 @@ Copy an example file to `.env.local`. Do not commit secrets.
 
 ## Docker
 
-Runs Postgres, a one-shot migrate + seed step, and the website. From the repo root:
+Runs Postgres, Redis (rate limiting), a one-shot migrate + seed step, and the website. From the repo root:
+
+For local `pnpm dev` only (Neon DB already set, need Redis for `REDIS_URL=redis://localhost:6379`):
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.redis.yml up -d
+```
 
 ```bash
 cp infrastructure/docker/.env.example infrastructure/docker/.env
@@ -150,3 +156,13 @@ Open [http://localhost:3000](http://localhost:3000). Change the passwords in `in
 - For a real server, put HTTPS in front and set `AUTH_URL` and `PUBLIC_BASE_URL` to the https address.
 
 The web image uses Next.js `output: "standalone"`.
+
+### Dokploy
+
+Use a **Docker Compose** service (not Nixpacks/Heroku). Point Compose Path at the repo-root file:
+
+```text
+docker-compose.dokploy.yml
+```
+
+That file keeps `build.context: .` so Dokploy’s `--project-directory` does not break nested paths. In Dokploy: Domain → service `web`, port `3000`; paste secrets in Environment (see `infrastructure/docker/.env.example`). Production: `SEED_DEMO=false`, `ALLOW_DEMO_SEED=false`, `AUTH_URL` / `PUBLIC_BASE_URL` = your https URL. Redis is in the compose; rate limiting needs it.
