@@ -10,6 +10,7 @@ import { dailyPrints, printTotals, topFrames } from "@/lib/server/stats";
 import { requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Prints & frames" };
+export const instant = false;
 
 const num = new Intl.NumberFormat("en-US");
 const pct = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });

@@ -11,6 +11,7 @@ import {
 import { canManage, requireTenant, roleLabel } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Settings" };
+export const instant = false;
 
 const ROLE_HELP = [
   ["Owner", "Everything, including adding other owners."],

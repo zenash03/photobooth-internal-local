@@ -13,6 +13,7 @@ import { activityStats, printTotals, startOfTodayWib, topFrames } from "@/lib/se
 import { requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Dashboard" };
+export const instant = false;
 
 const num = new Intl.NumberFormat("en-US");
 

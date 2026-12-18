@@ -9,6 +9,7 @@ import { formatName, frameMeta, slotsOf } from "@/lib/server/frames";
 import { canManage, requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Edit frame" };
+export const instant = false;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

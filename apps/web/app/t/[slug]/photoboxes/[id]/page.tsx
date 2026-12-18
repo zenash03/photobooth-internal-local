@@ -17,6 +17,7 @@ import { activityStats, printTotals, startOfTodayWib, topFrames } from "@/lib/se
 import { canManage, requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Photobox" };
+export const instant = false;
 
 const num = new Intl.NumberFormat("en-US");
 
