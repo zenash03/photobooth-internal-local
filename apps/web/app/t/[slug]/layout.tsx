@@ -42,6 +42,9 @@ async function TenantShell({ children, params }: { children: ReactNode; params: 
           <NavLink href={`${base}/photoboxes`} icon={<Icon name="booth" />}>
             Photoboxes
           </NavLink>
+          <NavLink href={`${base}/frames`} icon={<Icon name="frame" />}>
+            Frames
+          </NavLink>
           <NavLink href={`${base}/revenue`} icon={<Icon name="wallet" />}>
             Revenue
           </NavLink>

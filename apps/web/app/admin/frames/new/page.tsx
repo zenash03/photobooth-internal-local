@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { getPrisma } from "@snap2snap/database";
+import { PageHeader } from "@/components/ui";
+import { savePlatformFrame } from "@/features/frames/actions";
+import { FrameEditor } from "@/features/frames/FrameEditor";
+import { requirePlatformAdmin } from "@/lib/server/tenant";
+
+export const metadata: Metadata = { title: "New Snap2Snap frame" };
+
+export default async function NewPlatformFramePage() {
+  await requirePlatformAdmin();
+  const orgs = await getPrisma().organization.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+  return (
+    <>
+      <PageHeader eyebrow="Snap2Snap frames" title="New frame" description="Publish a frame for every business or only some. Businesses can turn it off for their photoboxes." />
+      <FrameEditor
+        save={savePlatformFrame.bind(null, null)}
+        cancelHref="/admin/frames"
+        target={{ kind: "audience", options: orgs, audience: "ALL", selected: [] }}
+      />
+    </>
+  );
+}
