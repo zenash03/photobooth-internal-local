@@ -7,6 +7,7 @@ import { photoboxSummaries } from "@/lib/server/photoboxes";
 import { requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Photoboxes" };
+export const instant = false;
 
 export default async function PhotoboxesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

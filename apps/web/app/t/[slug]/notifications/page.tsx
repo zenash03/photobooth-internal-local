@@ -8,6 +8,7 @@ import { listNotifications } from "@/lib/server/notifications";
 import { requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Notifications" };
+export const instant = false;
 
 const FILTERS: Array<{ value: Severity | undefined; label: string }> = [
   { value: undefined, label: "All" },

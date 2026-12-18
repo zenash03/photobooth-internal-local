@@ -7,6 +7,7 @@ import { categorySuggestions, framesAvailableTo } from "@/lib/server/frames";
 import { canManage, requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "New frame" };
+export const instant = false;
 
 export default async function NewFramePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

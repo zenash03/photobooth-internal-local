@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Logs" };
+export const instant = false;
 
 export default async function LogsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<LogSearch> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);

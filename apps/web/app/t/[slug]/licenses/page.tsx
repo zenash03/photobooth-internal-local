@@ -10,6 +10,7 @@ import { licenseState } from "@/lib/server/licenses";
 import { canManage, requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Licenses" };
+export const instant = false;
 
 const wibDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" });
 

@@ -5,6 +5,7 @@ import type { PaymentSearch } from "@/lib/server/payments/filters";
 import { requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Revenue" };
+export const instant = false;
 
 export default async function RevenuePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<PaymentSearch> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);

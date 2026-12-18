@@ -14,6 +14,8 @@ import { requirePhotobox } from "@/lib/server/photoboxes";
 import { requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Photobox monitoring" };
+/** Auth via requireTenant → connection(); page cannot be an instant segment. */
+export const instant = false;
 
 function gb(bytes: number | bigint | null | undefined): string {
   if (bytes === null || bytes === undefined) return "—";

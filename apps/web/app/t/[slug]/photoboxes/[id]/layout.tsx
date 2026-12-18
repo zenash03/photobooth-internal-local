@@ -8,6 +8,9 @@ import { onlineStatus } from "@/lib/server/device-status";
 import { requirePhotobox } from "@/lib/server/photoboxes";
 import { requireTenant } from "@/lib/server/tenant";
 
+/** Auth via requireTenant → connection(); this shell cannot be an instant segment. */
+export const instant = false;
+
 export default function PhotoboxLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string; id: string }> }) {
   return (
     <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>

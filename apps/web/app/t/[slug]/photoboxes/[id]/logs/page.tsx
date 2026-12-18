@@ -4,6 +4,7 @@ import { requirePhotobox } from "@/lib/server/photoboxes";
 import { requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Photobox logs" };
+export const instant = false;
 
 export default async function PhotoboxLogs({ params, searchParams }: { params: Promise<{ slug: string; id: string }>; searchParams: Promise<LogSearch> }) {
   const [{ slug, id }, sp] = await Promise.all([params, searchParams]);

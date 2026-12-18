@@ -6,6 +6,7 @@ import { photoboxSummaries } from "@/lib/server/photoboxes";
 import { requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Monitoring" };
+export const instant = false;
 
 const FILTERS = [
   { value: "all", label: "All" },

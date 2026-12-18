@@ -8,6 +8,7 @@ import { frameMeta, framesAvailableTo, slotsOf } from "@/lib/server/frames";
 import { canManage, requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Frames" };
+export const instant = false;
 
 export default async function FramesPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ saved?: string; category?: string }> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
