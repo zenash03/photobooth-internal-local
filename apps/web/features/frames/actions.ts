@@ -36,7 +36,7 @@ export async function saveTenantFrame(slug: string, frameId: string | null, form
   if (!canManage(ctx.role)) return { error: "Only owners and admins can change frames." };
   const input = await readFrameForm(formData, frameId === null);
   if (!input.ok) return { error: input.error };
-  const { name, format, slots, overlay, preview } = input.value;
+  const { name, format, slots, categories, overlay, preview } = input.value;
   const photoboxIds = await ownPhotoboxIds(ctx.tenant.id, idList(formData, "photoboxIds"));
   const db = getPrisma();
 
@@ -48,6 +48,7 @@ export async function saveTenantFrame(slug: string, frameId: string | null, form
         name,
         format: formatEnum(format),
         slots,
+        categories,
         overlayPng: bytes(overlay!),
         previewPng: bytes(preview!),
         createdById: ctx.viewer.id,
@@ -63,6 +64,7 @@ export async function saveTenantFrame(slug: string, frameId: string | null, form
         name,
         format: formatEnum(format),
         slots,
+        categories,
         ...(overlay ? { overlayPng: bytes(overlay) } : {}),
         ...(preview ? { previewPng: bytes(preview) } : {}),
         version: { increment: 1 },
@@ -136,7 +138,7 @@ export async function savePlatformFrame(frameId: string | null, formData: FormDa
   const viewer = await requirePlatformAdmin();
   const input = await readFrameForm(formData, frameId === null);
   if (!input.ok) return { error: input.error };
-  const { name, format, slots, overlay, preview } = input.value;
+  const { name, format, slots, categories, overlay, preview } = input.value;
   const audience = formData.get("audience") === "SELECTED" ? FrameAudience.SELECTED : FrameAudience.ALL;
   const db = getPrisma();
   const orgIds =
@@ -153,6 +155,7 @@ export async function savePlatformFrame(frameId: string | null, formData: FormDa
           name,
           format: formatEnum(format),
           slots,
+          categories,
           overlayPng: bytes(overlay!),
           previewPng: bytes(preview!),
           audience,
@@ -169,6 +172,7 @@ export async function savePlatformFrame(frameId: string | null, formData: FormDa
         name,
         format: formatEnum(format),
         slots,
+        categories,
         audience,
         ...(overlay ? { overlayPng: bytes(overlay) } : {}),
         ...(preview ? { previewPng: bytes(preview) } : {}),

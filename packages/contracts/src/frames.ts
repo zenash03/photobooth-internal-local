@@ -22,6 +22,48 @@ export const FRAME_SAFE_MARGIN = 30;
 export const MAX_FRAME_PNG_BYTES = 8 * 1024 * 1024;
 export const MAX_FRAME_PREVIEW_BYTES = 2 * 1024 * 1024;
 export const MAX_FRAME_NAME_LENGTH = 60;
+/** Categories are free tags ("Christmas", "Wedding"); a frame can have several. */
+export const MAX_FRAME_CATEGORIES = 6;
+export const MAX_FRAME_CATEGORY_LENGTH = 30;
+
+/** Same category whatever the case or spacing: "christmas " and "Christmas" are one. */
+export const categoryKey = (c: string) => c.trim().replace(/\s+/g, " ").toLocaleLowerCase("en");
+
+/**
+ * Clean a list of categories: trims and collapses spaces, drops empty and duplicate ones (case-insensitive,
+ * first spelling wins), cuts each to MAX_FRAME_CATEGORY_LENGTH and the list to MAX_FRAME_CATEGORIES.
+ * Anything that is not a string is ignored.
+ */
+export function normalizeFrameCategories(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const v of raw) {
+    if (typeof v !== "string") continue;
+    // No control characters: categories are shown in the booth and on the website.
+    const clean = v.replace(/[\u0000-\u001f\u007f]/g, "").trim().replace(/\s+/g, " ").slice(0, MAX_FRAME_CATEGORY_LENGTH).trim();
+    const key = categoryKey(clean);
+    if (!clean || seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= MAX_FRAME_CATEGORIES) break;
+  }
+  return out;
+}
+
+/** Every category used by these frames, A→Z, with how many frames have it (first spelling wins). */
+export function categoryCounts(frames: Array<{ categories: string[] }>): Array<{ name: string; count: number }> {
+  const map = new Map<string, { name: string; count: number }>();
+  for (const f of frames) {
+    for (const c of f.categories) {
+      const key = categoryKey(c);
+      const row = map.get(key);
+      if (row) row.count++;
+      else map.set(key, { name: c, count: 1 });
+    }
+  }
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+}
 
 export type FrameSlot = { x: number; y: number; width: number; height: number };
 
@@ -167,6 +209,8 @@ export type DeviceFrame = {
   shots: number;
   layout: string;
   layoutName: string;
+  /** Free tags such as "Christmas"; the booth groups designs by them. May be empty. */
+  categories: string[];
   /** Changes whenever the frame changes: download again when it differs from the cached one. */
   version: number;
   updatedAt: string;
@@ -178,7 +222,7 @@ export type DeviceFrame = {
 export type FramesResponse = { frames: DeviceFrame[] };
 
 /** template.json for the booth, same fields as the built-in templates. */
-export function frameTemplateJson(frame: Pick<DeviceFrame, "templateId" | "name" | "format" | "shots">) {
+export function frameTemplateJson(frame: Pick<DeviceFrame, "templateId" | "name" | "format" | "shots"> & { categories?: string[] }) {
   const { layout, layoutName } = frameLayout(frame.format, frame.shots);
   return {
     id: frame.templateId,
@@ -187,6 +231,7 @@ export function frameTemplateJson(frame: Pick<DeviceFrame, "templateId" | "name"
     ...(frame.format === "postcard" ? { format: "postcard" as const } : {}),
     layout,
     layoutName,
+    ...(frame.categories?.length ? { categories: frame.categories } : {}),
     preview: "preview.png",
   };
 }

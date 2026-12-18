@@ -392,6 +392,8 @@ model Frame {
   overlayPng     Bytes
   /// Small picture for the booth's frame picker and the website.
   previewPng     Bytes
+  /// Free tags like "Christmas" or "Wedding" (max 6), used to group frames on the website and in the booth.
+  categories     String[]      @default([])
   /// Bumped on every change, so booths know to download it again.
   version        Int           @default(1)
   /// Staff frames only: every business, or only the ones in audienceOrgs.

@@ -211,6 +211,7 @@ Only while the license is on and not expired (otherwise `403 LICENSE_DISABLED` /
       "shots": 3,
       "layout": "3-row",
       "layoutName": "Strip · 3 photos",
+      "categories": ["Christmas", "Party"],
       "version": 2,
       "updatedAt": "2026-12-17T15:46:14.236Z",
       "svgPath": "/api/device/v1/frames/67a1a9ce-…/strip.svg?v=2",
@@ -222,7 +223,9 @@ Only while the license is on and not expired (otherwise `403 LICENSE_DISABLED` /
 
 - `templateId` is the booth's template id (folder name, session `frameId`, `frameId` in logs). It never
   changes, so the "most used frames" reports keep counting the same frame across versions.
-- `version` goes up on every change (picture, boxes, name) and when the frame is removed. Download again
+- `categories` are free tags typed by whoever uploaded the frame (0–6, each up to 30 characters, no
+  duplicates ignoring case). The booth groups its designs by them; an empty list means "no category".
+- `version` goes up on every change (picture, boxes, name, categories) and when the frame is removed. Download again
   when it differs from the cached one; stop showing frames that are no longer listed.
 - `layout` uses the same ids as the built-in templates (`3-row`, `4-row`, `postcard-4`…), so website frames
   appear as extra designs of the existing layouts.

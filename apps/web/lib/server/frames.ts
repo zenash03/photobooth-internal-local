@@ -1,6 +1,7 @@
 import "server-only";
 import {
   buildFrameSvg,
+  categoryCounts,
   checkSlots,
   frameLayout,
   frameTemplateId,
@@ -8,6 +9,7 @@ import {
   MAX_FRAME_NAME_LENGTH,
   MAX_FRAME_PNG_BYTES,
   MAX_FRAME_PREVIEW_BYTES,
+  normalizeFrameCategories,
   previewSize,
   readPngInfo,
   type DeviceFrame,
@@ -26,6 +28,7 @@ export const frameMeta = {
   name: true,
   format: true,
   slots: true,
+  categories: true,
   version: true,
   audience: true,
   archivedAt: true,
@@ -45,6 +48,12 @@ export function framesAvailableTo(organizationId: string): Prisma.FrameWhereInpu
       { organizationId: null, audience: "SELECTED", audienceOrgs: { some: { organizationId } } },
     ],
   };
+}
+
+/** Category names already used by these frames, A→Z: suggestions in the editor. */
+export async function categorySuggestions(where: Prisma.FrameWhereInput): Promise<string[]> {
+  const rows = await getPrisma().frame.findMany({ where: { ...where, archivedAt: null }, select: { categories: true }, take: 1000 });
+  return categoryCounts(rows).map((c) => c.name);
 }
 
 type UseRow = { enabled: boolean; photoboxIds: string[] } | undefined;
@@ -75,6 +84,7 @@ export function toDeviceFrame(frame: {
   name: string;
   format: FrameFormat;
   slots: Prisma.JsonValue;
+  categories: string[];
   version: number;
   updatedAt: Date;
 }): DeviceFrame {
@@ -87,6 +97,7 @@ export function toDeviceFrame(frame: {
     format,
     shots,
     ...frameLayout(format, shots),
+    categories: frame.categories,
     version: frame.version,
     updatedAt: frame.updatedAt.toISOString(),
     svgPath: `/api/device/v1/frames/${frame.id}/strip.svg?v=${frame.version}`,
@@ -106,6 +117,7 @@ export type FrameInput = {
   name: string;
   format: FrameFormatName;
   slots: FrameSlot[];
+  categories: string[];
   /** Absent when editing without replacing the picture. */
   overlay: Uint8Array | null;
   preview: Uint8Array | null;
@@ -138,6 +150,13 @@ export async function readFrameForm(formData: FormData, requireImage: boolean): 
   if (check.problems.length) return { ok: false, error: check.problems.join(" ") };
   const cleanSlots = (slots as FrameSlot[]).map(({ x, y, width, height }) => ({ x, y, width, height }));
 
+  let categories: string[] = [];
+  try {
+    categories = normalizeFrameCategories(JSON.parse(String(formData.get("categories") ?? "[]")));
+  } catch {
+    return { ok: false, error: "Categories are not valid. Try again." };
+  }
+
   const overlay = await fileBytes(formData.get("overlay"));
   const preview = await fileBytes(formData.get("preview"));
   if (requireImage && !overlay) return { ok: false, error: "Upload the frame picture (PNG)." };
@@ -164,5 +183,5 @@ export async function readFrameForm(formData: FormData, requireImage: boolean): 
       return { ok: false, error: "The preview picture is not valid. Try again." };
     }
   }
-  return { ok: true, value: { name, format, slots: cleanSlots, overlay, preview } };
+  return { ok: true, value: { name, format, slots: cleanSlots, categories, overlay, preview } };
 }

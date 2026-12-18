@@ -17,6 +17,7 @@ import {
 } from "@snap2snap/contracts";
 import { Button, buttonClass, Card, CardTitle, cx, Field, FormError, inputClass } from "@/components/ui";
 import type { SaveFrameResult } from "./actions";
+import { CategoryInput } from "./CategoryInput";
 
 type Target =
   | { kind: "photoboxes"; options: Array<{ id: string; name: string }>; selected: string[] }
@@ -26,7 +27,9 @@ type Props = {
   save: (formData: FormData) => Promise<SaveFrameResult>;
   cancelHref: string;
   target: Target;
-  initial?: { name: string; format: FrameFormatName; slots: FrameSlot[]; overlayUrl: string };
+  /** Categories already used by frames this person can see, for suggestions. */
+  categorySuggestions: string[];
+  initial?: { name: string; format: FrameFormatName; slots: FrameSlot[]; categories: string[]; overlayUrl: string };
 };
 
 /** Height of the editing stage on screen; print pixels are scaled to fit. */
@@ -155,8 +158,9 @@ async function renderPreview(img: HTMLImageElement, format: FrameFormatName, slo
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 
-export function FrameEditor({ save, cancelHref, target, initial }: Props) {
+export function FrameEditor({ save, cancelHref, target, categorySuggestions, initial }: Props) {
   const [name, setName] = useState(initial?.name ?? "");
+  const [categories, setCategories] = useState<string[]>(initial?.categories ?? []);
   const [format, setFormat] = useState<FrameFormatName>(initial?.format ?? "strip");
   const [slots, setSlots] = useState<FrameSlot[]>(initial?.slots ?? []);
   const [selected, setSelected] = useState<number | null>(null);
@@ -342,6 +346,7 @@ export function FrameEditor({ save, cancelHref, target, initial }: Props) {
         fd.set("name", name.trim());
         fd.set("format", format);
         fd.set("slots", JSON.stringify(slots));
+        fd.set("categories", JSON.stringify(categories));
         if (file) fd.set("overlay", file);
         fd.set("preview", new File([await renderPreview(image, format, slots)], "preview.png", { type: "image/png" }));
         if (target.kind === "photoboxes") fd.set("photoboxIds", JSON.stringify(boxTarget === "some" ? chosen : []));
@@ -468,6 +473,7 @@ export function FrameEditor({ save, cancelHref, target, initial }: Props) {
             <Field label="Name" hint="Guests see this name in the booth's frame picker.">
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_FRAME_NAME_LENGTH} required className={inputClass} placeholder="e.g. Wedding Gold" />
             </Field>
+            <CategoryInput value={categories} onChange={setCategories} suggestions={categorySuggestions} />
           </div>
         </Card>
 

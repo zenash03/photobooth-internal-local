@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getPrisma } from "@snap2snap/database";
-import { FrameCard } from "@/components/frames";
+import { CategoryFilter, filterByCategory, FrameCard } from "@/components/frames";
 import { Badge, ButtonLink, Card, CardTitle, EmptyState, FormSuccess, PageHeader } from "@/components/ui";
 import { archivePlatformFrame } from "@/features/frames/actions";
 import { ArchiveFrameButton } from "@/features/frames/FrameForms";
@@ -9,7 +9,7 @@ import { requirePlatformAdmin } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Snap2Snap frames" };
 
-export default async function AdminFramesPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function AdminFramesPage({ searchParams }: { searchParams: Promise<{ saved?: string; category?: string }> }) {
   await requirePlatformAdmin();
   const sp = await searchParams;
   const db = getPrisma();
@@ -23,6 +23,8 @@ export default async function AdminFramesPage({ searchParams }: { searchParams: 
   ]);
   const off = new Map(offCounts.map((r) => [r.frameId, r._count._all]));
   const saved = frames.find((f) => f.id === sp.saved);
+  const category = typeof sp.category === "string" && sp.category ? sp.category : undefined;
+  const shown = filterByCategory(frames, category);
   return (
     <>
       <PageHeader
@@ -35,11 +37,12 @@ export default async function AdminFramesPage({ searchParams }: { searchParams: 
           <FormSuccess message={`“${saved.name}” is published. Photoboxes download it within about 5 minutes.`} />
         </div>
       ) : null}
+      <CategoryFilter frames={frames} active={category} href={(c) => (c ? `/admin/frames?category=${encodeURIComponent(c)}` : "/admin/frames")} />
       <Card>
-        <CardTitle>Published ({frames.length})</CardTitle>
-        {frames.length ? (
+        <CardTitle>Published ({shown.length})</CardTitle>
+        {shown.length ? (
           <div className="grid gap-4 xl:grid-cols-2">
-            {frames.map((f) => (
+            {shown.map((f) => (
               <FrameCard
                 key={f.id}
                 frame={f}
@@ -66,7 +69,7 @@ export default async function AdminFramesPage({ searchParams }: { searchParams: 
             ))}
           </div>
         ) : (
-          <EmptyState title="No frames published yet">Upload a PNG with transparent holes for the photos to offer it to businesses.</EmptyState>
+          <EmptyState title={category ? "No frames in this category" : "No frames published yet"}>Upload a PNG with transparent holes for the photos to offer it to businesses.</EmptyState>
         )}
       </Card>
     </>
