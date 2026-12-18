@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getPrisma } from "@snap2snap/database";
+import { frameOverlayUrl } from "@/components/frames";
+import { PageHeader } from "@/components/ui";
+import { savePlatformFrame } from "@/features/frames/actions";
+import { FrameEditor } from "@/features/frames/FrameEditor";
+import { formatName, frameMeta, slotsOf } from "@/lib/server/frames";
+import { requirePlatformAdmin } from "@/lib/server/tenant";
+
+export const metadata: Metadata = { title: "Edit Snap2Snap frame" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function EditPlatformFramePage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePlatformAdmin();
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const db = getPrisma();
+  const [frame, orgs] = await Promise.all([
+    db.frame.findFirst({ where: { id, organizationId: null, archivedAt: null }, select: { ...frameMeta, audienceOrgs: { select: { organizationId: true } } } }),
+    db.organization.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+  if (!frame) notFound();
+  return (
+    <>
+      <PageHeader eyebrow="Snap2Snap frames" title={`Edit “${frame.name}”`} description="Changes reach the photoboxes within about 5 minutes." />
+      <FrameEditor
+        save={savePlatformFrame.bind(null, frame.id)}
+        cancelHref="/admin/frames"
+        target={{ kind: "audience", options: orgs, audience: frame.audience, selected: frame.audienceOrgs.map((a) => a.organizationId) }}
+        initial={{ name: frame.name, format: formatName(frame.format), slots: slotsOf(frame.slots), overlayUrl: frameOverlayUrl(frame) }}
+      />
+    </>
+  );
+}

@@ -1,0 +1,168 @@
+import "server-only";
+import {
+  buildFrameSvg,
+  checkSlots,
+  frameLayout,
+  frameTemplateId,
+  FRAME_SIZES,
+  MAX_FRAME_NAME_LENGTH,
+  MAX_FRAME_PNG_BYTES,
+  MAX_FRAME_PREVIEW_BYTES,
+  previewSize,
+  readPngInfo,
+  type DeviceFrame,
+  type FrameFormatName,
+  type FrameSlot,
+} from "@snap2snap/contracts";
+import { FrameFormat, getPrisma, type Prisma } from "@snap2snap/database";
+
+export const formatName = (f: FrameFormat): FrameFormatName => (f === FrameFormat.POSTCARD ? "postcard" : "strip");
+export const formatEnum = (f: FrameFormatName): FrameFormat => (f === "postcard" ? FrameFormat.POSTCARD : FrameFormat.STRIP);
+
+/** Everything about a frame except the images: list queries must never load the PNG bytes. */
+export const frameMeta = {
+  id: true,
+  organizationId: true,
+  name: true,
+  format: true,
+  slots: true,
+  version: true,
+  audience: true,
+  archivedAt: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.FrameSelect;
+
+export const slotsOf = (json: Prisma.JsonValue): FrameSlot[] => (Array.isArray(json) ? (json as FrameSlot[]) : []);
+
+/** Frames a business can use: its own, plus staff frames published to everyone or to it. */
+export function framesAvailableTo(organizationId: string): Prisma.FrameWhereInput {
+  return {
+    archivedAt: null,
+    OR: [
+      { organizationId },
+      { organizationId: null, audience: "ALL" },
+      { organizationId: null, audience: "SELECTED", audienceOrgs: { some: { organizationId } } },
+    ],
+  };
+}
+
+type UseRow = { enabled: boolean; photoboxIds: string[] } | undefined;
+
+/** No FrameUse row = on for every photobox. */
+export function frameOnForPhotobox(use: UseRow, photoboxId: string): boolean {
+  if (!use) return true;
+  if (!use.enabled) return false;
+  return use.photoboxIds.length === 0 || use.photoboxIds.includes(photoboxId);
+}
+
+/** Frames this photobox should show, newest first, without image bytes. */
+export async function framesForPhotobox(box: { id: string; organizationId: string }) {
+  const frames = await getPrisma().frame.findMany({
+    where: framesAvailableTo(box.organizationId),
+    select: {
+      ...frameMeta,
+      uses: { where: { organizationId: box.organizationId }, select: { enabled: true, photoboxIds: true } },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: 200,
+  });
+  return frames.filter((f) => frameOnForPhotobox(f.uses[0], box.id));
+}
+
+export function toDeviceFrame(frame: {
+  id: string;
+  name: string;
+  format: FrameFormat;
+  slots: Prisma.JsonValue;
+  version: number;
+  updatedAt: Date;
+}): DeviceFrame {
+  const format = formatName(frame.format);
+  const shots = slotsOf(frame.slots).length;
+  return {
+    id: frame.id,
+    templateId: frameTemplateId(frame.id),
+    name: frame.name,
+    format,
+    shots,
+    ...frameLayout(format, shots),
+    version: frame.version,
+    updatedAt: frame.updatedAt.toISOString(),
+    svgPath: `/api/device/v1/frames/${frame.id}/strip.svg?v=${frame.version}`,
+    previewPath: `/api/device/v1/frames/${frame.id}/preview.png?v=${frame.version}`,
+  };
+}
+
+export function frameSvg(frame: { format: FrameFormat; slots: Prisma.JsonValue; overlayPng: Uint8Array }): string {
+  return buildFrameSvg(formatName(frame.format), slotsOf(frame.slots), Buffer.from(frame.overlayPng).toString("base64"));
+}
+
+// ---------------------------------------------------------------------------
+// Upload checks (server side; the editor runs the same rules first)
+// ---------------------------------------------------------------------------
+
+export type FrameInput = {
+  name: string;
+  format: FrameFormatName;
+  slots: FrameSlot[];
+  /** Absent when editing without replacing the picture. */
+  overlay: Uint8Array | null;
+  preview: Uint8Array | null;
+};
+
+export type FrameInputResult = { ok: true; value: FrameInput } | { ok: false; error: string };
+
+async function fileBytes(value: FormDataEntryValue | null): Promise<Uint8Array | null> {
+  if (!value || typeof value === "string" || value.size === 0) return null;
+  return new Uint8Array(await value.arrayBuffer());
+}
+
+/** Reads and checks the editor's form. With `requireImage` false (editing), the PNG is optional. */
+export async function readFrameForm(formData: FormData, requireImage: boolean): Promise<FrameInputResult> {
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name) return { ok: false, error: "Give the frame a name." };
+  if (name.length > MAX_FRAME_NAME_LENGTH) return { ok: false, error: `Name is too long (max ${MAX_FRAME_NAME_LENGTH}).` };
+
+  const formatRaw = String(formData.get("format") ?? "");
+  if (formatRaw !== "strip" && formatRaw !== "postcard") return { ok: false, error: "Choose strip or postcard." };
+  const format: FrameFormatName = formatRaw;
+
+  let slots: unknown;
+  try {
+    slots = JSON.parse(String(formData.get("slots") ?? ""));
+  } catch {
+    return { ok: false, error: "Photo boxes are missing." };
+  }
+  const check = checkSlots(format, slots);
+  if (check.problems.length) return { ok: false, error: check.problems.join(" ") };
+  const cleanSlots = (slots as FrameSlot[]).map(({ x, y, width, height }) => ({ x, y, width, height }));
+
+  const overlay = await fileBytes(formData.get("overlay"));
+  const preview = await fileBytes(formData.get("preview"));
+  if (requireImage && !overlay) return { ok: false, error: "Upload the frame picture (PNG)." };
+  if (overlay) {
+    if (overlay.byteLength > MAX_FRAME_PNG_BYTES) return { ok: false, error: "The PNG is larger than 8 MB." };
+    const info = readPngInfo(overlay);
+    const size = FRAME_SIZES[format];
+    if (!info) return { ok: false, error: "The frame picture must be a PNG file." };
+    if (info.width !== size.width || info.height !== size.height) {
+      return {
+        ok: false,
+        error: `A ${format} PNG must be exactly ${size.width}×${size.height} px (this one is ${info.width}×${info.height}).`,
+      };
+    }
+    if (!info.hasAlpha) {
+      return { ok: false, error: "The PNG has no transparency, so it would cover the photos. Export it with transparent holes." };
+    }
+    if (!preview) return { ok: false, error: "The preview is missing. Try again." };
+  }
+  if (preview) {
+    const info = readPngInfo(preview);
+    const want = previewSize(format);
+    if (preview.byteLength > MAX_FRAME_PREVIEW_BYTES || !info || info.width !== want.width || info.height !== want.height) {
+      return { ok: false, error: "The preview picture is not valid. Try again." };
+    }
+  }
+  return { ok: true, value: { name, format, slots: cleanSlots, overlay, preview } };
+}

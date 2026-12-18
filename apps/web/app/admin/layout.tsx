@@ -33,6 +33,9 @@ async function AdminShell({ children }: { children: ReactNode }) {
           <NavLink href="/admin" exact icon={<Icon name="shield" />}>
             Overview
           </NavLink>
+          <NavLink href="/admin/frames" icon={<Icon name="frame" />}>
+            Frames
+          </NavLink>
           {viewer.tenants.map((t) => (
             <NavLink key={t.id} href={`/t/${t.slug}`} icon={<Icon name="users" />}>
               {t.name}
