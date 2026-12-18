@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getPrisma } from "@snap2snap/database";
-import { FrameCard } from "@/components/frames";
+import { CategoryFilter, filterByCategory, FrameCard } from "@/components/frames";
 import { Badge, ButtonLink, Card, CardTitle, EmptyState, FormSuccess, PageHeader } from "@/components/ui";
 import { archiveTenantFrame } from "@/features/frames/actions";
 import { ArchiveFrameButton, FrameUseForm } from "@/features/frames/FrameForms";
@@ -9,7 +9,7 @@ import { canManage, requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Frames" };
 
-export default async function FramesPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ saved?: string }> }) {
+export default async function FramesPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ saved?: string; category?: string }> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const ctx = await requireTenant(slug);
   const manage = canManage(ctx.role);
@@ -22,8 +22,11 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
     }),
     db.photobox.findMany({ where: { organizationId: ctx.tenant.id }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
-  const own = frames.filter((f) => f.organizationId === ctx.tenant.id);
-  const staff = frames.filter((f) => f.organizationId === null);
+  const category = typeof sp.category === "string" && sp.category ? sp.category : undefined;
+  const shown = filterByCategory(frames, category);
+  const own = shown.filter((f) => f.organizationId === ctx.tenant.id);
+  const staff = shown.filter((f) => f.organizationId === null);
+  const filtered = category ? " in this category" : "";
   const boxName = new Map(photoboxes.map((b) => [b.id, b.name]));
   const saved = frames.find((f) => f.id === sp.saved);
 
@@ -72,12 +75,17 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
           <FormSuccess message={`“${saved.name}” is saved. Photoboxes will download it within about 5 minutes.`} />
         </div>
       ) : null}
+      <CategoryFilter
+        frames={frames}
+        active={category}
+        href={(c) => (c ? `/t/${slug}/frames?category=${encodeURIComponent(c)}` : `/t/${slug}/frames`)}
+      />
       <Card className="mb-6">
         <CardTitle>Your frames ({own.length})</CardTitle>
         {own.length ? (
           <div className="grid gap-4 xl:grid-cols-2">{own.map((f) => card(f, true))}</div>
         ) : (
-          <EmptyState title="No frames of your own yet">
+          <EmptyState title={`No frames of your own${filtered} yet`}>
             {manage
               ? "Design a PNG with transparent holes where the photos go (strip 600×1800 px or postcard 1200×1800 px), then upload it with “New frame”."
               : "Owners and admins can upload frames."}
@@ -89,7 +97,7 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
         {staff.length ? (
           <div className="grid gap-4 xl:grid-cols-2">{staff.map((f) => card(f, false))}</div>
         ) : (
-          <EmptyState title="Nothing published yet">The Snap2Snap team has not published frames for your business yet.</EmptyState>
+          <EmptyState title={`Nothing published${filtered} yet`}>The Snap2Snap team has not published frames{filtered} for your business yet.</EmptyState>
         )}
       </Card>
     </>

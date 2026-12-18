@@ -5,7 +5,7 @@ import { frameOverlayUrl } from "@/components/frames";
 import { Card, PageHeader } from "@/components/ui";
 import { saveTenantFrame } from "@/features/frames/actions";
 import { FrameEditor } from "@/features/frames/FrameEditor";
-import { formatName, frameMeta, slotsOf } from "@/lib/server/frames";
+import { categorySuggestions, formatName, frameMeta, framesAvailableTo, slotsOf } from "@/lib/server/frames";
 import { canManage, requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Edit frame" };
@@ -17,12 +17,13 @@ export default async function EditFramePage({ params }: { params: Promise<{ slug
   const ctx = await requireTenant(slug);
   if (!UUID.test(id)) notFound();
   const db = getPrisma();
-  const [frame, photoboxes] = await Promise.all([
+  const [frame, photoboxes, suggestions] = await Promise.all([
     db.frame.findFirst({
       where: { id, organizationId: ctx.tenant.id, archivedAt: null },
       select: { ...frameMeta, uses: { where: { organizationId: ctx.tenant.id }, select: { photoboxIds: true } } },
     }),
     db.photobox.findMany({ where: { organizationId: ctx.tenant.id }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    categorySuggestions(framesAvailableTo(ctx.tenant.id)),
   ]);
   if (!frame) notFound();
   if (!canManage(ctx.role)) {
@@ -40,7 +41,14 @@ export default async function EditFramePage({ params }: { params: Promise<{ slug
         save={saveTenantFrame.bind(null, slug, frame.id)}
         cancelHref={`/t/${slug}/frames`}
         target={{ kind: "photoboxes", options: photoboxes, selected: frame.uses[0]?.photoboxIds ?? [] }}
-        initial={{ name: frame.name, format: formatName(frame.format), slots: slotsOf(frame.slots), overlayUrl: frameOverlayUrl(frame) }}
+        categorySuggestions={suggestions}
+        initial={{
+          name: frame.name,
+          format: formatName(frame.format),
+          slots: slotsOf(frame.slots),
+          categories: frame.categories,
+          overlayUrl: frameOverlayUrl(frame),
+        }}
       />
     </>
   );

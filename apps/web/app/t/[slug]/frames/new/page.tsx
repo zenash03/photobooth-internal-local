@@ -3,6 +3,7 @@ import { getPrisma } from "@snap2snap/database";
 import { Card, PageHeader } from "@/components/ui";
 import { saveTenantFrame } from "@/features/frames/actions";
 import { FrameEditor } from "@/features/frames/FrameEditor";
+import { categorySuggestions, framesAvailableTo } from "@/lib/server/frames";
 import { canManage, requireTenant } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "New frame" };
@@ -18,7 +19,10 @@ export default async function NewFramePage({ params }: { params: Promise<{ slug:
       </>
     );
   }
-  const photoboxes = await getPrisma().photobox.findMany({ where: { organizationId: ctx.tenant.id }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+  const [photoboxes, suggestions] = await Promise.all([
+    getPrisma().photobox.findMany({ where: { organizationId: ctx.tenant.id }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    categorySuggestions(framesAvailableTo(ctx.tenant.id)),
+  ]);
   return (
     <>
       <PageHeader
@@ -30,6 +34,7 @@ export default async function NewFramePage({ params }: { params: Promise<{ slug:
         save={saveTenantFrame.bind(null, slug, null)}
         cancelHref={`/t/${slug}/frames`}
         target={{ kind: "photoboxes", options: photoboxes, selected: [] }}
+        categorySuggestions={suggestions}
       />
     </>
   );

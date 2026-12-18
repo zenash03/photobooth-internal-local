@@ -3,9 +3,13 @@ import { deflateSync } from "node:zlib";
 import { describe, it } from "node:test";
 import {
   buildFrameSvg,
+  categoryCounts,
   checkSlots,
   frameLayout,
   frameTemplateJson,
+  MAX_FRAME_CATEGORIES,
+  MAX_FRAME_CATEGORY_LENGTH,
+  normalizeFrameCategories,
   readPngInfo,
   sortSlotsReadingOrder,
 } from "@snap2snap/contracts";
@@ -117,5 +121,40 @@ describe("template.json", () => {
       layoutName: "Postcard · 4 photos",
       preview: "preview.png",
     });
+  });
+});
+
+describe("frame categories", () => {
+  it("trims, collapses spaces and drops duplicates case-insensitively (first spelling wins)", () => {
+    assert.deepEqual(normalizeFrameCategories(["  Christmas ", "christmas", "New   Year", "", "   ", 5, null, "Wedding"]), [
+      "Christmas",
+      "New Year",
+      "Wedding",
+    ]);
+  });
+
+  it("limits the number and length of categories and strips control characters", () => {
+    const many = Array.from({ length: 10 }, (_, i) => `Cat ${i}`);
+    assert.equal(normalizeFrameCategories(many).length, MAX_FRAME_CATEGORIES);
+    const [long] = normalizeFrameCategories(["x".repeat(80)]);
+    assert.equal(long?.length, MAX_FRAME_CATEGORY_LENGTH);
+    assert.deepEqual(normalizeFrameCategories(["Bad\u0000\nName"]), ["BadName"]);
+  });
+
+  it("ignores anything that is not a list", () => {
+    assert.deepEqual(normalizeFrameCategories("Christmas"), []);
+    assert.deepEqual(normalizeFrameCategories({ a: 1 }), []);
+  });
+
+  it("counts frames per category, A to Z, merging spellings", () => {
+    assert.deepEqual(categoryCounts([{ categories: ["Wedding", "Floral"] }, { categories: ["wedding"] }, { categories: [] }]), [
+      { name: "Floral", count: 1 },
+      { name: "Wedding", count: 2 },
+    ]);
+  });
+
+  it("puts categories in template.json only when there are some", () => {
+    assert.deepEqual(frameTemplateJson({ templateId: "cloud-x", name: "A", format: "strip", shots: 3, categories: ["Christmas"] }).categories, ["Christmas"]);
+    assert.equal("categories" in frameTemplateJson({ templateId: "cloud-x", name: "A", format: "strip", shots: 3, categories: [] }), false);
   });
 });
