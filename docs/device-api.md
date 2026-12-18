@@ -179,6 +179,63 @@ Repeats of the same problem on the same booth within 10 minutes are folded into 
 a count (×3), so a broken printer does not flood the owner. Plain log lines are kept 14 days; session,
 capture and print events 400 days, because the revenue and print reports use them.
 
+## Frames
+
+Frames are uploaded on the website (Frames page): a transparent PNG, exactly **600×1800** (strip) or
+**1200×1800** (postcard), with photo boxes placed over its transparent holes. The website turns each
+one into the desktop app's own template format, so the booth renders it like a built-in frame:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 1800" width="600" height="1800">
+  <rect width="600" height="1800" fill="#FFFFFF"/>
+  <rect id="photo-1" x="44" y="64" width="512" height="452" fill="#D9D9D9"/>
+  …
+  <image x="0" y="0" width="600" height="1800" href="data:image/png;base64,…"/>  <!-- the PNG, on top -->
+</svg>
+```
+
+Which frames a booth gets: its business's own frames, plus Snap2Snap staff frames published to every
+business or to that business; minus frames the business turned off or limited to other photoboxes.
+Only while the license is on and not expired (otherwise `403 LICENSE_DISABLED` / `LICENSE_EXPIRED`).
+
+### `GET /frames`
+
+```json
+{
+  "frames": [
+    {
+      "id": "67a1a9ce-…",
+      "templateId": "cloud-67a1a9ce-…",
+      "name": "Coral Party",
+      "format": "strip",
+      "shots": 3,
+      "layout": "3-row",
+      "layoutName": "Strip · 3 photos",
+      "version": 2,
+      "updatedAt": "2026-12-17T15:46:14.236Z",
+      "svgPath": "/api/device/v1/frames/67a1a9ce-…/strip.svg?v=2",
+      "previewPath": "/api/device/v1/frames/67a1a9ce-…/preview.png?v=2"
+    }
+  ]
+}
+```
+
+- `templateId` is the booth's template id (folder name, session `frameId`, `frameId` in logs). It never
+  changes, so the "most used frames" reports keep counting the same frame across versions.
+- `version` goes up on every change (picture, boxes, name) and when the frame is removed. Download again
+  when it differs from the cached one; stop showing frames that are no longer listed.
+- `layout` uses the same ids as the built-in templates (`3-row`, `4-row`, `postcard-4`…), so website frames
+  appear as extra designs of the existing layouts.
+
+### `GET /frames/{id}/strip.svg` and `GET /frames/{id}/preview.png`
+
+Same `Authorization: Bearer <deviceToken>`. `404 NOT_FOUND` if the frame is not (or no longer) available
+to this photobox. `preview.png` is 400×1200 (strip) or 800×1200 (postcard), like the built-in previews.
+
+The desktop app (photobooth-ps, `electron/cloud/`) syncs at start-up and every 5 minutes, keeps each
+version in its own folder so a running session never sees its frame change, and lists new frames
+between sessions.
+
 ## Payments (QRIS through Midtrans)
 
 The booth never talks to Midtrans and never holds a Midtrans key. It asks Cloud for a QR code; Cloud charges
