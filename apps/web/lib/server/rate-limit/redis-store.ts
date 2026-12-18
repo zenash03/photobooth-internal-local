@@ -15,10 +15,23 @@ async function loadRedisClient(url: string): Promise<RedisClient> {
 
 export async function getRedisStore(url: string): Promise<RateLimitStore> {
   if (!shared) {
-    connecting ??= loadRedisClient(url).then((c) => {
-      shared = c;
-      return c;
-    });
+    connecting ??= loadRedisClient(url)
+      .then((c) => {
+        shared = c;
+        c.on("error", () => {
+          // Drop the shared client so the next request can reconnect.
+          if (shared === c) {
+            shared = null;
+            connecting = null;
+          }
+        });
+        return c;
+      })
+      .catch((err) => {
+        // Allow the next request to retry after Redis comes back up.
+        connecting = null;
+        throw err;
+      });
     await connecting;
   }
   const client = shared!;

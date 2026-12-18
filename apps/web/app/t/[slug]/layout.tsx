@@ -6,6 +6,9 @@ import { TenantSwitcher } from "@/components/layout/TenantSwitcher";
 import { unreadCount } from "@/lib/server/notifications";
 import { canManage, requireTenant, roleLabel } from "@/lib/server/tenant";
 
+/** Auth + cookies: this shell cannot be an instant static segment. Pages still stream via loading.tsx. */
+export const instant = false;
+
 export default function TenantLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
   return (
     <Suspense fallback={<ShellSkeleton />}>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { TabLink } from "@/components/layout/TabLink";
 import { StatusDot } from "@/components/photobox";
@@ -8,7 +8,15 @@ import { onlineStatus } from "@/lib/server/device-status";
 import { requirePhotobox } from "@/lib/server/photoboxes";
 import { requireTenant } from "@/lib/server/tenant";
 
-export default async function PhotoboxLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string; id: string }> }) {
+export default function PhotoboxLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string; id: string }> }) {
+  return (
+    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <PhotoboxShell params={params}>{children}</PhotoboxShell>
+    </Suspense>
+  );
+}
+
+async function PhotoboxShell({ children, params }: { children: ReactNode; params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
   const ctx = await requireTenant(slug);
   const box = await requirePhotobox(ctx.tenant.id, id);

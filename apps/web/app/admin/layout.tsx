@@ -6,6 +6,9 @@ import { requirePlatformAdmin } from "@/lib/server/tenant";
 
 export const maxDuration = 10;
 
+/** Platform admin shell reads the session; it cannot be an instant static segment. */
+export const instant = false;
+
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <Suspense fallback={<ShellSkeleton />}>

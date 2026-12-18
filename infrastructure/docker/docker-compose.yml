@@ -1,8 +1,10 @@
-# Snap2Snap Cloud: Postgres + migrations/seed + web.
+# Snap2Snap Cloud: Postgres + Redis + migrations/seed + web.
 #   cp infrastructure/docker/.env.example infrastructure/docker/.env
 #   node infrastructure/docker/gen-secrets.mjs
 #   docker compose -f infrastructure/docker/docker-compose.yml up -d --build
 # Open http://localhost:3000 (or WEB_PORT).
+# Redis only (for local `pnpm dev` with REDIS_URL=redis://localhost:6379):
+#   docker compose -f infrastructure/docker/docker-compose.redis.yml up -d
 name: snap2snap
 
 services:
@@ -23,6 +25,20 @@ services:
     # Not published to the host. Uncomment to reach it with a local client (psql, Prisma Studio).
     # ports:
     #   - "127.0.0.1:5433:5432"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    command: ["redis-server", "--appendonly", "yes"]
 
   # One-shot: apply migrations and seed, then exit. `web` starts only if this succeeded.
   migrate:
@@ -64,9 +80,14 @@ services:
       MIDTRANS_ENVIRONMENT: ${MIDTRANS_ENVIRONMENT:-sandbox}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       INTERNAL_SCHEDULER: "on"
+      REDIS_URL: redis://redis:6379
+      RATE_LIMIT_MODE: redis
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
 volumes:
   db-data:
+  redis-data:
