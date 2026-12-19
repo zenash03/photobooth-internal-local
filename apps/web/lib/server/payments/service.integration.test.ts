@@ -1,0 +1,447 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, describe, it } from "node:test";
+import { getPrisma, type Organization, type Photobox } from "@snap2snap/database";
+import { encryptSecret, parseSecretsKey } from "@snap2snap/security";
+import {
+  applyStatus,
+  cancelPayment,
+  createPayment,
+  findPaymentByOrderId,
+  refreshFromMidtrans,
+  type PaymentMidtransPort,
+} from "./service";
+import { PaymentConflictError, paymentRequestFingerprint } from "./payment-retry";
+import {
+  credentialsForPayment,
+  MidtransError,
+  type MidtransCredentials,
+  type MidtransTransaction,
+} from "./midtrans";
+import { PaymentNotConfiguredError } from "./midtrans";
+
+const prisma = getPrisma();
+const orgIds: string[] = [];
+const photoboxIds: string[] = [];
+const paymentIds: string[] = [];
+
+function secretsKey(): Buffer {
+  const raw = process.env["SECRETS_KEY"];
+  assert.ok(raw, "SECRETS_KEY required for payment integration tests");
+  return parseSecretsKey(raw);
+}
+
+function encKey(plain: string): string {
+  return encryptSecret(plain, secretsKey());
+}
+
+function creds(environment: "SANDBOX" | "PRODUCTION" = "SANDBOX", serverKey = "SB-test-key"): MidtransCredentials {
+  return { serverKey, environment };
+}
+
+function pendingTx(orderId: string, amount = 35000): MidtransTransaction {
+  return {
+    transaction_status: "pending",
+    order_id: orderId,
+    gross_amount: String(amount),
+    transaction_id: `tx-${orderId}`,
+    qr_string: `QR-${orderId}`,
+    actions: [{ name: "generate-qr-code", method: "GET", url: `https://example.test/qr/${orderId}` }],
+    expiry_time: "2099-01-01 12:00:00",
+  };
+}
+
+function paidTx(orderId: string, amount = 35000): MidtransTransaction {
+  return {
+    transaction_status: "settlement",
+    order_id: orderId,
+    gross_amount: String(amount),
+    transaction_id: `tx-${orderId}`,
+    settlement_time: "2026-06-16 12:00:00",
+  };
+}
+
+async function fixture(
+  environment: "SANDBOX" | "PRODUCTION" = "SANDBOX",
+): Promise<{ org: Organization; device: Photobox & { organization: Organization }; keyPlain: string }> {
+  const keyPlain = environment === "SANDBOX" ? `SB-${randomUUID()}` : `PROD-${randomUUID()}`;
+  const org = await prisma.organization.create({
+    data: {
+      name: `Pay Test ${randomUUID()}`,
+      slug: `pay-${randomUUID().slice(0, 8)}`,
+      paymentMode: "OWN",
+      midtransEnvironment: environment,
+      midtransServerKeyEnc: encKey(keyPlain),
+      midtransServerKeyHint: keyPlain.slice(-4),
+    },
+  });
+  orgIds.push(org.id);
+  const box = await prisma.photobox.create({
+    data: {
+      organizationId: org.id,
+      name: "Booth",
+      hardwareId: `hw-${randomUUID()}`,
+      tokenHash: `tok-${randomUUID()}`,
+    },
+  });
+  photoboxIds.push(box.id);
+  return { org, device: { ...box, organization: org }, keyPlain };
+}
+
+function mockPort(overrides: Partial<PaymentMidtransPort> = {}): PaymentMidtransPort {
+  return {
+    credentialsFor: (o) => {
+      assert.ok(o.midtransServerKeyEnc);
+      return { serverKey: "live-from-org", environment: o.midtransEnvironment };
+    },
+    credentialsForPayment: (p) => {
+      if (p.mode === "OWN" && !p.midtransServerKeyEnc) throw new PaymentNotConfiguredError("missing snapshot");
+      return creds(p.environment, "snap-from-payment");
+    },
+    newOrderId: () => `S2S-${randomUUID().slice(0, 8).toUpperCase()}`,
+    getStatus: async () => {
+      throw Object.assign(new Error("missing"), { statusCode: "404" });
+    },
+    cancelTransaction: async (_c, orderId) => ({
+      transaction_status: "cancel",
+      order_id: orderId,
+      gross_amount: "35000",
+    }),
+    chargeQris: async (_c, input) => pendingTx(input.orderId, input.amount),
+    ...overrides,
+  };
+}
+
+after(async () => {
+  if (paymentIds.length) {
+    await prisma.paymentEvent.deleteMany({ where: { paymentId: { in: paymentIds } } });
+    await prisma.paymentOrderAttempt.deleteMany({ where: { paymentId: { in: paymentIds } } });
+    await prisma.payment.deleteMany({ where: { id: { in: paymentIds } } });
+  }
+  if (photoboxIds.length) await prisma.photobox.deleteMany({ where: { id: { in: photoboxIds } } });
+  if (orgIds.length) await prisma.organization.deleteMany({ where: { id: { in: orgIds } } });
+  await prisma.$disconnect();
+});
+
+describe("payment service reliability", () => {
+  it("dedupes simultaneous creates with the same reference", async () => {
+    const { device } = await fixture();
+    let charges = 0;
+    const port = mockPort({
+      chargeQris: async (_c, input) => {
+        charges += 1;
+        await new Promise((r) => setTimeout(r, 30));
+        return pendingTx(input.orderId, input.amount);
+      },
+    });
+    const input = { reference: `ref-${randomUUID()}`, amount: 35000, description: "Std" };
+    const [a, b] = await Promise.all([createPayment(device, input, port), createPayment(device, input, port)]);
+    paymentIds.push(a.id);
+    assert.equal(a.id, b.id);
+    assert.equal(charges, 1);
+    assert.ok(a.qrString);
+    assert.equal(await prisma.paymentOrderAttempt.count({ where: { paymentId: a.id } }), 1);
+  });
+
+  it("does not start a second charge while the first is in flight without a QR", async () => {
+    const { device } = await fixture();
+    let releaseCharge!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseCharge = resolve;
+    });
+    let charges = 0;
+    const orderIds: string[] = [];
+    const port = mockPort({
+      newOrderId: () => {
+        const id = `S2S-LOCK-${randomUUID().slice(0, 8).toUpperCase()}`;
+        orderIds.push(id);
+        return id;
+      },
+      getStatus: async (_c, orderId) => pendingTx(orderId),
+      chargeQris: async (_c, input) => {
+        charges += 1;
+        await gate;
+        return pendingTx(input.orderId, input.amount);
+      },
+    });
+    const input = { reference: `ref-${randomUUID()}`, amount: 35000 };
+    const first = createPayment(device, input, port);
+    for (let i = 0; i < 100 && charges < 1; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.equal(charges, 1, "first charge should be in flight before the second request");
+    const second = await createPayment(device, input, port);
+    releaseCharge();
+    const done = await first;
+    paymentIds.push(done.id);
+    assert.equal(second.id, done.id);
+    assert.equal(charges, 1);
+    assert.equal(new Set(orderIds).size, 1);
+    assert.equal(second.qrString, null);
+  });
+
+  it("rejects the same reference with a different amount", async () => {
+    const { device } = await fixture();
+    const port = mockPort();
+    const reference = `ref-${randomUUID()}`;
+    const first = await createPayment(device, { reference, amount: 35000, description: "A" }, port);
+    paymentIds.push(first.id);
+    await assert.rejects(
+      () => createPayment(device, { reference, amount: 40000, description: "A" }, port),
+      (err: unknown) => err instanceof PaymentConflictError,
+    );
+  });
+
+  it("keeps PAID when a stale pending status arrives concurrently", async () => {
+    const { device } = await fixture();
+    const port = mockPort();
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    const stale = { ...payment };
+    await applyStatus(payment, paidTx(payment.orderId), "notification");
+    const afterStale = await applyStatus(
+      stale,
+      { transaction_status: "pending", order_id: payment.orderId, gross_amount: "35000" },
+      "status",
+    );
+    assert.equal(afterStale.status, "PAID");
+    assert.ok(afterStale.paidAt);
+  });
+
+  it("webhook and polling reporting PAID concurrently settle once", async () => {
+    const { device } = await fixture();
+    const port = mockPort();
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    const [a, b] = await Promise.all([
+      applyStatus(payment, paidTx(payment.orderId), "notification"),
+      applyStatus(payment, paidTx(payment.orderId), "status"),
+    ]);
+    assert.equal(a.status, "PAID");
+    assert.equal(b.status, "PAID");
+    const row = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
+    assert.equal(row.status, "PAID");
+    assert.ok(row.paidAt);
+  });
+
+  it("recognizes a late settlement for a previous order id", async () => {
+    const { device } = await fixture();
+    const oldOrder = `S2S-OLD-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const newOrder = `S2S-NEW-${randomUUID().slice(0, 8).toUpperCase()}`;
+    let n = 0;
+    const port = mockPort({
+      newOrderId: () => (n++ === 0 ? oldOrder : newOrder),
+      getStatus: async (_c, orderId) => {
+        if (orderId === oldOrder) throw Object.assign(new Error("missing"), { statusCode: "404" });
+        return pendingTx(orderId);
+      },
+      chargeQris: async (_c, input) => {
+        if (input.orderId === oldOrder) {
+          const err = new Error("timeout");
+          err.name = "TimeoutError";
+          throw err;
+        }
+        return pendingTx(input.orderId, input.amount);
+      },
+    });
+    const reference = `ref-${randomUUID()}`;
+    await assert.rejects(() => createPayment(device, { reference, amount: 35000 }, port));
+    const row = await prisma.payment.findFirstOrThrow({ where: { photoboxId: device.id, clientReference: reference } });
+    paymentIds.push(row.id);
+    await prisma.payment.update({ where: { id: row.id }, data: { chargeLockUntil: new Date(Date.now() - 1_000) } });
+    const retried = await createPayment(device, { reference, amount: 35000 }, port);
+    assert.equal(retried.orderId, newOrder);
+    const found = await findPaymentByOrderId(oldOrder);
+    assert.ok(found);
+    assert.equal(found.id, retried.id);
+    const paid = await applyStatus(found, paidTx(oldOrder), "notification");
+    assert.equal(paid.status, "PAID");
+    assert.equal(await prisma.paymentOrderAttempt.count({ where: { paymentId: retried.id } }), 2);
+  });
+
+  it("duplicate webhook delivery remains idempotent", async () => {
+    const { device } = await fixture();
+    const port = mockPort();
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    const a = await applyStatus(payment, paidTx(payment.orderId), "notification");
+    const b = await applyStatus(a, paidTx(payment.orderId), "notification");
+    assert.equal(a.status, "PAID");
+    assert.equal(b.status, "PAID");
+    assert.equal(a.paidAt?.toISOString(), b.paidAt?.toISOString());
+  });
+
+  it("recovers after an abandoned in-flight charge once the lock expires", async () => {
+    const { device } = await fixture();
+    const firstOrder = `S2S-ABANDON-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const secondOrder = `S2S-RECOVER-${randomUUID().slice(0, 8).toUpperCase()}`;
+    let n = 0;
+    const port = mockPort({
+      newOrderId: () => (n++ === 0 ? firstOrder : secondOrder),
+      getStatus: async (_c, orderId) => {
+        if (orderId === firstOrder) throw Object.assign(new Error("missing"), { statusCode: "404" });
+        return pendingTx(orderId);
+      },
+      chargeQris: async (_c, input) => {
+        if (input.orderId === firstOrder) {
+          const err = new Error("process crashed");
+          err.name = "AbortError";
+          throw err;
+        }
+        return pendingTx(input.orderId, input.amount);
+      },
+    });
+    const reference = `ref-${randomUUID()}`;
+    await assert.rejects(() => createPayment(device, { reference, amount: 35000 }, port));
+    const abandoned = await prisma.payment.findFirstOrThrow({
+      where: { photoboxId: device.id, clientReference: reference },
+    });
+    paymentIds.push(abandoned.id);
+    assert.equal(abandoned.orderId, firstOrder);
+    assert.equal(abandoned.qrString, null);
+    await prisma.payment.update({
+      where: { id: abandoned.id },
+      data: { chargeLockUntil: new Date(Date.now() - 1_000) },
+    });
+    const recovered = await createPayment(device, { reference, amount: 35000 }, port);
+    assert.equal(recovered.id, abandoned.id);
+    assert.equal(recovered.orderId, secondOrder);
+    assert.ok(recovered.qrString);
+  });
+
+  it("leaves status unchanged when a state transition write fails", async () => {
+    const { device } = await fixture();
+    const port = mockPort();
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+
+    const original = prisma.$transaction.bind(prisma);
+    let failedOnce = false;
+    prisma.$transaction = (async (...args: Parameters<typeof prisma.$transaction>) => {
+      if (!failedOnce) {
+        failedOnce = true;
+        throw new Error("simulated database failure");
+      }
+      return original(...args);
+    }) as typeof prisma.$transaction;
+
+    try {
+      await assert.rejects(() => applyStatus(payment, paidTx(payment.orderId), "notification"));
+      const row = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
+      assert.equal(row.status, "PENDING");
+      assert.equal(row.paidAt, null);
+      const recovered = await applyStatus(payment, paidTx(payment.orderId), "notification");
+      assert.equal(recovered.status, "PAID");
+    } finally {
+      prisma.$transaction = original;
+    }
+  });
+
+  it("refresh uses the payment sandbox snapshot after tenant settings change to production", async () => {
+    const { org, device, keyPlain } = await fixture("SANDBOX");
+    const seen: Array<{ environment: string; serverKey: string }> = [];
+    const port = mockPort({
+      credentialsForPayment: (p) => {
+        if (p.mode === "OWN" && !p.midtransServerKeyEnc) throw new PaymentNotConfiguredError("missing snapshot");
+        const decrypted = credentialsForPayment(p);
+        seen.push({ environment: decrypted.environment, serverKey: decrypted.serverKey });
+        return decrypted;
+      },
+      getStatus: async (c, orderId) => {
+        seen.push({ environment: c.environment, serverKey: c.serverKey });
+        return paidTx(orderId);
+      },
+      chargeQris: async (c, input) => {
+        seen.push({ environment: c.environment, serverKey: c.serverKey });
+        return pendingTx(input.orderId, input.amount);
+      },
+    });
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    assert.equal(payment.environment, "SANDBOX");
+    assert.ok(payment.midtransServerKeyEnc);
+    assert.equal(credentialsForPayment(payment).serverKey, keyPlain);
+    await prisma.organization.update({
+      where: { id: org.id },
+      data: {
+        midtransEnvironment: "PRODUCTION",
+        midtransServerKeyEnc: encKey(`PROD-${randomUUID()}`),
+        midtransServerKeyHint: "prod",
+      },
+    });
+    const updated = await refreshFromMidtrans(payment, "status", payment.orderId, port);
+    assert.equal(updated.status, "PAID");
+    assert.ok(seen.every((s) => s.environment === "SANDBOX"));
+    assert.ok(seen.some((s) => s.serverKey === keyPlain));
+    assert.equal(paymentRequestFingerprint({ amount: 35000 }), paymentRequestFingerprint({ amount: 35000 }));
+  });
+
+  it("cancel and refresh keep production credentials after tenant settings change to sandbox", async () => {
+    const { org, device, keyPlain } = await fixture("PRODUCTION");
+    const seen: Array<{ environment: string; serverKey: string; op: string }> = [];
+    const port = mockPort({
+      credentialsForPayment: (p) => {
+        const decrypted = credentialsForPayment(p);
+        seen.push({ environment: decrypted.environment, serverKey: decrypted.serverKey, op: "creds" });
+        return decrypted;
+      },
+      cancelTransaction: async (c, orderId) => {
+        seen.push({ environment: c.environment, serverKey: c.serverKey, op: "cancel" });
+        return { transaction_status: "cancel", order_id: orderId, gross_amount: "35000" };
+      },
+      getStatus: async (c, orderId) => {
+        seen.push({ environment: c.environment, serverKey: c.serverKey, op: "status" });
+        return { transaction_status: "cancel", order_id: orderId, gross_amount: "35000" };
+      },
+      chargeQris: async (c, input) => {
+        seen.push({ environment: c.environment, serverKey: c.serverKey, op: "charge" });
+        return pendingTx(input.orderId, input.amount);
+      },
+    });
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    assert.equal(payment.environment, "PRODUCTION");
+    await prisma.organization.update({
+      where: { id: org.id },
+      data: {
+        midtransEnvironment: "SANDBOX",
+        midtransServerKeyEnc: encKey(`SB-${randomUUID()}`),
+        midtransServerKeyHint: "sb",
+      },
+    });
+    const cancelled = await cancelPayment(payment, port);
+    assert.equal(cancelled.status, "CANCELLED");
+    assert.ok(seen.every((s) => s.environment === "PRODUCTION"));
+    assert.ok(seen.some((s) => s.op === "cancel" && s.serverKey === keyPlain));
+
+    // Webhook re-fetch path after cancel uses the same payment snapshot.
+    const reFetched = await refreshFromMidtrans(cancelled, "notification", cancelled.orderId, port);
+    assert.equal(reFetched.status, "CANCELLED");
+    assert.ok(seen.filter((s) => s.op === "status").every((s) => s.environment === "PRODUCTION" && s.serverKey === keyPlain));
+  });
+
+  it("cancel falls back to refresh with payment credentials when Midtrans cancel errors", async () => {
+    const { device, keyPlain } = await fixture("SANDBOX");
+    const seen: string[] = [];
+    const port = mockPort({
+      credentialsForPayment: (p) => {
+        const decrypted = credentialsForPayment(p);
+        seen.push(decrypted.serverKey);
+        return decrypted;
+      },
+      cancelTransaction: async () => {
+        throw new MidtransError("already paid", "412", null);
+      },
+      getStatus: async (c, orderId) => {
+        seen.push(c.serverKey);
+        return paidTx(orderId);
+      },
+      chargeQris: async (_c, input) => pendingTx(input.orderId, input.amount),
+    });
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    const updated = await cancelPayment(payment, port);
+    assert.equal(updated.status, "PAID");
+    assert.ok(seen.every((k) => k === keyPlain));
+  });
+});

@@ -1,6 +1,18 @@
+import { createHash } from "node:crypto";
+import type { CreatePaymentRequest } from "@snap2snap/contracts";
 import type { Payment, PaymentStatus } from "@snap2snap/database";
 import { mapMidtransStatus, nextStatus, type PaymentStatusName } from "./status-rules";
 import type { MidtransTransaction } from "./midtrans";
+
+/** How long a charge attempt holds the DB lock (covers Midtrans's 15s timeout + slack). */
+export const CHARGE_LOCK_MS = 45_000;
+
+export class PaymentConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PaymentConflictError";
+  }
+}
 
 /** A payment that already has a usable QR or a settled outcome must not start a new charge. */
 export function shouldReturnExistingPayment(payment: Payment): boolean {
@@ -10,13 +22,20 @@ export function shouldReturnExistingPayment(payment: Payment): boolean {
   return false;
 }
 
+/** True while another worker is (or may still be) charging Midtrans for this row. */
+export function isChargeInFlight(payment: Payment, now = new Date()): boolean {
+  if (payment.status !== "PENDING" || payment.qrString) return false;
+  if (!payment.chargeLockUntil) return false;
+  return payment.chargeLockUntil.getTime() > now.getTime();
+}
+
 /**
- * Failed charges and unfinished PENDING rows (no QR yet) may be retried with the same client
- * reference after Midtrans status is checked.
+ * Failed charges and abandoned PENDING rows (lock expired, still no QR) may be retried after
+ * Midtrans is probed. A live charge lock is never retryable — missing QR alone is not failure.
  */
-export function isChargeRetryable(payment: Payment): boolean {
+export function isChargeRetryable(payment: Payment, now = new Date()): boolean {
   if (payment.status === "FAILED") return true;
-  if (payment.status === "PENDING" && !payment.qrString) return true;
+  if (payment.status === "PENDING" && !payment.qrString && !isChargeInFlight(payment, now)) return true;
   return false;
 }
 
@@ -52,12 +71,28 @@ export function classifyChargeFailure(err: unknown): ChargeFailureKind {
 /** Statuses that may be claimed for a charge retry via conditional update. */
 export const RETRY_CLAIM_STATUSES: PaymentStatus[] = ["FAILED", "PENDING"];
 
-export function claimRetryWhere(paymentId: string) {
+export function claimRetryWhere(paymentId: string, now = new Date()) {
   return {
     id: paymentId,
     status: { in: RETRY_CLAIM_STATUSES },
     qrString: null as null,
+    OR: [{ chargeLockUntil: null }, { chargeLockUntil: { lte: now } }],
   };
+}
+
+export function chargeLockUntil(now = new Date(), ttlMs = CHARGE_LOCK_MS): Date {
+  return new Date(now.getTime() + ttlMs);
+}
+
+/**
+ * Deterministic fingerprint of immutable create-payment fields.
+ * Same reference + same fingerprint → idempotent resume. Different fingerprint → conflict.
+ */
+export function paymentRequestFingerprint(input: Pick<CreatePaymentRequest, "amount" | "description" | "sessionId" | "frameName">): string {
+  const desc = input.description ?? "";
+  const session = input.sessionId ?? "";
+  const frame = input.frameName ?? "";
+  return createHash("sha256").update(`v1|${input.amount}|${desc}|${session}|${frame}`).digest("hex");
 }
 
 export type ApplyStatusDecision = {

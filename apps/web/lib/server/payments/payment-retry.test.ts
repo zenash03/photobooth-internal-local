@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Payment } from "@snap2snap/database";
 import {
+  chargeLockUntil,
   classifyChargeFailure,
   decideApplyStatus,
+  isChargeInFlight,
   isChargeRetryable,
   isProviderNotFound,
   isProviderTimeout,
+  paymentRequestFingerprint,
   providerBlocksNewCharge,
   shouldReturnExistingPayment,
 } from "./payment-retry";
@@ -28,12 +31,14 @@ function payment(partial: Partial<Payment>): Payment {
     photoboxId: "b1",
     orderId: "S2S-ORDER",
     clientReference: "ref-12345678",
+    requestFingerprint: "fp",
     sessionId: null,
     description: null,
     frameName: null,
     amount: 35000,
     mode: "OWN",
     environment: "SANDBOX",
+    midtransServerKeyEnc: null,
     status: "PENDING",
     paymentType: "qris",
     acquirer: null,
@@ -44,6 +49,7 @@ function payment(partial: Partial<Payment>): Payment {
     expiresAt: null,
     paidAt: null,
     lastCheckedAt: null,
+    chargeLockUntil: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...partial,
@@ -66,15 +72,31 @@ describe("shouldReturnExistingPayment", () => {
   });
 });
 
-describe("isChargeRetryable", () => {
+describe("isChargeInFlight / isChargeRetryable", () => {
+  const now = new Date("2026-06-16T12:00:00.000Z");
+
+  it("treats a live charge lock without QR as in-flight, not retryable", () => {
+    const row = payment({ status: "PENDING", qrString: null, chargeLockUntil: chargeLockUntil(now) });
+    assert.equal(isChargeInFlight(row, now), true);
+    assert.equal(isChargeRetryable(row, now), false);
+  });
+
+  it("allows retry after the lock expires with no QR", () => {
+    const row = payment({
+      status: "PENDING",
+      qrString: null,
+      chargeLockUntil: new Date(now.getTime() - 1_000),
+    });
+    assert.equal(isChargeInFlight(row, now), false);
+    assert.equal(isChargeRetryable(row, now), true);
+  });
+
   it("allows failed charge followed by retry", () => {
-    assert.equal(isChargeRetryable(payment({ status: "FAILED" })), true);
+    assert.equal(isChargeRetryable(payment({ status: "FAILED" }), now), true);
   });
-  it("allows unfinished pending (provider timeout / crash before QR)", () => {
-    assert.equal(isChargeRetryable(payment({ status: "PENDING", qrString: null })), true);
-  });
+
   it("rejects pending with QR", () => {
-    assert.equal(isChargeRetryable(payment({ status: "PENDING", qrString: "000201" })), false);
+    assert.equal(isChargeRetryable(payment({ status: "PENDING", qrString: "000201" }), now), false);
   });
 });
 
@@ -103,6 +125,20 @@ describe("classifyChargeFailure / provider probes", () => {
   it("detects Midtrans not-found", () => {
     assert.equal(isProviderNotFound(new MidtransError("missing", "404", {})), true);
     assert.equal(isProviderNotFound(new MidtransError("bad", "500", {})), false);
+  });
+});
+
+describe("paymentRequestFingerprint", () => {
+  it("is stable for the same immutable fields", () => {
+    const a = paymentRequestFingerprint({ amount: 35000, description: "Std", sessionId: "s1", frameName: "classic" });
+    const b = paymentRequestFingerprint({ amount: 35000, description: "Std", sessionId: "s1", frameName: "classic" });
+    assert.equal(a, b);
+  });
+  it("changes when amount or other immutable fields change", () => {
+    const base = paymentRequestFingerprint({ amount: 35000, description: "Std" });
+    assert.notEqual(base, paymentRequestFingerprint({ amount: 40000, description: "Std" }));
+    assert.notEqual(base, paymentRequestFingerprint({ amount: 35000, description: "Other" }));
+    assert.notEqual(base, paymentRequestFingerprint({ amount: 35000, description: "Std", frameName: "x" }));
   });
 });
 

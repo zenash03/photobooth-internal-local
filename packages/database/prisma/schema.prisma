@@ -317,14 +317,19 @@ model Payment {
   id                    String              @id @default(uuid()) @db.Uuid
   organizationId        String              @db.Uuid
   photoboxId            String              @db.Uuid
+  /// Current Midtrans order id (latest charge attempt).
   orderId               String              @unique
   clientReference       String
+  /// SHA-256 of immutable create fields (amount, description, sessionId, frameName).
+  requestFingerprint    String
   sessionId             String?
   description           String?
   frameName             String?
   amount                Int
   mode                  PaymentMode
   environment           MidtransEnvironment
+  /// Encrypted Midtrans server key snapshot at charge time (OWN mode). Never log/decrypt for clients.
+  midtransServerKeyEnc  String?
   status                PaymentStatus       @default(PENDING)
   paymentType           String              @default("qris")
   acquirer              String?
@@ -335,17 +340,32 @@ model Payment {
   expiresAt             DateTime?
   paidAt                DateTime?
   lastCheckedAt         DateTime?
+  /// While set in the future, another worker must not start a new Midtrans charge for this row.
+  chargeLockUntil       DateTime?
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
 
-  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  photobox     Photobox       @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox     Photobox              @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
   events       PaymentEvent[]
+  orderAttempts PaymentOrderAttempt[]
 
   @@unique([photoboxId, clientReference], name: "photoboxId_clientReference")
   @@index([organizationId, createdAt])
   @@index([photoboxId, createdAt])
   @@index([status, createdAt])
+}
+
+/// Every Midtrans order id ever used for a payment (including superseded retries).
+model PaymentOrderAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  paymentId String   @db.Uuid
+  orderId   String   @unique
+  createdAt DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
 }
 
 model PaymentEvent {

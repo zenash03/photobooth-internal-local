@@ -11,8 +11,8 @@ export function NavLink({ href, children, exact, icon }: { href: string; childre
   return (
     <Link
       href={href}
-      prefetch={active ? false : undefined}
-      aria-current={active ? "page" : undefined}
+      {...(active ? { prefetch: false as const } : {})}
+      {...(active ? { "aria-current": "page" as const } : {})}
       className={cx(
         "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
         active ? "bg-brand text-white shadow-sm" : "text-muted hover:bg-cream-200 hover:text-ink",

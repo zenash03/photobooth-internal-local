@@ -1,10 +1,10 @@
-import "server-only";
 import { PAYMENT_EXPIRY_MINUTES, type CreatePaymentRequest, type PaymentView } from "@snap2snap/contracts";
 import { getPrisma, Prisma, type Photobox, type Organization, type Payment } from "@snap2snap/database";
 import {
   cancelTransaction,
   chargeQris,
   credentialsFor,
+  credentialsForPayment,
   getStatus,
   MidtransError,
   newOrderId,
@@ -12,13 +12,20 @@ import {
   type MidtransTransaction,
 } from "./midtrans";
 import {
+  chargeLockUntil,
+  claimRetryWhere,
   classifyChargeFailure,
+  isChargeInFlight,
   isChargeRetryable,
   isProviderNotFound,
+  PaymentConflictError,
+  paymentRequestFingerprint,
   providerBlocksNewCharge,
   shouldReturnExistingPayment,
 } from "./payment-retry";
 import { mapMidtransStatus, nextStatus, type PaymentStatusName } from "./status-rules";
+
+export { PaymentConflictError };
 
 export function toView(p: Payment): PaymentView {
   return {
@@ -46,22 +53,33 @@ function json(value: unknown): Prisma.InputJsonValue {
 
 export type PaymentMidtransPort = {
   credentialsFor: typeof credentialsFor;
+  credentialsForPayment: typeof credentialsForPayment;
   chargeQris: typeof chargeQris;
   getStatus: typeof getStatus;
+  cancelTransaction: typeof cancelTransaction;
   newOrderId: typeof newOrderId;
 };
 
 const defaultPort: PaymentMidtransPort = {
   credentialsFor,
+  credentialsForPayment,
   chargeQris,
   getStatus,
+  cancelTransaction,
   newOrderId,
 };
 
-async function applyChargeResult(
-  paymentId: string,
-  charge: MidtransTransaction,
-): Promise<Payment> {
+async function recordOrderAttempt(paymentId: string, orderId: string): Promise<void> {
+  const db = getPrisma();
+  try {
+    await db.paymentOrderAttempt.create({ data: { paymentId, orderId } });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return;
+    throw err;
+  }
+}
+
+async function applyChargeResult(paymentId: string, charge: MidtransTransaction): Promise<Payment> {
   const db = getPrisma();
   await db.paymentEvent.create({
     data: {
@@ -71,8 +89,9 @@ async function applyChargeResult(
       raw: json(charge),
     },
   });
-  return db.payment.update({
-    where: { id: paymentId },
+  // Never overwrite a payment that already moved past charge (e.g. concurrent webhook PAID).
+  await db.payment.updateMany({
+    where: { id: paymentId, status: { in: ["PENDING", "FAILED"] } },
     data: {
       status: "PENDING",
       midtransTransactionId: charge.transaction_id ?? null,
@@ -82,8 +101,10 @@ async function applyChargeResult(
       expiresAt:
         parseMidtransTime(charge.expiry_time) ?? new Date(Date.now() + PAYMENT_EXPIRY_MINUTES * 60_000),
       lastCheckedAt: new Date(),
+      chargeLockUntil: null,
     },
   });
+  return db.payment.findUniqueOrThrow({ where: { id: paymentId } });
 }
 
 async function recordChargeFailure(
@@ -93,10 +114,10 @@ async function recordChargeFailure(
 ): Promise<void> {
   const db = getPrisma();
   if (kind === "timeout") {
-    // Keep PENDING without QR so a retry can probe Midtrans before charging again.
-    await db.payment.update({
-      where: { id: paymentId },
-      data: { lastCheckedAt: new Date() },
+    // Keep PENDING + orderId; clear the lock so the next caller probes Midtrans instead of charging again.
+    await db.payment.updateMany({
+      where: { id: paymentId, status: "PENDING" },
+      data: { lastCheckedAt: new Date(), chargeLockUntil: null },
     });
     await db.paymentEvent.create({
       data: {
@@ -108,9 +129,9 @@ async function recordChargeFailure(
     });
     return;
   }
-  await db.payment.update({
-    where: { id: paymentId },
-    data: { status: "FAILED", lastCheckedAt: new Date() },
+  await db.payment.updateMany({
+    where: { id: paymentId, status: { in: ["PENDING", "FAILED"] } },
+    data: { status: "FAILED", lastCheckedAt: new Date(), chargeLockUntil: null },
   });
   await db.paymentEvent.create({
     data: {
@@ -122,13 +143,38 @@ async function recordChargeFailure(
   });
 }
 
+/**
+ * Enter Midtrans charge at most once per lock generation. Extends chargeLockUntil via CAS so a
+ * second worker holding a stale lock timestamp cannot start another chargeQris call.
+ */
 async function chargePayment(
   payment: Payment,
-  device: Photobox & { organization: Organization },
   input: CreatePaymentRequest,
   creds: MidtransCredentials,
   port: PaymentMidtransPort,
 ): Promise<Payment> {
+  const db = getPrisma();
+  const expectedLock = payment.chargeLockUntil;
+  if (!expectedLock) {
+    return db.payment.findUniqueOrThrow({ where: { id: payment.id } });
+  }
+  const now = new Date();
+  const claimed = await db.payment.updateMany({
+    where: {
+      id: payment.id,
+      status: { in: ["PENDING", "FAILED"] },
+      qrString: null,
+      chargeLockUntil: expectedLock,
+    },
+    data: { chargeLockUntil: chargeLockUntil(now), lastCheckedAt: now },
+  });
+  if (claimed.count !== 1) {
+    // Another worker already entered charge (or the row moved on). Return current state.
+    const current = await db.payment.findUniqueOrThrow({ where: { id: payment.id } });
+    if (shouldReturnExistingPayment(current) || isChargeInFlight(current, now)) return current;
+    return current;
+  }
+
   try {
     const charge = await port.chargeQris(creds, {
       orderId: payment.orderId,
@@ -143,39 +189,40 @@ async function chargePayment(
   }
 }
 
+/** Live lock: return current state. Do not probe Midtrans or start another charge. */
+async function resumeInFlight(existing: Payment): Promise<Payment> {
+  return getPrisma().payment.findUniqueOrThrow({ where: { id: existing.id } });
+}
+
 /**
  * When the same reference already exists in a retryable state, verify Midtrans for the previous
  * orderId before issuing a new charge. Concurrent claimers lose the conditional update and return
- * the winner's row.
+ * the winner's row. Prior order ids remain in PaymentOrderAttempt for late webhooks.
  */
 async function resumeOrRetry(
   existing: Payment,
-  device: Photobox & { organization: Organization },
   input: CreatePaymentRequest,
   port: PaymentMidtransPort,
 ): Promise<Payment> {
   const db = getPrisma();
-  const creds = port.credentialsFor(device.organization);
+  const creds = port.credentialsForPayment(existing);
+  const previousOrderId = existing.orderId;
 
   try {
-    const tx = await port.getStatus(creds, existing.orderId);
+    const tx = await port.getStatus(creds, previousOrderId);
     if (providerBlocksNewCharge(tx)) {
       return applyStatus(existing, tx, "status_before_retry");
     }
   } catch (err) {
     if (!isProviderNotFound(err)) {
-      // Unreachable Midtrans: do not invent a second charge for an order that may already exist.
       throw err;
     }
   }
 
   const nextOrderId = port.newOrderId();
+  const now = new Date();
   const claimed = await db.payment.updateMany({
-    where: {
-      id: existing.id,
-      status: { in: ["FAILED", "PENDING"] },
-      qrString: null,
-    },
+    where: claimRetryWhere(existing.id, now),
     data: {
       orderId: nextOrderId,
       status: "PENDING",
@@ -186,39 +233,53 @@ async function resumeOrRetry(
       qrImageUrl: null,
       expiresAt: null,
       paidAt: null,
-      lastCheckedAt: new Date(),
-      amount: input.amount,
-      sessionId: input.sessionId ?? null,
-      frameName: input.frameName ?? null,
-      description: input.description ?? null,
+      lastCheckedAt: now,
+      chargeLockUntil: chargeLockUntil(now),
+      // Immutable create fields stay as originally fingerprinted; amount already matched.
+      sessionId: existing.sessionId,
+      frameName: existing.frameName,
+      description: existing.description,
     },
   });
 
   if (claimed.count !== 1) {
-    return db.payment.findUniqueOrThrow({ where: { id: existing.id } });
+    const current = await db.payment.findUniqueOrThrow({ where: { id: existing.id } });
+    if (isChargeInFlight(current)) return resumeInFlight(current);
+    if (shouldReturnExistingPayment(current)) return current;
+    return current;
   }
 
+  await recordOrderAttempt(existing.id, nextOrderId);
   await db.paymentEvent.create({
     data: {
       paymentId: existing.id,
       source: "charge_retry",
       midtransStatus: null,
-      raw: json({ previousOrderId: existing.orderId, newOrderId: nextOrderId }),
+      raw: json({ previousOrderId, newOrderId: nextOrderId }),
     },
   });
 
   const claimedPayment = await db.payment.findUniqueOrThrow({ where: { id: existing.id } });
-  return chargePayment(claimedPayment, device, input, creds, port);
+  return chargePayment(claimedPayment, input, creds, port);
+}
+
+function assertFingerprint(existing: Payment, fingerprint: string): void {
+  if (!existing.requestFingerprint || existing.requestFingerprint === fingerprint) return;
+  throw new PaymentConflictError(
+    "This payment reference was already used with different amount or details. Use a new reference.",
+  );
 }
 
 async function resolveExisting(
   existing: Payment,
-  device: Photobox & { organization: Organization },
   input: CreatePaymentRequest,
+  fingerprint: string,
   port: PaymentMidtransPort,
 ): Promise<Payment> {
+  assertFingerprint(existing, fingerprint);
   if (shouldReturnExistingPayment(existing)) return existing;
-  if (isChargeRetryable(existing)) return resumeOrRetry(existing, device, input, port);
+  if (isChargeInFlight(existing)) return resumeInFlight(existing);
+  if (isChargeRetryable(existing)) return resumeOrRetry(existing, input, port);
   return existing;
 }
 
@@ -229,13 +290,15 @@ export async function createPayment(
   port: PaymentMidtransPort = defaultPort,
 ): Promise<Payment> {
   const db = getPrisma();
+  const fingerprint = paymentRequestFingerprint(input);
   const existing = await db.payment.findUnique({
     where: { photoboxId_clientReference: { photoboxId: device.id, clientReference: input.reference } },
   });
-  if (existing) return resolveExisting(existing, device, input, port);
+  if (existing) return resolveExisting(existing, input, fingerprint, port);
 
   const creds = port.credentialsFor(device.organization);
   const orderId = port.newOrderId();
+  const now = new Date();
   let payment: Payment;
   try {
     payment = await db.payment.create({
@@ -244,12 +307,17 @@ export async function createPayment(
         photoboxId: device.id,
         orderId,
         clientReference: input.reference,
+        requestFingerprint: fingerprint,
         sessionId: input.sessionId ?? null,
         frameName: input.frameName ?? null,
         description: input.description ?? null,
         amount: input.amount,
         mode: device.organization.paymentMode,
         environment: creds.environment,
+        midtransServerKeyEnc:
+          device.organization.paymentMode === "OWN" ? device.organization.midtransServerKeyEnc : null,
+        chargeLockUntil: chargeLockUntil(now),
+        lastCheckedAt: now,
       },
     });
   } catch (err) {
@@ -257,12 +325,13 @@ export async function createPayment(
       const winner = await db.payment.findUniqueOrThrow({
         where: { photoboxId_clientReference: { photoboxId: device.id, clientReference: input.reference } },
       });
-      return resolveExisting(winner, device, input, port);
+      return resolveExisting(winner, input, fingerprint, port);
     }
     throw err;
   }
 
-  return chargePayment(payment, device, input, creds, port);
+  await recordOrderAttempt(payment.id, orderId);
+  return chargePayment(payment, input, port.credentialsForPayment(payment), port);
 }
 
 /** Apply a transaction status that came from Midtrans's own API (never from an unverified body). */
@@ -272,58 +341,115 @@ export async function applyStatus(payment: Payment, tx: MidtransTransaction, sou
     data: { paymentId: payment.id, source, midtransStatus: tx.transaction_status ?? null, raw: json(tx) },
   });
 
-  if (tx.gross_amount && Math.round(Number(tx.gross_amount)) !== payment.amount) {
-    console.error(`[payments] amount mismatch for ${payment.orderId}: ${tx.gross_amount} vs ${payment.amount}`);
-    return db.payment.update({ where: { id: payment.id }, data: { lastCheckedAt: new Date() } });
-  }
+  return db.$transaction(async (txDb) => {
+    const current = await txDb.payment.findUniqueOrThrow({ where: { id: payment.id } });
 
-  const status = nextStatus(payment.status as PaymentStatusName, mapMidtransStatus(tx.transaction_status, tx.fraud_status));
-  return db.payment.update({
-    where: { id: payment.id },
-    data: {
-      status,
+    if (tx.gross_amount && Math.round(Number(tx.gross_amount)) !== current.amount) {
+      console.error(`[payments] amount mismatch for ${current.orderId}: ${tx.gross_amount} vs ${current.amount}`);
+      return txDb.payment.update({ where: { id: current.id }, data: { lastCheckedAt: new Date() } });
+    }
+
+    const incoming = mapMidtransStatus(tx.transaction_status, tx.fraud_status);
+    const desired = nextStatus(current.status as PaymentStatusName, incoming);
+    const meta = {
       lastCheckedAt: new Date(),
       ...(tx.issuer ? { issuer: tx.issuer } : {}),
       ...(tx.acquirer ? { acquirer: tx.acquirer } : {}),
       ...(tx.transaction_id ? { midtransTransactionId: tx.transaction_id } : {}),
-      ...(status === "PAID" && !payment.paidAt
-        ? { paidAt: parseMidtransTime(tx.settlement_time) ?? parseMidtransTime(tx.transaction_time) ?? new Date() }
-        : {}),
-    },
+    };
+
+    if (desired === current.status) {
+      return txDb.payment.update({ where: { id: current.id }, data: meta });
+    }
+
+    const advanced = await txDb.payment.updateMany({
+      where: { id: current.id, status: current.status },
+      data: {
+        status: desired,
+        ...meta,
+        ...(desired === "PAID" && !current.paidAt
+          ? { paidAt: parseMidtransTime(tx.settlement_time) ?? parseMidtransTime(tx.transaction_time) ?? new Date() }
+          : {}),
+        chargeLockUntil: null,
+      },
+    });
+
+    if (advanced.count === 0) {
+      // Lost the compare-and-swap; re-read and advance only forward from the fresh row.
+      const fresh = await txDb.payment.findUniqueOrThrow({ where: { id: current.id } });
+      const retryDesired = nextStatus(fresh.status as PaymentStatusName, incoming);
+      if (retryDesired !== fresh.status) {
+        await txDb.payment.updateMany({
+          where: { id: fresh.id, status: fresh.status },
+          data: {
+            status: retryDesired,
+            ...meta,
+            ...(retryDesired === "PAID" && !fresh.paidAt
+              ? { paidAt: parseMidtransTime(tx.settlement_time) ?? parseMidtransTime(tx.transaction_time) ?? new Date() }
+              : {}),
+            chargeLockUntil: null,
+          },
+        });
+      } else {
+        await txDb.payment.update({ where: { id: fresh.id }, data: meta });
+      }
+    }
+
+    return txDb.payment.findUniqueOrThrow({ where: { id: payment.id } });
   });
 }
 
-/** Ask Midtrans for the current status and record it. */
+/** Resolve a payment by current or historical Midtrans order id (for webhooks). */
+export async function findPaymentByOrderId(orderId: string): Promise<(Payment & { organization: Organization }) | null> {
+  const db = getPrisma();
+  const byCurrent = await db.payment.findUnique({ where: { orderId }, include: { organization: true } });
+  if (byCurrent) return byCurrent;
+  const attempt = await db.paymentOrderAttempt.findUnique({
+    where: { orderId },
+    include: { payment: { include: { organization: true } } },
+  });
+  return attempt?.payment ?? null;
+}
+
+/** Ask Midtrans for the current status and record it. Uses the payment's own credentials/environment. */
 export async function refreshFromMidtrans(
-  payment: Payment & { organization: Organization },
+  payment: Payment & { organization?: Organization },
   source: "status" | "notification",
+  orderId: string = payment.orderId,
+  port: PaymentMidtransPort = defaultPort,
 ): Promise<Payment> {
-  const tx = await getStatus(credentialsFor(payment.organization), payment.orderId);
+  const tx = await port.getStatus(port.credentialsForPayment(payment), orderId);
   return applyStatus(payment, tx, source);
 }
 
 const POLL_AFTER_MS = 5_000;
 
 /** For the booth's polling: check Midtrans directly when the webhook has not settled it yet. */
-export async function currentStatus(payment: Payment & { organization: Organization }): Promise<Payment> {
+export async function currentStatus(
+  payment: Payment & { organization?: Organization },
+  port: PaymentMidtransPort = defaultPort,
+): Promise<Payment> {
   if (payment.status !== "PENDING") return payment;
   if (payment.lastCheckedAt && Date.now() - payment.lastCheckedAt.getTime() < POLL_AFTER_MS) return payment;
   try {
-    return await refreshFromMidtrans(payment, "status");
+    return await refreshFromMidtrans(payment, "status", payment.orderId, port);
   } catch (err) {
     console.error(`[payments] status check failed for ${payment.orderId}`, err);
     return payment;
   }
 }
 
-export async function cancelPayment(payment: Payment & { organization: Organization }): Promise<Payment> {
+export async function cancelPayment(
+  payment: Payment & { organization?: Organization },
+  port: PaymentMidtransPort = defaultPort,
+): Promise<Payment> {
   if (payment.status !== "PENDING") return payment;
-  const creds = credentialsFor(payment.organization);
+  const creds = port.credentialsForPayment(payment);
   try {
-    const tx = await cancelTransaction(creds, payment.orderId);
+    const tx = await port.cancelTransaction(creds, payment.orderId);
     return await applyStatus(payment, tx, "cancel");
   } catch (err) {
-    if (err instanceof MidtransError) return refreshFromMidtrans(payment, "status");
+    if (err instanceof MidtransError) return refreshFromMidtrans(payment, "status", payment.orderId, port);
     throw err;
   }
 }

@@ -165,4 +165,4 @@ Use a **Docker Compose** service (not Nixpacks/Heroku). Point Compose Path at th
 docker-compose.dokploy.yml
 ```
 
-That file keeps `build.context: .` so Dokploy’s `--project-directory` does not break nested paths. In Dokploy: Domain → service `web`, port `3000`; paste secrets in Environment (see `infrastructure/docker/.env.example`). Production: `SEED_DEMO=false`, `ALLOW_DEMO_SEED=false`, `AUTH_URL` / `PUBLIC_BASE_URL` = your https URL. Redis is in the compose; rate limiting needs it.
+That file keeps `build.context: .` so Dokploy’s `--project-directory` does not break nested paths. Database is **Neon** (`DATABASE_URL` pooled, `DIRECT_URL` direct — see root `.env.example`). In Dokploy: Domain → service `web`, port `3000`; paste env there (auth/secrets/seeds; not `POSTGRES_PASSWORD`). Production: `SEED_DEMO=false`, `ALLOW_DEMO_SEED=false`, `AUTH_URL` / `PUBLIC_BASE_URL` = your https URL. Redis is in the compose; rate limiting needs it.

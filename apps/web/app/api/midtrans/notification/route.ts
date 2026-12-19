@@ -1,11 +1,11 @@
-import { getPrisma } from "@snap2snap/database";
-import { refreshFromMidtrans } from "@/lib/server/payments/service";
+import { findPaymentByOrderId, refreshFromMidtrans } from "@/lib/server/payments/service";
 import { clientIp, enforceRateLimit, rateLimitResponse } from "@/lib/server/rate-limit";
 
 /**
  * Midtrans HTTP notification. The body is only used to find the order: the status is then fetched
- * from Midtrans with the matching account's server key, so a forged notification cannot mark
- * anything as paid. Unknown orders (other systems sharing the account) are acknowledged and ignored.
+ * from Midtrans with the matching payment's stored credentials, so a forged notification cannot
+ * mark anything as paid. Historical order ids (retries) still resolve to the same payment.
+ * Unknown orders (other systems sharing the account) are acknowledged and ignored.
  */
 export async function POST(request: Request): Promise<Response> {
   let body: { order_id?: unknown };
@@ -24,11 +24,11 @@ export async function POST(request: Request): Promise<Response> {
   });
   if (!limited.ok) return rateLimitResponse(limited.retryAfterSec, "http");
 
-  const payment = await getPrisma().payment.findUnique({ where: { orderId }, include: { organization: true } });
+  const payment = await findPaymentByOrderId(orderId);
   if (!payment) return Response.json({ ignored: true });
 
   try {
-    const updated = await refreshFromMidtrans(payment, "notification");
+    const updated = await refreshFromMidtrans(payment, "notification", orderId);
     return Response.json({ ok: true, status: updated.status });
   } catch (err) {
     console.error(`[payments] notification for ${orderId} could not be verified`, err);

@@ -5,30 +5,12 @@
 #   Type: Docker Compose
 #   Compose Path: docker-compose.dokploy.yml
 #   Domain → service `web`, port 3000, HTTPS
-#   Environment: paste vars below (see also infrastructure/docker/.env.example)
+#   Environment: DATABASE_URL (+ DIRECT_URL for Neon migrations), auth/secrets, seeds — see .env.example
 #
-# This stack = Postgres + Redis + migrate + web on the VPS.
-# To use Neon instead: remove `db`, drop migrate's depends_on.db, and set
-# DATABASE_URL / DIRECT_URL in Dokploy Environment to your Neon URLs (and pass
-# those into migrate + web instead of the postgresql://…@db… values).
+# Stack: Neon (external Postgres) + Redis + migrate + web on the VPS.
 name: memori-abadi
 
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-snap2snap}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-snap2snap}
-    volumes:
-      - db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -47,15 +29,13 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.web
       target: migrator
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-snap2snap}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-snap2snap}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to your Neon pooled URL}
+      DIRECT_URL: ${DIRECT_URL:-}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       SEED_DEMO: ${SEED_DEMO:-false}
       ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-false}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
-    depends_on:
-      db:
-        condition: service_healthy
     restart: "no"
 
   web:
@@ -66,7 +46,7 @@ services:
     expose:
       - "3000"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-snap2snap}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-snap2snap}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to your Neon pooled URL}
       NEXT_PUBLIC_APP_URL: ${AUTH_URL:?Set AUTH_URL to your https domain}
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
       AUTH_URL: ${AUTH_URL:?Set AUTH_URL to your https domain}
@@ -91,5 +71,4 @@ services:
         condition: service_healthy
 
 volumes:
-  db-data:
   redis-data:

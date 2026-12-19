@@ -216,6 +216,7 @@ async function seedTenant(t: DemoTenant, password: string, seed: number): Promis
           photoboxId: photobox.id,
           orderId: `DEMO-${photobox.id.slice(0, 8)}-${n}`,
           clientReference: ref,
+          requestFingerprint: `demo|${t.price}|${frame}`,
           sessionId,
           frameName: frame,
           description: `Demo session · ${frame}`,

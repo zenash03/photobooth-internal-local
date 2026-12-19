@@ -3,6 +3,7 @@ import { getPrisma } from "@snap2snap/database";
 import { authenticateDevice, deviceError } from "@/lib/server/device-api";
 import { licenseState } from "@/lib/server/licenses";
 import { MidtransError, PaymentNotConfiguredError } from "./midtrans";
+import { PaymentConflictError } from "./payment-retry";
 
 /** Authenticated, bound device with its organization, or an error Response. */
 export async function deviceWithOrg(request: Request) {
@@ -22,6 +23,9 @@ export function licenseBlock(license: Parameters<typeof licenseState>[0]): Respo
 }
 
 export function paymentError(err: unknown): Response {
+  if (err instanceof PaymentConflictError) {
+    return deviceError(409, "BAD_REQUEST", err.message);
+  }
   if (err instanceof PaymentNotConfiguredError) {
     return deviceError(503, "PAYMENT_NOT_CONFIGURED", "Payments are not set up for this booth yet. Use a voucher.");
   }

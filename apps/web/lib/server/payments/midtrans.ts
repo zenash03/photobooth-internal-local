@@ -1,6 +1,5 @@
-import "server-only";
 import { randomBytes } from "node:crypto";
-import type { MidtransEnvironment, Organization } from "@snap2snap/database";
+import type { MidtransEnvironment, Organization, Payment } from "@snap2snap/database";
 import { decryptSecret, parseSecretsKey } from "@snap2snap/security";
 
 /** Midtrans Core API (QRIS). Endpoints as in Midtrans's official client libraries. */
@@ -28,7 +27,7 @@ export function secretsKey(): Buffer {
   return parseSecretsKey(raw);
 }
 
-/** Which Midtrans account an organization's booths charge into. */
+/** Which Midtrans account an organization's booths charge into (current tenant settings). */
 export function credentialsFor(
   org: Pick<Organization, "paymentMode" | "midtransServerKeyEnc" | "midtransEnvironment">,
 ): MidtransCredentials {
@@ -44,6 +43,27 @@ export function credentialsFor(
     throw new PaymentNotConfiguredError("This owner has not entered their Midtrans server key yet");
   }
   return { serverKey: decryptSecret(org.midtransServerKeyEnc, secretsKey()), environment: org.midtransEnvironment };
+}
+
+/**
+ * Credentials for an existing payment. Uses the payment's stored mode/environment and encrypted
+ * key snapshot so later tenant settings changes cannot redirect status/cancel/webhook probes.
+ */
+export function credentialsForPayment(
+  payment: Pick<Payment, "mode" | "environment" | "midtransServerKeyEnc">,
+): MidtransCredentials {
+  if (payment.mode === "CENTRAL") {
+    const serverKey = process.env["MIDTRANS_SERVER_KEY"];
+    if (!serverKey) throw new PaymentNotConfiguredError("Central Midtrans account is not configured (MIDTRANS_SERVER_KEY)");
+    return { serverKey, environment: payment.environment };
+  }
+  if (!payment.midtransServerKeyEnc) {
+    throw new PaymentNotConfiguredError("This payment has no stored Midtrans credentials");
+  }
+  return {
+    serverKey: decryptSecret(payment.midtransServerKeyEnc, secretsKey()),
+    environment: payment.environment,
+  };
 }
 
 function baseUrl(env: MidtransEnvironment): string {

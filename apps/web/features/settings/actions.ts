@@ -42,7 +42,8 @@ const paymentInput = z.object({
     .string()
     .trim()
     .max(200)
-    .refine((k) => k === "" || /^[A-Za-z0-9_\-:]{10,}$/.test(k), "That does not look like a Midtrans server key."),
+    // Midtrans server keys look like SB-Mid-server-… / Mid-server-… and may include `.` and `_`.
+    .refine((k) => k === "" || /^[A-Za-z0-9_\-:.]+$/.test(k) && k.length >= 10, "That does not look like a Midtrans server key."),
 });
 
 export async function savePaymentSettings(slug: string, _prev: FormState, formData: FormData): Promise<FormState> {
