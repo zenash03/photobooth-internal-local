@@ -7,18 +7,26 @@ import {
   applyStatus,
   cancelPayment,
   createPayment,
+  currentStatus,
   findPaymentByOrderId,
+  getDevicePayment,
   refreshFromMidtrans,
+  toView,
   type PaymentMidtransPort,
 } from "./service";
 import { PaymentConflictError, paymentRequestFingerprint } from "./payment-retry";
 import {
+  credentialsFor,
   credentialsForPayment,
   MidtransError,
+  midtransNotificationSignature,
+  PaymentNotConfiguredError,
+  PaymentQrUnavailableError,
   type MidtransCredentials,
   type MidtransTransaction,
 } from "./midtrans";
-import { PaymentNotConfiguredError } from "./midtrans";
+import { handleMidtransNotification } from "./notification";
+import { classifyPhotoboxForPayments } from "./device-payment-auth";
 
 const prisma = getPrisma();
 const orgIds: string[] = [];
@@ -444,4 +452,111 @@ describe("payment service reliability", () => {
     assert.equal(updated.status, "PAID");
     assert.ok(seen.every((k) => k === keyPlain));
   });
+
+  it("returns Midtrans QR URL and optional qr_string on successful charge", async () => {
+    const { device } = await fixture();
+    const port = mockPort();
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000, description: "Std" }, port);
+    paymentIds.push(payment.id);
+    const view = toView(payment);
+    assert.equal(view.status, "pending");
+    assert.ok(view.qrCodeUrl?.startsWith("https://example.test/qr/"));
+    assert.ok(view.qrCodeData?.startsWith("QR-"));
+    assert.equal(view.clientReference, payment.clientReference);
+    assert.equal(view.amount, 35000);
+  });
+
+  it("rejects a charge that has no QR action URL", async () => {
+    const { device } = await fixture();
+    const port = mockPort({
+      chargeQris: async (_c, input) => ({
+        transaction_status: "pending",
+        order_id: input.orderId,
+        gross_amount: String(input.amount),
+        qr_string: "000201-should-not-be-enough-without-url",
+      }),
+    });
+    await assert.rejects(
+      () => createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port),
+      (err: unknown) => err instanceof PaymentQrUnavailableError,
+    );
+  });
+
+  it("rejects OWN mode with no stored Midtrans key", async () => {
+    const { device } = await fixture();
+    device.organization.midtransServerKeyEnc = null;
+    const port = mockPort({
+      credentialsFor: (o) => credentialsFor(o),
+    });
+    await assert.rejects(
+      () => createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port),
+      (err: unknown) => err instanceof PaymentNotConfiguredError,
+    );
+  });
+
+  it("status poll stays on Cloud DB and does not regress PAID", async () => {
+    const { device } = await fixture();
+    const port = mockPort();
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    await applyStatus(payment, paidTx(payment.orderId), "notification");
+    const polled = await currentStatus(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }), port);
+    assert.equal(polled.status, "PAID");
+    const view = toView(polled);
+    assert.equal(view.status, "paid");
+    assert.ok(view.paidAt);
+  });
+
+  it("does not return another photobox's payment", async () => {
+    const a = await fixture();
+    const b = await fixture();
+    const port = mockPort();
+    const payment = await createPayment(a.device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    assert.ok(await getDevicePayment(a.device.id, payment.id));
+    assert.equal(await getDevicePayment(b.device.id, payment.id), null);
+  });
+
+  it("rejects an invalid webhook signature and accepts a valid duplicate without regressing PAID", async () => {
+    const { device, keyPlain } = await fixture();
+    const port = mockPort({
+      credentialsForPayment: (p) => credentialsForPayment(p),
+      getStatus: async (_c, orderId) => paidTx(orderId),
+    });
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    const invalid = await handleMidtransNotification({
+      order_id: payment.orderId,
+      status_code: "200",
+      gross_amount: "35000.00",
+      signature_key: "ab".repeat(64),
+    });
+    assert.equal(invalid.http, 403);
+    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).status, "PENDING");
+
+    const signature_key = midtransNotificationSignature(payment.orderId, "200", "35000.00", keyPlain);
+    const body = {
+      order_id: payment.orderId,
+      status_code: "200",
+      gross_amount: "35000.00",
+      signature_key,
+    };
+    const first = await handleMidtransNotification(body, port);
+    const second = await handleMidtransNotification(body, port);
+    assert.equal(first.http, 200);
+    assert.equal(second.http, 200);
+    if (first.http === 200 && "status" in first.body) assert.equal(first.body.status, "PAID");
+    if (second.http === 200 && "status" in second.body) assert.equal(second.body.status, "PAID");
+    const row = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
+    assert.equal(row.status, "PAID");
+  });
 });
+
+describe("classifyPhotoboxForPayments", () => {
+  it("maps missing token and unbound license", () => {
+    assert.equal(classifyPhotoboxForPayments(null), "unauthorized");
+    assert.equal(classifyPhotoboxForPayments({ license: null }), "unbound");
+    assert.equal(classifyPhotoboxForPayments({ license: { id: "lic" } }), "ok");
+  });
+});
+

@@ -8,6 +8,9 @@ import {
   getStatus,
   MidtransError,
   newOrderId,
+  PaymentQrUnavailableError,
+  qrisQrData,
+  qrisQrImageUrl,
   type MidtransCredentials,
   type MidtransTransaction,
 } from "./midtrans";
@@ -30,9 +33,12 @@ export { PaymentConflictError };
 export function toView(p: Payment): PaymentView {
   return {
     paymentId: p.id,
+    clientReference: p.clientReference,
     orderId: p.orderId,
     status: p.status.toLowerCase() as PaymentView["status"],
     amount: p.amount,
+    qrCodeUrl: p.qrImageUrl,
+    qrCodeData: p.qrString,
     qrString: p.qrString,
     qrImageUrl: p.qrImageUrl,
     expiresAt: p.expiresAt?.toISOString() ?? null,
@@ -96,8 +102,8 @@ async function applyChargeResult(paymentId: string, charge: MidtransTransaction)
       status: "PENDING",
       midtransTransactionId: charge.transaction_id ?? null,
       acquirer: charge.acquirer ?? null,
-      qrString: charge.qr_string ?? null,
-      qrImageUrl: charge.actions?.find((a) => a.name === "generate-qr-code")?.url ?? null,
+      qrString: qrisQrData(charge),
+      qrImageUrl: qrisQrImageUrl(charge),
       expiresAt:
         parseMidtransTime(charge.expiry_time) ?? new Date(Date.now() + PAYMENT_EXPIRY_MINUTES * 60_000),
       lastCheckedAt: new Date(),
@@ -164,6 +170,7 @@ async function chargePayment(
       id: payment.id,
       status: { in: ["PENDING", "FAILED"] },
       qrString: null,
+      qrImageUrl: null,
       chargeLockUntil: expectedLock,
     },
     data: { chargeLockUntil: chargeLockUntil(now), lastCheckedAt: now },
@@ -182,8 +189,15 @@ async function chargePayment(
       expiryMinutes: PAYMENT_EXPIRY_MINUTES,
       itemName: input.description ?? "Photobooth session",
     });
-    return applyChargeResult(payment.id, charge);
+    const stored = await applyChargeResult(payment.id, charge);
+    if (stored.status === "PENDING" && !qrisQrImageUrl(charge)) {
+      const err = new PaymentQrUnavailableError();
+      await recordChargeFailure(payment.id, err, "rejected");
+      throw err;
+    }
+    return stored;
   } catch (err) {
+    if (err instanceof PaymentQrUnavailableError) throw err;
     await recordChargeFailure(payment.id, err, classifyChargeFailure(err));
     throw err;
   }
@@ -396,6 +410,14 @@ export async function applyStatus(payment: Payment, tx: MidtransTransaction, sou
     }
 
     return txDb.payment.findUniqueOrThrow({ where: { id: payment.id } });
+  });
+}
+
+/** Payment belonging to this photobox, or null (never another booth's row). */
+export async function getDevicePayment(photoboxId: string, paymentId: string) {
+  return getPrisma().payment.findFirst({
+    where: { id: paymentId, photoboxId },
+    include: { organization: true },
   });
 }
 

@@ -59,6 +59,7 @@ function payment(partial: Partial<Payment>): Payment {
 describe("shouldReturnExistingPayment", () => {
   it("returns pending payments that already have a QR (successful duplicate)", () => {
     assert.equal(shouldReturnExistingPayment(payment({ status: "PENDING", qrString: "000201" })), true);
+    assert.equal(shouldReturnExistingPayment(payment({ status: "PENDING", qrImageUrl: "https://api.sandbox.midtrans.com/v2/qris/x/qr-code" })), true);
   });
   it("returns settled and terminal outcomes", () => {
     assert.equal(shouldReturnExistingPayment(payment({ status: "PAID", qrString: "000201" })), true);
@@ -97,6 +98,10 @@ describe("isChargeInFlight / isChargeRetryable", () => {
 
   it("rejects pending with QR", () => {
     assert.equal(isChargeRetryable(payment({ status: "PENDING", qrString: "000201" }), now), false);
+    assert.equal(
+      isChargeRetryable(payment({ status: "PENDING", qrImageUrl: "https://api.sandbox.midtrans.com/v2/qris/x/qr-code" }), now),
+      false,
+    );
   });
 });
 

@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { createPaymentRequestSchema } from "@snap2snap/contracts";
+import {
+  midtransNotificationSignature,
+  notificationSignatureMatches,
+  qrisQrData,
+  qrisQrImageUrl,
+} from "./midtrans";
+import type { Payment } from "@snap2snap/database";
+import { toView } from "./service";
+
+const CHARGE = {
+  actions: [
+    { name: "generate-qr-code", method: "GET", url: "https://api.sandbox.midtrans.com/v2/qris/abc/qr-code" },
+    { name: "generate-qr-code-v2", method: "GET", url: "https://api.sandbox.midtrans.com/v4/qris/abc/qr-code" },
+  ],
+  qr_string: "00020101021226TEST",
+};
+
+describe("qrisQrImageUrl / qrisQrData", () => {
+  it("extracts generate-qr-code URL and optional qr_string from a real-shaped Midtrans charge", () => {
+    assert.equal(qrisQrImageUrl(CHARGE), "https://api.sandbox.midtrans.com/v2/qris/abc/qr-code");
+    assert.equal(qrisQrData(CHARGE), "00020101021226TEST");
+  });
+
+  it("falls back to generate-qr-code-v2 when generate-qr-code is absent", () => {
+    assert.equal(
+      qrisQrImageUrl({
+        actions: [{ name: "generate-qr-code-v2", method: "GET", url: "https://api.midtrans.com/v4/qris/x/qr-code" }],
+      }),
+      "https://api.midtrans.com/v4/qris/x/qr-code",
+    );
+  });
+
+  it("does not invent EMV data or non-http actions", () => {
+    assert.equal(qrisQrData({}), null);
+    assert.equal(qrisQrData({ qr_string: "   " }), null);
+    assert.equal(qrisQrImageUrl({ actions: [{ name: "generate-qr-code", method: "GET", url: "not-a-url" }] }), null);
+    assert.equal(qrisQrImageUrl({ actions: [] }), null);
+  });
+});
+
+describe("createPaymentRequestSchema", () => {
+  it("rejects invalid amounts", () => {
+    assert.equal(createPaymentRequestSchema.safeParse({ reference: "ref-12345678", amount: 999 }).success, false);
+    assert.equal(createPaymentRequestSchema.safeParse({ reference: "ref-12345678", amount: 10_000_001 }).success, false);
+    assert.equal(createPaymentRequestSchema.safeParse({ reference: "short", amount: 35000 }).success, false);
+    assert.equal(createPaymentRequestSchema.safeParse({ reference: "ref-12345678", amount: 35000 }).success, true);
+  });
+});
+
+describe("notificationSignatureMatches", () => {
+  it("accepts SHA512(order_id + status_code + gross_amount + serverKey)", () => {
+    const serverKey = "SB-test-server-key";
+    const sig = midtransNotificationSignature("S2S-1", "200", "35000.00", serverKey);
+    assert.equal(
+      notificationSignatureMatches(
+        { order_id: "S2S-1", status_code: "200", gross_amount: "35000.00", signature_key: sig },
+        serverKey,
+      ),
+      true,
+    );
+  });
+
+  it("rejects a missing or wrong signature", () => {
+    const serverKey = "SB-test-server-key";
+    assert.equal(
+      notificationSignatureMatches(
+        { order_id: "S2S-1", status_code: "200", gross_amount: "35000.00" },
+        serverKey,
+      ),
+      false,
+    );
+    assert.equal(
+      notificationSignatureMatches(
+        {
+          order_id: "S2S-1",
+          status_code: "200",
+          gross_amount: "35000.00",
+          signature_key: "00".repeat(64),
+        },
+        serverKey,
+      ),
+      false,
+    );
+  });
+});
+
+describe("toView", () => {
+  it("maps stored Midtrans URL/string without fabricating QR data", () => {
+    const view = toView({
+      id: "pay-1",
+      clientReference: "ref-12345678",
+      orderId: "S2S-1",
+      status: "PENDING",
+      amount: 35000,
+      qrImageUrl: "https://api.sandbox.midtrans.com/v2/qris/abc/qr-code",
+      qrString: "000201",
+      expiresAt: new Date("2026-01-01T00:00:00.000Z"),
+      paidAt: null,
+    } as Payment);
+    assert.equal(view.paymentId, "pay-1");
+    assert.equal(view.clientReference, "ref-12345678");
+    assert.equal(view.qrCodeUrl, "https://api.sandbox.midtrans.com/v2/qris/abc/qr-code");
+    assert.equal(view.qrCodeData, "000201");
+    assert.equal(view.qrImageUrl, view.qrCodeUrl);
+    assert.equal(view.qrString, view.qrCodeData);
+  });
+
+  it("leaves qrCodeData null when Midtrans did not send qr_string", () => {
+    const view = toView({
+      id: "pay-2",
+      clientReference: "ref-abcdefg",
+      orderId: "S2S-2",
+      status: "PENDING",
+      amount: 35000,
+      qrImageUrl: "https://api.sandbox.midtrans.com/v2/qris/abc/qr-code",
+      qrString: null,
+      expiresAt: null,
+      paidAt: null,
+    } as Payment);
+    assert.equal(view.qrCodeData, null);
+    assert.ok(view.qrCodeUrl);
+  });
+});

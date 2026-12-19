@@ -246,35 +246,56 @@ Vouchers stay as they are: they need no call here.
 
 ### `POST /payments`
 
-Start a payment when the guest picks a package. Requires `Authorization: Bearer <deviceToken>` and an active license.
+Start a payment when the guest picks a package. Header: `Authorization: Bearer <deviceToken>`.
+The photobox must exist and have a **bound license**. Expired or disabled licenses still allow
+payments (same policy as heartbeat). Unbound tokens return `401 DEVICE_UNBOUND`. Unknown tokens
+return `401 UNAUTHORIZED`.
 
 ```json
 { "reference": "sess-7f3a91c2-pay1", "amount": 35000, "description": "Paket 2 strip", "sessionId": "sess-7f3a91c2", "frameName": "Classic Strip" }
 ```
 
-- `reference` (8–64 chars): **your** unique id for this guest attempt. Sending the same `reference` again is
-  idempotent: if Cloud already has a QR (or a paid/expired/cancelled outcome) it returns that payment. If the
-  previous charge failed or timed out before a QR was stored, Cloud checks Midtrans for the old order first,
-  then may issue a **new** Midtrans `orderId` on the same payment row and charge again. Use a **new**
-  `reference` for a brand-new guest attempt.
-- `amount`: whole rupiah, 1,000–10,000,000.
-- `frameName` (optional): the frame the guest picked, shown in the revenue list.
+| Field | Required | Rules |
+| --- | --- | --- |
+| `reference` | yes | 8–64 chars. Booth idempotency key for this guest attempt. Same `reference` + same amount/details returns the existing payment. Same `reference` + different amount → `409 BAD_REQUEST`. New guest attempt → new `reference`. |
+| `amount` | yes | Integer IDR, 1,000–10,000,000 |
+| `description` | no | max 100 |
+| `sessionId` | no | max 64 |
+| `frameName` | no | 1–100; shown in revenue |
 
-`201` response:
+Cloud charges Midtrans Core API QRIS (`POST /v2/charge`). The booth never receives a Server Key.
+Cloud does **not** generate QRIS locally.
+
+`201` response (fields Booth should consume):
 
 ```json
 {
-  "paymentId": "be639694-…", "orderId": "S2S-261214-7GFTIEP7L5", "status": "pending", "amount": 35000,
-  "qrString": "00020101021226…", "qrImageUrl": "https://api.midtrans.com/v2/qris/…/qr-code",
-  "expiresAt": "2026-12-14T09:40:26.000Z", "paidAt": null
+  "paymentId": "be639694-…",
+  "clientReference": "sess-7f3a91c2-pay1",
+  "orderId": "S2S-261214-7GFTIEP7L5",
+  "status": "pending",
+  "amount": 35000,
+  "qrCodeUrl": "https://api.sandbox.midtrans.com/v2/qris/<transaction_id>/qr-code",
+  "qrCodeData": "00020101021226…",
+  "qrImageUrl": "https://api.sandbox.midtrans.com/v2/qris/<transaction_id>/qr-code",
+  "qrString": "00020101021226…",
+  "expiresAt": "2026-12-14T09:40:26.000Z",
+  "paidAt": null
 }
 ```
 
-Draw the QR from `qrString` locally (any QR library), or show `qrImageUrl`. The QR expires after 10 minutes.
+- `qrCodeUrl` (and alias `qrImageUrl`): Midtrans `actions` entry `generate-qr-code` (PNG). **Required for a successful create.** If Midtrans omits it, Cloud returns `502 PAYMENT_PROVIDER_ERROR`.
+- `qrCodeData` (and alias `qrString`): Midtrans `qr_string` when present. May be `null`; do not assume an EMV payload.
+- Show the QR by loading `qrCodeUrl` in an image tag, or by rendering `qrCodeData` if it is non-null.
+- Expiry is 10 minutes (`PAYMENT_EXPIRY_MINUTES`).
+
+If the previous charge failed or timed out before a QR URL was stored, Cloud probes Midtrans for the old `orderId`, then may issue a new Midtrans `orderId` on the same payment row.
 
 ### `GET /payments/{paymentId}`
 
-Poll every 2–3 s while the QR is on screen. Same body as above. `status` is one of:
+Poll every 2–3 s while the QR is on screen. Same `Authorization`. Cloud only returns a payment that
+belongs to **this photobox** (`404 NOT_FOUND` otherwise). Body is the same `PaymentView` as create
+(status/amount/`expiresAt`/`paidAt` plus QR fields). `status` is one of:
 
 | `status` | Booth does |
 | --- | --- |
@@ -283,8 +304,9 @@ Poll every 2–3 s while the QR is on screen. Same body as above. `status` is on
 | `expired` / `cancelled` / `failed` | Back to package selection (or offer a voucher) |
 | `refunded` | Only seen later, in reports |
 
-Cloud learns about the payment from Midtrans's notification and also asks Midtrans directly when you poll,
-so a lost notification does not leave the guest waiting.
+Authoritative state is the Cloud database. While `pending`, Cloud also re-queries Midtrans at most
+every 5 seconds so a lost webhook does not leave the guest waiting. `PAID` never regresses to
+`pending`. The booth cannot set status; there is no “mark paid” API.
 
 ### `POST /payments/{paymentId}/cancel`
 
@@ -295,9 +317,12 @@ The guest pressed "back" or the screen timed out. Returns the final payment. **I
 
 | HTTP | `code` | Booth does |
 | --- | --- | --- |
-| 403 | `LICENSE_DISABLED` / `LICENSE_EXPIRED` | Same as heartbeat: no new sessions |
+| 401 | `UNAUTHORIZED` | Unknown or missing device token → activation screen |
+| 401 | `DEVICE_UNBOUND` | Token valid, no license assigned → activation / wait for admin |
+| 400 | `BAD_REQUEST` | Invalid body (amount, reference, …) |
+| 409 | `BAD_REQUEST` | Same `reference` reused with different amount/details |
 | 503 | `PAYMENT_NOT_CONFIGURED` | Owner has not entered a Midtrans key yet: offer vouchers only |
-| 502 | `PAYMENT_PROVIDER_ERROR` | Midtrans refused or did not answer: "Try again", same `reference` (Cloud will not double-charge; it probes Midtrans first) |
+| 502 | `PAYMENT_PROVIDER_ERROR` | Midtrans refused, timed out, or returned no QR URL: "Try again", same `reference` (Cloud will not double-charge; it probes Midtrans first) |
 | 429 | `RATE_LIMITED` | Too many requests; wait for `Retry-After` then retry |
 | 404 | `NOT_FOUND` | Payment id is not from this booth |
 

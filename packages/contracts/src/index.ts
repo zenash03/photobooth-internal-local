@@ -214,12 +214,24 @@ export type PaymentStatusView = "pending" | "paid" | "expired" | "cancelled" | "
 
 export type PaymentView = {
   paymentId: string;
+  /** Booth idempotency key (`reference` on create). */
+  clientReference: string;
   orderId: string;
   status: PaymentStatusView;
   amount: number;
-  /** Render this as a QR code on the booth screen. */
+  /**
+   * Midtrans `actions[].url` for `generate-qr-code` (PNG). Primary way to show QRIS.
+   * Null on status polls after expiry/cancel if Cloud never stored a URL.
+   */
+  qrCodeUrl: string | null;
+  /**
+   * Midtrans `qr_string` when the charge response included it. Do not invent this;
+   * Cloud never generates EMV payload itself.
+   */
+  qrCodeData: string | null;
+  /** @deprecated Alias of qrCodeData. Prefer qrCodeData. */
   qrString: string | null;
-  /** Alternative: a QR image hosted by Midtrans. */
+  /** @deprecated Alias of qrCodeUrl. Prefer qrCodeUrl. */
   qrImageUrl: string | null;
   expiresAt: string | null;
   paidAt: string | null;

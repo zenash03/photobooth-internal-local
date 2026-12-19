@@ -14,17 +14,22 @@ export class PaymentConflictError extends Error {
   }
 }
 
+/** Midtrans QRIS image URL and/or EMV string already stored — do not charge again. */
+export function hasUsableQris(payment: Pick<Payment, "qrImageUrl" | "qrString">): boolean {
+  return Boolean(payment.qrImageUrl || payment.qrString);
+}
+
 /** A payment that already has a usable QR or a settled outcome must not start a new charge. */
 export function shouldReturnExistingPayment(payment: Payment): boolean {
   if (payment.status === "PAID" || payment.status === "REFUNDED") return true;
   if (payment.status === "EXPIRED" || payment.status === "CANCELLED") return true;
-  if (payment.status === "PENDING" && payment.qrString) return true;
+  if (payment.status === "PENDING" && hasUsableQris(payment)) return true;
   return false;
 }
 
 /** True while another worker is (or may still be) charging Midtrans for this row. */
 export function isChargeInFlight(payment: Payment, now = new Date()): boolean {
-  if (payment.status !== "PENDING" || payment.qrString) return false;
+  if (payment.status !== "PENDING" || hasUsableQris(payment)) return false;
   if (!payment.chargeLockUntil) return false;
   return payment.chargeLockUntil.getTime() > now.getTime();
 }
@@ -35,7 +40,7 @@ export function isChargeInFlight(payment: Payment, now = new Date()): boolean {
  */
 export function isChargeRetryable(payment: Payment, now = new Date()): boolean {
   if (payment.status === "FAILED") return true;
-  if (payment.status === "PENDING" && !payment.qrString && !isChargeInFlight(payment, now)) return true;
+  if (payment.status === "PENDING" && !hasUsableQris(payment) && !isChargeInFlight(payment, now)) return true;
   return false;
 }
 
@@ -76,6 +81,7 @@ export function claimRetryWhere(paymentId: string, now = new Date()) {
     id: paymentId,
     status: { in: RETRY_CLAIM_STATUSES },
     qrString: null as null,
+    qrImageUrl: null as null,
     OR: [{ chargeLockUntil: null }, { chargeLockUntil: { lte: now } }],
   };
 }

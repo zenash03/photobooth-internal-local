@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { MidtransEnvironment, Organization, Payment } from "@snap2snap/database";
 import { decryptSecret, parseSecretsKey } from "@snap2snap/security";
 
@@ -11,6 +11,18 @@ const BASE_URL: Record<MidtransEnvironment, string> = {
 export type MidtransCredentials = { serverKey: string; environment: MidtransEnvironment };
 
 export class PaymentNotConfiguredError extends Error {}
+export class PaymentQrUnavailableError extends Error {
+  constructor(message = "Midtrans did not return a QRIS image URL") {
+    super(message);
+    this.name = "PaymentQrUnavailableError";
+  }
+}
+export class MidtransNotificationSignatureError extends Error {
+  constructor(message = "Invalid Midtrans notification signature") {
+    super(message);
+    this.name = "MidtransNotificationSignatureError";
+  }
+}
 export class MidtransError extends Error {
   constructor(
     message: string,
@@ -86,8 +98,66 @@ export type MidtransTransaction = {
   acquirer?: string;
   issuer?: string;
   qr_string?: string;
+  signature_key?: string;
   actions?: Array<{ name: string; method: string; url: string }>;
 };
+
+function isHttpUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value);
+}
+
+/**
+ * QRIS PNG URL from a Core API charge response.
+ * Prefer `generate-qr-code`, then `generate-qr-code-v2`. Never synthesize a URL.
+ */
+export function qrisQrImageUrl(tx: Pick<MidtransTransaction, "actions">): string | null {
+  const actions = tx.actions ?? [];
+  const named = (name: string) => actions.find((a) => a.name === name && typeof a.url === "string" && isHttpUrl(a.url));
+  return named("generate-qr-code")?.url ?? named("generate-qr-code-v2")?.url ?? null;
+}
+
+/** EMV `qr_string` only when Midtrans actually sent a non-empty value. */
+export function qrisQrData(tx: Pick<MidtransTransaction, "qr_string">): string | null {
+  const raw = tx.qr_string?.trim();
+  return raw ? raw : null;
+}
+
+/** SHA512(order_id + status_code + gross_amount + serverKey) as Midtrans documents. */
+export function midtransNotificationSignature(
+  orderId: string,
+  statusCode: string,
+  grossAmount: string,
+  serverKey: string,
+): string {
+  return createHash("sha512").update(`${orderId}${statusCode}${grossAmount}${serverKey}`).digest("hex");
+}
+
+export type MidtransNotificationBody = {
+  order_id?: unknown;
+  status_code?: unknown;
+  gross_amount?: unknown;
+  signature_key?: unknown;
+};
+
+export function notificationSignatureMatches(
+  body: MidtransNotificationBody,
+  serverKey: string,
+): boolean {
+  const orderId = typeof body.order_id === "string" ? body.order_id : "";
+  const statusCode = typeof body.status_code === "string" ? body.status_code : "";
+  const grossAmount = typeof body.gross_amount === "string" ? body.gross_amount : "";
+  const provided = typeof body.signature_key === "string" ? body.signature_key.trim() : "";
+  if (!orderId || !statusCode || !grossAmount || !provided) return false;
+  const expected = midtransNotificationSignature(orderId, statusCode, grossAmount, serverKey);
+  try {
+    const a = Buffer.from(provided, "hex");
+    const b = Buffer.from(expected, "hex");
+    if (a.length === 0 || a.length !== b.length) return false;
+    return timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
 
 async function call(
   creds: MidtransCredentials,
