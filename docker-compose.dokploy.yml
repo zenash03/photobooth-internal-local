@@ -44,7 +44,8 @@ services:
       context: .
       dockerfile: infrastructure/docker/Dockerfile.web
     restart: unless-stopped
-    expose:
+    # Dokploy Domains: service name `web`, port 3000 (declare port, do not map host 3000:3000).
+    ports:
       - "3000"
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to your Neon pooled URL}
