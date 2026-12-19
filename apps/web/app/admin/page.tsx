@@ -10,6 +10,9 @@ import { requirePlatformAdmin } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Platform admin" };
 
+/** Auth + uncached Prisma; cannot be an instant segment. */
+export const instant = false;
+
 const num = new Intl.NumberFormat("en-US");
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {

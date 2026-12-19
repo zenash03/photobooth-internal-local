@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getPrisma } from "@snap2snap/database";
 import { CategoryFilter, filterByCategory, FrameCard } from "@/components/frames";
@@ -9,7 +10,18 @@ import { requirePlatformAdmin } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Snap2Snap frames" };
 
-export default async function AdminFramesPage({ searchParams }: { searchParams: Promise<{ saved?: string; category?: string }> }) {
+/** Auth + uncached Prisma; cannot be an instant segment. */
+export const instant = false;
+
+export default function AdminFramesPage({ searchParams }: { searchParams: Promise<{ saved?: string; category?: string }> }) {
+  return (
+    <Suspense fallback={<p className="text-sm text-muted">Loading frames…</p>}>
+      <AdminFramesBody searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function AdminFramesBody({ searchParams }: { searchParams: Promise<{ saved?: string; category?: string }> }) {
   await requirePlatformAdmin();
   const sp = await searchParams;
   const db = getPrisma();

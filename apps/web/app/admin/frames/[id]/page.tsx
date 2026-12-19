@@ -10,6 +10,9 @@ import { requirePlatformAdmin } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "Edit Snap2Snap frame" };
 
+/** Auth + uncached Prisma; cannot be an instant segment. */
+export const instant = false;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function EditPlatformFramePage({ params }: { params: Promise<{ id: string }> }) {

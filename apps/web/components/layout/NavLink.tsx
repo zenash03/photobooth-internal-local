@@ -11,6 +11,7 @@ export function NavLink({ href, children, exact, icon }: { href: string; childre
   return (
     <Link
       href={href}
+      prefetch={active ? false : undefined}
       aria-current={active ? "page" : undefined}
       className={cx(
         "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",

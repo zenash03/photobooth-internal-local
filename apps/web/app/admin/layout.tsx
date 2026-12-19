@@ -44,7 +44,8 @@ async function AdminShell({ children }: { children: ReactNode }) {
         </>
       }
     >
-      {children}
+      {/* Keep page data in its own boundary so a failed Flight refresh cannot tear down the shell (and AutoRefresh). */}
+      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>{children}</Suspense>
     </AppShell>
   );
 }

@@ -8,6 +8,9 @@ import { requirePlatformAdmin } from "@/lib/server/tenant";
 
 export const metadata: Metadata = { title: "New Snap2Snap frame" };
 
+/** Auth + uncached Prisma; cannot be an instant segment. */
+export const instant = false;
+
 export default async function NewPlatformFramePage() {
   await requirePlatformAdmin();
   const [orgs, suggestions] = await Promise.all([
