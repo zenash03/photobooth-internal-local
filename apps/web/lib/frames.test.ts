@@ -6,10 +6,12 @@ import {
   categoryCounts,
   checkSlots,
   frameLayout,
+  formatsForImage,
   frameTemplateJson,
   MAX_FRAME_CATEGORIES,
   MAX_FRAME_CATEGORY_LENGTH,
   normalizeFrameCategories,
+  previewSize,
   readPngInfo,
   sortSlotsReadingOrder,
 } from "@snap2snap/contracts";
@@ -156,5 +158,47 @@ describe("frame categories", () => {
   it("puts categories in template.json only when there are some", () => {
     assert.deepEqual(frameTemplateJson({ templateId: "cloud-x", name: "A", format: "strip", shots: 3, categories: ["Christmas"] }).categories, ["Christmas"]);
     assert.equal("categories" in frameTemplateJson({ templateId: "cloud-x", name: "A", format: "strip", shots: 3, categories: [] }), false);
+  });
+});
+
+describe("print types (cut / no cut)", () => {
+  it("accepts any resolution with the right shape", () => {
+    assert.deepEqual(formatsForImage(600, 1800), ["strip"]);
+    assert.deepEqual(formatsForImage(2400, 7200), ["strip"]);
+    assert.deepEqual(formatsForImage(1200, 1800), ["postcard", "strip-pair"]);
+    // The upload that failed: a 4×6 at ~920 dpi.
+    assert.deepEqual(formatsForImage(3691, 5536), ["postcard", "strip-pair"]);
+    assert.deepEqual(formatsForImage(1000, 1000), []);
+    assert.deepEqual(formatsForImage(1200, 1700), []);
+    assert.deepEqual(formatsForImage(0, 0), []);
+  });
+
+  it("keeps the photo boxes of a two-strip sheet on its left strip", () => {
+    const ok = checkSlots("strip-pair", [{ x: 40, y: 60, width: 520, height: 400 }]);
+    assert.deepEqual(ok.problems, []);
+    const off = checkSlots("strip-pair", [{ x: 640, y: 60, width: 520, height: 400 }]);
+    assert.match(off.problems.join(" "), /left strip/);
+    // The same box is fine on a postcard (the whole sheet).
+    assert.deepEqual(checkSlots("postcard", [{ x: 640, y: 60, width: 520, height: 400 }]).problems, []);
+  });
+
+  it("builds a left and a right strip from one 4×6 picture", () => {
+    const slots = [{ x: 40, y: 60, width: 520, height: 400 }];
+    const left = buildFrameSvg("strip-pair", slots, "QUJD");
+    const right = buildFrameSvg("strip-pair", slots, "QUJD", "right");
+    for (const svg of [left, right]) {
+      assert.match(svg, /viewBox="0 0 600 1800"/);
+      assert.match(svg, /<rect id="photo-1" x="40" y="60"/);
+      assert.match(svg, /width="1200" height="1800" preserveAspectRatio/);
+    }
+    assert.match(left, /<image x="0"/);
+    assert.match(right, /<image x="-600"/);
+    assert.throws(() => buildFrameSvg("postcard", slots, "QUJD", "right"));
+  });
+
+  it("previews a two-strip sheet as its left strip and lays it out as a strip", () => {
+    assert.deepEqual(previewSize("strip-pair"), { width: 400, height: 1200 });
+    assert.deepEqual(previewSize("postcard"), { width: 800, height: 1200 });
+    assert.equal(frameLayout("strip-pair", 3).layout, "3-row");
   });
 });

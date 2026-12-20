@@ -1,10 +1,12 @@
 import "server-only";
 import {
+  boothFormat,
   buildFrameSvg,
   categoryCounts,
   checkSlots,
   frameLayout,
   frameTemplateId,
+  FRAME_FORMATS,
   FRAME_SIZES,
   MAX_FRAME_NAME_LENGTH,
   MAX_FRAME_PNG_BYTES,
@@ -18,8 +20,14 @@ import {
 } from "@snap2snap/contracts";
 import { FrameFormat, getPrisma, type Prisma } from "@snap2snap/database";
 
-export const formatName = (f: FrameFormat): FrameFormatName => (f === FrameFormat.POSTCARD ? "postcard" : "strip");
-export const formatEnum = (f: FrameFormatName): FrameFormat => (f === "postcard" ? FrameFormat.POSTCARD : FrameFormat.STRIP);
+const NAMES: Record<FrameFormat, FrameFormatName> = {
+  [FrameFormat.STRIP]: "strip",
+  [FrameFormat.STRIP_PAIR]: "strip-pair",
+  [FrameFormat.POSTCARD]: "postcard",
+};
+export const formatName = (f: FrameFormat): FrameFormatName => NAMES[f];
+export const formatEnum = (f: FrameFormatName): FrameFormat =>
+  f === "postcard" ? FrameFormat.POSTCARD : f === "strip-pair" ? FrameFormat.STRIP_PAIR : FrameFormat.STRIP;
 
 /** Everything about a frame except the images: list queries must never load the PNG bytes. */
 export const frameMeta = {
@@ -88,7 +96,8 @@ export function toDeviceFrame(frame: {
   version: number;
   updatedAt: Date;
 }): DeviceFrame {
-  const format = formatName(frame.format);
+  const sheet = formatName(frame.format);
+  const format = boothFormat(sheet);
   const shots = slotsOf(frame.slots).length;
   return {
     id: frame.id,
@@ -101,12 +110,14 @@ export function toDeviceFrame(frame: {
     version: frame.version,
     updatedAt: frame.updatedAt.toISOString(),
     svgPath: `/api/device/v1/frames/${frame.id}/strip.svg?v=${frame.version}`,
+    ...(sheet === "strip-pair" ? { svgBPath: `/api/device/v1/frames/${frame.id}/strip-b.svg?v=${frame.version}` } : {}),
     previewPath: `/api/device/v1/frames/${frame.id}/preview.png?v=${frame.version}`,
   };
 }
 
-export function frameSvg(frame: { format: FrameFormat; slots: Prisma.JsonValue; overlayPng: Uint8Array }): string {
-  return buildFrameSvg(formatName(frame.format), slotsOf(frame.slots), Buffer.from(frame.overlayPng).toString("base64"));
+/** The booth's strip.svg (left / only design) or strip-b.svg (right strip of a two-strip sheet). */
+export function frameSvg(frame: { format: FrameFormat; slots: Prisma.JsonValue; overlayPng: Uint8Array }, side: "left" | "right" = "left"): string {
+  return buildFrameSvg(formatName(frame.format), slotsOf(frame.slots), Buffer.from(frame.overlayPng).toString("base64"), side);
 }
 
 // ---------------------------------------------------------------------------
@@ -137,8 +148,8 @@ export async function readFrameForm(formData: FormData, requireImage: boolean): 
   if (name.length > MAX_FRAME_NAME_LENGTH) return { ok: false, error: `Name is too long (max ${MAX_FRAME_NAME_LENGTH}).` };
 
   const formatRaw = String(formData.get("format") ?? "");
-  if (formatRaw !== "strip" && formatRaw !== "postcard") return { ok: false, error: "Choose strip or postcard." };
-  const format: FrameFormatName = formatRaw;
+  if (!(FRAME_FORMATS as string[]).includes(formatRaw)) return { ok: false, error: "Choose how the frame is printed." };
+  const format = formatRaw as FrameFormatName;
 
   let slots: unknown;
   try {
@@ -168,7 +179,7 @@ export async function readFrameForm(formData: FormData, requireImage: boolean): 
     if (info.width !== size.width || info.height !== size.height) {
       return {
         ok: false,
-        error: `A ${format} PNG must be exactly ${size.width}×${size.height} px (this one is ${info.width}×${info.height}).`,
+        error: `A “${size.label}” picture must be ${size.width}×${size.height} px after resizing (this one is ${info.width}×${info.height}). Upload it again.`,
       };
     }
     if (!info.hasAlpha) {

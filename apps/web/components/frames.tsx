@@ -27,7 +27,7 @@ export function FrameCard({
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <h3 className="truncate font-display text-base font-semibold text-ink">{frame.name}</h3>
         <div className="flex flex-wrap gap-1.5">
-          <Badge tone="blue">{frame.format === "POSTCARD" ? "Postcard" : "Strip"}</Badge>
+          <Badge tone="blue">{frame.format === "POSTCARD" ? "Postcard · no cut" : frame.format === "STRIP_PAIR" ? "Two strips · cut" : "Strip · cut"}</Badge>
           <Badge>
             {photos} photo{photos === 1 ? "" : "s"}
           </Badge>

@@ -180,8 +180,18 @@ capture and print events 400 days, because the revenue and print reports use the
 
 ## Frames
 
-Frames are uploaded on the website (Frames page): a transparent PNG, exactly **600×1800** (strip) or
-**1200×1800** (postcard), with photo boxes placed over its transparent holes. The website turns each
+Frames are uploaded on the website (Frames page): a transparent PNG with photo boxes placed over its
+transparent holes. Its shape decides what it can be (the editor scales bigger pictures down to print
+size, 300 dpi):
+
+| Print type | Picture | Booth `format` | Printed |
+| --- | --- | --- | --- |
+| Strip, cut | 1:3, stored as 600×1800 | `strip` | twice side by side, cut in half (DNP 2-inch cut) |
+| Two strips, cut | 2:3, stored as 1200×1800 | `strip` + `svgBPath` | left half and right half are different strips, cut in half |
+| Postcard, no cut | 2:3, stored as 1200×1800 | `postcard` | the whole 4×6 sheet, not cut |
+
+The booth already picks the printer queue from `format`: `strip` → the queue with 2-inch cut on,
+`postcard` → the queue with it off. The website turns each
 one into the desktop app's own template format, so the booth renders it like a built-in frame:
 
 ```svg
@@ -214,6 +224,7 @@ Only while the license is on and not expired (otherwise `403 LICENSE_DISABLED` /
       "version": 2,
       "updatedAt": "2026-12-17T15:46:14.236Z",
       "svgPath": "/api/device/v1/frames/67a1a9ce-…/strip.svg?v=2",
+      "svgBPath": "/api/device/v1/frames/67a1a9ce-…/strip-b.svg?v=2",
       "previewPath": "/api/device/v1/frames/67a1a9ce-…/preview.png?v=2"
     }
   ]
@@ -229,7 +240,10 @@ Only while the license is on and not expired (otherwise `403 LICENSE_DISABLED` /
 - `layout` uses the same ids as the built-in templates (`3-row`, `4-row`, `postcard-4`…), so website frames
   appear as extra designs of the existing layouts.
 
-### `GET /frames/{id}/strip.svg` and `GET /frames/{id}/preview.png`
+- `svgBPath` is only present for a two-strip sheet: the right strip's design (the booth's `strip-b.svg`,
+  same photo boxes, filled with the same photos). Older booths ignore it and print the left strip twice.
+
+### `GET /frames/{id}/strip.svg`, `strip-b.svg` and `preview.png`
 
 Same `Authorization: Bearer <deviceToken>`. `404 NOT_FOUND` if the frame is not (or no longer) available
 to this photobox. `preview.png` is 400×1200 (strip) or 800×1200 (postcard), like the built-in previews.
