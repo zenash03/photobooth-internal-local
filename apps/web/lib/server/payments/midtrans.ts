@@ -29,6 +29,7 @@ export type MidtransErrorContext = {
   environment: MidtransEnvironment;
   orderId: string | null;
   contentType: string | null;
+  requestHeaders: { Accept: string; "Content-Type": string; Authorization: string };
 };
 
 export class MidtransError extends Error {
@@ -70,8 +71,30 @@ export function describeMidtransFailure(err: MidtransError): Record<string, unkn
     environment: err.context?.environment ?? null,
     orderId: err.context?.orderId ?? null,
     contentType: err.context?.contentType ?? null,
+    requestHeaders: err.context?.requestHeaders ?? null,
     body: sanitizeMidtransBody(err.body),
   };
+}
+
+/**
+ * Server Key as Midtrans expects it: trimmed, not a Client Key, not a pre-built Basic header.
+ * Never logs the key.
+ */
+export function normalizeMidtransServerKey(raw: string): string {
+  const key = raw.trim();
+  if (!key) throw new PaymentNotConfiguredError("Midtrans server key is empty");
+  if (/^basic\s+/i.test(key)) {
+    throw new PaymentNotConfiguredError("Enter the Server Key itself, not an Authorization header");
+  }
+  if (/^sb-mid-client-/i.test(key) || /^mid-client-/i.test(key)) {
+    throw new PaymentNotConfiguredError("That is a Client Key. Core API charge needs the Server Key (SB-Mid-server-… / Mid-server-…).");
+  }
+  return key;
+}
+
+/** Single Base64 of `ServerKey:` (empty password). Do not encode twice. */
+export function midtransBasicAuthValue(serverKey: string): string {
+  return Buffer.from(`${normalizeMidtransServerKey(serverKey)}:`, "utf8").toString("base64");
 }
 
 export function secretsKey(): Buffer {
@@ -88,14 +111,17 @@ export function credentialsFor(
     const serverKey = process.env["MIDTRANS_SERVER_KEY"];
     if (!serverKey) throw new PaymentNotConfiguredError("Central Midtrans account is not configured (MIDTRANS_SERVER_KEY)");
     return {
-      serverKey,
+      serverKey: normalizeMidtransServerKey(serverKey),
       environment: process.env["MIDTRANS_ENVIRONMENT"] === "production" ? "PRODUCTION" : "SANDBOX",
     };
   }
   if (!org.midtransServerKeyEnc) {
     throw new PaymentNotConfiguredError("This owner has not entered their Midtrans server key yet");
   }
-  return { serverKey: decryptSecret(org.midtransServerKeyEnc, secretsKey()), environment: org.midtransEnvironment };
+  return {
+    serverKey: normalizeMidtransServerKey(decryptSecret(org.midtransServerKeyEnc, secretsKey())),
+    environment: org.midtransEnvironment,
+  };
 }
 
 /**
@@ -108,13 +134,13 @@ export function credentialsForPayment(
   if (payment.mode === "CENTRAL") {
     const serverKey = process.env["MIDTRANS_SERVER_KEY"];
     if (!serverKey) throw new PaymentNotConfiguredError("Central Midtrans account is not configured (MIDTRANS_SERVER_KEY)");
-    return { serverKey, environment: payment.environment };
+    return { serverKey: normalizeMidtransServerKey(serverKey), environment: payment.environment };
   }
   if (!payment.midtransServerKeyEnc) {
     throw new PaymentNotConfiguredError("This payment has no stored Midtrans credentials");
   }
   return {
-    serverKey: decryptSecret(payment.midtransServerKeyEnc, secretsKey()),
+    serverKey: normalizeMidtransServerKey(decryptSecret(payment.midtransServerKeyEnc, secretsKey())),
     environment: payment.environment,
   };
 }
@@ -163,7 +189,14 @@ export function qrisQrData(tx: Pick<MidtransTransaction, "qr_string">): string |
   return raw ? raw : null;
 }
 
-/** SHA512(order_id + status_code + gross_amount + serverKey) as Midtrans documents. */
+/**
+ * HTTP notification HMAC. Midtrans October 2026 Access Keys split Server Key (API Basic Auth)
+ * from Signature Secret Key (webhook SHA512). We still hash with the stored Server Key because
+ * tenants have nowhere to store a Signature Secret Key yet. Migrating requires: persist the
+ * Signature Secret Key (encrypted, like the Server Key), verify HMAC with that secret, and keep
+ * using Server Key only for Core API Authorization. Do not swap HMAC to a new secret without
+ * that setting — existing notifications would all fail.
+ */
 export function midtransNotificationSignature(
   orderId: string,
   statusCode: string,
@@ -217,13 +250,21 @@ async function call(
   extraHeaders: Record<string, string> = {},
 ): Promise<MidtransTransaction> {
   const endpoint = baseUrl(creds.environment) + path;
+  const accept = "application/json";
+  const contentTypeReq = "application/json";
+  const requestHeaders = {
+    Accept: accept,
+    "Content-Type": contentTypeReq,
+    Authorization: "Basic [redacted]",
+  };
   const res = await fetch(endpoint, {
     method,
     headers: {
-      accept: "application/json",
-      "content-type": "application/json",
-      authorization: `Basic ${Buffer.from(`${creds.serverKey}:`).toString("base64")}`,
       ...extraHeaders,
+      Accept: accept,
+      "Content-Type": contentTypeReq,
+      Authorization: `Basic ${midtransBasicAuthValue(creds.serverKey)}`,
+      "User-Agent": "MemoriAbadi-Cloud/midtrans",
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(15_000),
@@ -235,10 +276,11 @@ async function call(
     environment: creds.environment,
     orderId: orderIdFromCall(path, body),
     contentType,
+    requestHeaders,
   };
-  let json: MidtransTransaction;
+  let json: MidtransTransaction & { error?: unknown };
   try {
-    json = (await res.json()) as MidtransTransaction;
+    json = (await res.json()) as MidtransTransaction & { error?: unknown };
   } catch {
     throw new MidtransError(`Midtrans returned HTTP ${res.status} without JSON`, String(res.status), null, ctx);
   }
@@ -248,7 +290,11 @@ async function call(
   const code = json.status_code ?? String(res.status);
   if (res.ok && json.transaction_status) return json;
   if (!res.ok || Number(code) >= 400) {
-    throw new MidtransError(json.status_message ?? `Midtrans error ${code}`, code, json, ctx);
+    const message =
+      json.status_message ??
+      (typeof json.error === "string" ? json.error : null) ??
+      `Midtrans error ${code}`;
+    throw new MidtransError(message, code, json, ctx);
   }
   return json;
 }

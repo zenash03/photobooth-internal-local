@@ -4,8 +4,11 @@ import { createPaymentRequestSchema } from "@snap2snap/contracts";
 import {
   describeMidtransFailure,
   MidtransError,
+  midtransBasicAuthValue,
   midtransNotificationSignature,
+  normalizeMidtransServerKey,
   notificationSignatureMatches,
+  PaymentNotConfiguredError,
   qrisQrData,
   qrisQrImageUrl,
   sanitizeMidtransBody,
@@ -149,6 +152,7 @@ describe("sanitizeMidtransBody / describeMidtransFailure", () => {
       environment: "SANDBOX",
       orderId: "S2S-261220-ABC",
       contentType: "application/json",
+      requestHeaders: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Basic [redacted]" },
     });
     const desc = describeMidtransFailure(err);
     assert.equal(desc["httpStatus"], 403);
@@ -156,6 +160,25 @@ describe("sanitizeMidtransBody / describeMidtransFailure", () => {
     assert.equal(desc["environment"], "SANDBOX");
     assert.equal(desc["orderId"], "S2S-261220-ABC");
     assert.equal(desc["contentType"], "application/json");
+    assert.deepEqual(desc["requestHeaders"], {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: "Basic [redacted]",
+    });
     assert.equal(JSON.stringify(desc).includes("SB-Mid-server"), false);
+  });
+});
+
+describe("normalizeMidtransServerKey / midtransBasicAuthValue", () => {
+  it("trims whitespace and encodes Basic Auth once as ServerKey:", () => {
+    const key = "SB-Mid-server-abc";
+    assert.equal(normalizeMidtransServerKey(`\n${key} \r\n`), key);
+    assert.equal(midtransBasicAuthValue(` ${key} `), Buffer.from(`${key}:`, "utf8").toString("base64"));
+    assert.notEqual(midtransBasicAuthValue(key), Buffer.from(Buffer.from(`${key}:`).toString("base64")).toString("base64"));
+  });
+
+  it("rejects Client Keys and pre-built Basic headers", () => {
+    assert.throws(() => normalizeMidtransServerKey("SB-Mid-client-xyz"), PaymentNotConfiguredError);
+    assert.throws(() => normalizeMidtransServerKey("Basic Zm9vOg=="), PaymentNotConfiguredError);
   });
 });

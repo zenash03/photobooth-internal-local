@@ -69,11 +69,11 @@ export async function savePaymentSettings(slug: string, _prev: FormState, formDa
 
   let note = "Saved.";
   if (v.serverKey) {
-    if (v.environment === "SANDBOX" && !v.serverKey.startsWith("SB-")) {
-      return { error: "Sandbox server keys start with “SB-”. Pick Production if this is a production key.", ok: null, values };
+    if (v.environment === "SANDBOX" && !v.serverKey.startsWith("SB-Mid-server-")) {
+      return { error: "Sandbox Server Keys start with “SB-Mid-server-”. Do not paste the Client Key or Signature Secret Key.", ok: null, values };
     }
-    if (v.environment === "PRODUCTION" && v.serverKey.startsWith("SB-")) {
-      return { error: "This is a sandbox key (it starts with “SB-”). Pick Sandbox, or enter the production key.", ok: null, values };
+    if (v.environment === "PRODUCTION" && (v.serverKey.startsWith("SB-") || !v.serverKey.startsWith("Mid-server-"))) {
+      return { error: "Production Server Keys start with “Mid-server-”. Pick Sandbox for an SB- key, and do not paste the Client Key.", ok: null, values };
     }
     const check = await checkServerKey({ serverKey: v.serverKey, environment: v.environment });
     if (!check.ok && (check.message.startsWith("Midtrans rejected") || check.message.includes("403 Forbidden"))) {
