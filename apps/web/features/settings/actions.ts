@@ -76,7 +76,9 @@ export async function savePaymentSettings(slug: string, _prev: FormState, formDa
       return { error: "This is a sandbox key (it starts with “SB-”). Pick Sandbox, or enter the production key.", ok: null, values };
     }
     const check = await checkServerKey({ serverKey: v.serverKey, environment: v.environment });
-    if (!check.ok && check.message.startsWith("Midtrans rejected")) return { error: check.message, ok: null, values };
+    if (!check.ok && (check.message.startsWith("Midtrans rejected") || check.message.includes("403 Forbidden"))) {
+      return { error: check.message, ok: null, values };
+    }
     try {
       data.midtransServerKeyEnc = encryptSecret(v.serverKey, secretsKey());
     } catch (err) {

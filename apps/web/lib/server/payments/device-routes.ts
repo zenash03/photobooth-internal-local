@@ -2,7 +2,7 @@ import "server-only";
 import { getPrisma } from "@snap2snap/database";
 import { authenticateDevice, deviceError } from "@/lib/server/device-api";
 import { licenseState } from "@/lib/server/licenses";
-import { MidtransError, PaymentNotConfiguredError, PaymentQrUnavailableError } from "./midtrans";
+import { describeMidtransFailure, MidtransError, PaymentNotConfiguredError, PaymentQrUnavailableError } from "./midtrans";
 import { PaymentConflictError } from "./payment-retry";
 import { classifyPhotoboxForPayments } from "./device-payment-auth";
 
@@ -35,7 +35,7 @@ export function paymentError(err: unknown): Response {
     return deviceError(502, "PAYMENT_PROVIDER_ERROR", "The payment provider did not return a QRIS code. Try again or use a voucher.");
   }
   if (err instanceof MidtransError) {
-    console.error("[payments] Midtrans error", err.statusCode, err.message);
+    console.error("[payments] Midtrans error", describeMidtransFailure(err));
     return deviceError(502, "PAYMENT_PROVIDER_ERROR", "The payment provider did not accept the request. Try again or use a voucher.");
   }
   if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {

@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createPaymentRequestSchema } from "@snap2snap/contracts";
 import {
+  describeMidtransFailure,
+  MidtransError,
   midtransNotificationSignature,
   notificationSignatureMatches,
   qrisQrData,
   qrisQrImageUrl,
+  sanitizeMidtransBody,
 } from "./midtrans";
 import type { Payment } from "@snap2snap/database";
 import { toView } from "./service";
@@ -122,5 +125,37 @@ describe("toView", () => {
     } as Payment);
     assert.equal(view.qrCodeData, null);
     assert.ok(view.qrCodeUrl);
+  });
+});
+
+describe("sanitizeMidtransBody / describeMidtransFailure", () => {
+  it("redacts credential-like fields and keeps status text", () => {
+    const cleaned = sanitizeMidtransBody({
+      status_code: "403",
+      status_message: "Forbidden",
+      server_key: "SB-Mid-server-secret",
+      authorization: "Basic abc",
+    }) as Record<string, unknown>;
+    assert.equal(cleaned["status_code"], "403");
+    assert.equal(cleaned["status_message"], "Forbidden");
+    assert.equal(cleaned["server_key"], "[redacted]");
+    assert.equal(cleaned["authorization"], "[redacted]");
+  });
+
+  it("includes endpoint, environment, order id, and content-type without a server key", () => {
+    const err = new MidtransError("Access denied", "403", { status_message: "Access denied" }, {
+      httpStatus: 403,
+      endpoint: "https://api.sandbox.midtrans.com/v2/charge",
+      environment: "SANDBOX",
+      orderId: "S2S-261220-ABC",
+      contentType: "application/json",
+    });
+    const desc = describeMidtransFailure(err);
+    assert.equal(desc["httpStatus"], 403);
+    assert.equal(desc["endpoint"], "https://api.sandbox.midtrans.com/v2/charge");
+    assert.equal(desc["environment"], "SANDBOX");
+    assert.equal(desc["orderId"], "S2S-261220-ABC");
+    assert.equal(desc["contentType"], "application/json");
+    assert.equal(JSON.stringify(desc).includes("SB-Mid-server"), false);
   });
 });

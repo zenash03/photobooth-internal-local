@@ -23,14 +23,55 @@ export class MidtransNotificationSignatureError extends Error {
     this.name = "MidtransNotificationSignatureError";
   }
 }
+export type MidtransErrorContext = {
+  httpStatus: number;
+  endpoint: string;
+  environment: MidtransEnvironment;
+  orderId: string | null;
+  contentType: string | null;
+};
+
 export class MidtransError extends Error {
   constructor(
     message: string,
     readonly statusCode: string | null,
     readonly body: unknown,
+    readonly context?: MidtransErrorContext,
   ) {
     super(message);
   }
+}
+
+const REDACT_KEY = /key|secret|authorization|password|token/i;
+
+/** JSON-safe Midtrans body with credentials stripped. Safe to log. */
+export function sanitizeMidtransBody(body: unknown): unknown {
+  if (body === null || body === undefined) return body;
+  if (typeof body !== "object") return body;
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(walk);
+    if (!value || typeof value !== "object") return value;
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = REDACT_KEY.test(k) ? "[redacted]" : walk(v);
+    }
+    return out;
+  };
+  return walk(body);
+}
+
+/** Fields allowed in logs / operator errors. Never includes Server Key or Authorization. */
+export function describeMidtransFailure(err: MidtransError): Record<string, unknown> {
+  return {
+    httpStatus: err.context?.httpStatus ?? null,
+    statusCode: err.statusCode,
+    message: err.message,
+    endpoint: err.context?.endpoint ?? null,
+    environment: err.context?.environment ?? null,
+    orderId: err.context?.orderId ?? null,
+    contentType: err.context?.contentType ?? null,
+    body: sanitizeMidtransBody(err.body),
+  };
 }
 
 export function secretsKey(): Buffer {
@@ -159,6 +200,15 @@ export function notificationSignatureMatches(
   }
 }
 
+function orderIdFromCall(path: string, body: unknown): string | null {
+  if (body && typeof body === "object" && "transaction_details" in body) {
+    const details = (body as { transaction_details?: { order_id?: unknown } }).transaction_details;
+    if (typeof details?.order_id === "string") return details.order_id;
+  }
+  const status = /^\/v2\/([^/]+)\/(status|cancel)$/.exec(path);
+  return status?.[1] ? decodeURIComponent(status[1]) : null;
+}
+
 async function call(
   creds: MidtransCredentials,
   method: "GET" | "POST",
@@ -166,7 +216,8 @@ async function call(
   body?: unknown,
   extraHeaders: Record<string, string> = {},
 ): Promise<MidtransTransaction> {
-  const res = await fetch(baseUrl(creds.environment) + path, {
+  const endpoint = baseUrl(creds.environment) + path;
+  const res = await fetch(endpoint, {
     method,
     headers: {
       accept: "application/json",
@@ -177,11 +228,19 @@ async function call(
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(15_000),
   });
+  const contentType = res.headers.get("content-type");
+  const ctx: MidtransErrorContext = {
+    httpStatus: res.status,
+    endpoint,
+    environment: creds.environment,
+    orderId: orderIdFromCall(path, body),
+    contentType,
+  };
   let json: MidtransTransaction;
   try {
     json = (await res.json()) as MidtransTransaction;
   } catch {
-    throw new MidtransError(`Midtrans returned HTTP ${res.status} without JSON`, String(res.status), null);
+    throw new MidtransError(`Midtrans returned HTTP ${res.status} without JSON`, String(res.status), null, ctx);
   }
   // Midtrans reports errors in the body's status_code, sometimes with HTTP 200. But a transaction's
   // own status also uses status_code (e.g. "407" for an expired one), so a body that carries a
@@ -189,7 +248,7 @@ async function call(
   const code = json.status_code ?? String(res.status);
   if (res.ok && json.transaction_status) return json;
   if (!res.ok || Number(code) >= 400) {
-    throw new MidtransError(json.status_message ?? `Midtrans error ${code}`, code, json);
+    throw new MidtransError(json.status_message ?? `Midtrans error ${code}`, code, json, ctx);
   }
   return json;
 }
@@ -243,6 +302,13 @@ export async function checkServerKey(creds: MidtransCredentials): Promise<{ ok: 
     if (err instanceof MidtransError && err.statusCode === "404") return { ok: true, message: "Key accepted by Midtrans." };
     if (err instanceof MidtransError && err.statusCode === "401") {
       return { ok: false, message: "Midtrans rejected this key. Check it, and that the environment (sandbox/production) matches." };
+    }
+    if (err instanceof MidtransError && (err.statusCode === "403" || err.context?.httpStatus === 403)) {
+      return {
+        ok: false,
+        message:
+          "Midtrans accepted the key format but returned 403 Forbidden. In MAP → Settings → Access Keys, this Server Key needs Core API permission Write (not Read or None).",
+      };
     }
     return { ok: false, message: `Could not reach Midtrans: ${err instanceof Error ? err.message : String(err)}` };
   }
