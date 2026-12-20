@@ -37,9 +37,14 @@ export function isChargeInFlight(payment: Payment, now = new Date()): boolean {
 /**
  * Failed charges and abandoned PENDING rows (lock expired, still no QR) may be retried after
  * Midtrans is probed. A live charge lock is never retryable — missing QR alone is not failure.
+ * Auth/permission (401/403) and validation failures must not start another charge.
  */
-export function isChargeRetryable(payment: Payment, now = new Date()): boolean {
-  if (payment.status === "FAILED") return true;
+export function isChargeRetryable(
+  payment: Payment,
+  now = new Date(),
+  lastAttemptRetryable: boolean | null = true,
+): boolean {
+  if (payment.status === "FAILED") return lastAttemptRetryable !== false;
   if (payment.status === "PENDING" && !hasUsableQris(payment) && !isChargeInFlight(payment, now)) return true;
   return false;
 }
@@ -67,10 +72,35 @@ export function isProviderTimeout(err: unknown): boolean {
   return err.name === "TimeoutError" || err.name === "AbortError" || /timeout|aborted/i.test(err.message);
 }
 
-export type ChargeFailureKind = "timeout" | "rejected";
+export type ChargeFailureKind = "timeout" | "permission" | "validation" | "temporary" | "rejected";
+
+function midtransHttpStatus(err: unknown): number | null {
+  if (!err || typeof err !== "object") return null;
+  if ("context" in err && err.context && typeof err.context === "object" && "httpStatus" in err.context) {
+    const n = Number((err.context as { httpStatus: unknown }).httpStatus);
+    return Number.isFinite(n) ? n : null;
+  }
+  if ("statusCode" in err) {
+    const n = Number((err as { statusCode: unknown }).statusCode);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
 
 export function classifyChargeFailure(err: unknown): ChargeFailureKind {
-  return isProviderTimeout(err) ? "timeout" : "rejected";
+  if (isProviderTimeout(err)) return "timeout";
+  const http = midtransHttpStatus(err);
+  if (http === 401 || http === 403) return "permission";
+  if (http === 400 || http === 402 || http === 404 || http === 405 || http === 406 || http === 409 || http === 412 || http === 413 || http === 415 || http === 422) {
+    return "validation";
+  }
+  if (http !== null && http >= 500) return "temporary";
+  if (http === 408 || http === 429) return "temporary";
+  return "rejected";
+}
+
+export function chargeFailureRetryable(kind: ChargeFailureKind): boolean {
+  return kind === "timeout" || kind === "temporary";
 }
 
 /** Statuses that may be claimed for a charge retry via conditional update. */

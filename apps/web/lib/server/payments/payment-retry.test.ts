@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Payment } from "@snap2snap/database";
 import {
+  chargeFailureRetryable,
   chargeLockUntil,
   classifyChargeFailure,
   decideApplyStatus,
@@ -96,6 +97,10 @@ describe("isChargeInFlight / isChargeRetryable", () => {
     assert.equal(isChargeRetryable(payment({ status: "FAILED" }), now), true);
   });
 
+  it("does not retry a permission/authorization failure", () => {
+    assert.equal(isChargeRetryable(payment({ status: "FAILED" }), now, false), false);
+  });
+
   it("rejects pending with QR", () => {
     assert.equal(isChargeRetryable(payment({ status: "PENDING", qrString: "000201" }), now), false);
     assert.equal(
@@ -125,7 +130,20 @@ describe("classifyChargeFailure / provider probes", () => {
     assert.equal(isProviderTimeout(timeout), true);
   });
   it("treats Midtrans rejections as rejected", () => {
-    assert.equal(classifyChargeFailure(new MidtransError("nope", "400", {})), "rejected");
+    assert.equal(classifyChargeFailure(new MidtransError("nope", "400", {})), "validation");
+    assert.equal(chargeFailureRetryable("validation"), false);
+  });
+  it("treats 403 authorization as non-retryable permission failure", () => {
+    const err = new MidtransError("Access denied", "403", { error: "Access denied" });
+    (err as { context?: { httpStatus: number } }).context = { httpStatus: 403 };
+    assert.equal(classifyChargeFailure(err), "permission");
+    assert.equal(chargeFailureRetryable("permission"), false);
+  });
+  it("treats 5xx as temporary and retryable", () => {
+    const err = new MidtransError("unavailable", "503", {});
+    (err as { context?: { httpStatus: number } }).context = { httpStatus: 503 };
+    assert.equal(classifyChargeFailure(err), "temporary");
+    assert.equal(chargeFailureRetryable("temporary"), true);
   });
   it("detects Midtrans not-found", () => {
     assert.equal(isProviderNotFound(new MidtransError("missing", "404", {})), true);

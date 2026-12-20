@@ -550,6 +550,127 @@ describe("payment service reliability", () => {
     const row = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
     assert.equal(row.status, "PAID");
   });
+
+  it("records a 403 charge with the provider body and does not retry", async () => {
+    const { device } = await fixture();
+    let charges = 0;
+    const port = mockPort({
+      chargeQris: async (_c, input) => {
+        charges += 1;
+        throw new MidtransError("Access denied", "403", { error: "Access denied" }, {
+          httpStatus: 403,
+          endpoint: "https://api.sandbox.midtrans.com/v2/charge",
+          environment: "SANDBOX",
+          orderId: input.orderId,
+          contentType: "application/json",
+          correlationId: "corr-int-403",
+          requestHeaders: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: "Basic [redacted]",
+          },
+        });
+      },
+    });
+    const reference = `ref-${randomUUID()}`;
+    await assert.rejects(
+      () => createPayment(device, { reference, amount: 35000 }, port),
+      (err: unknown) => err instanceof MidtransError && err.message === "Access denied" && err.context?.httpStatus === 403,
+    );
+    const row = await prisma.payment.findFirstOrThrow({
+      where: { photoboxId: device.id, clientReference: reference },
+    });
+    paymentIds.push(row.id);
+    assert.equal(row.status, "FAILED");
+    assert.equal(row.environment, "SANDBOX");
+    assert.equal(row.mode, "OWN");
+    const attempt = await prisma.paymentOrderAttempt.findFirstOrThrow({ where: { paymentId: row.id } });
+    assert.equal(attempt.httpStatus, 403);
+    assert.equal(attempt.retryable, false);
+    assert.equal(attempt.outcome, "failed");
+    assert.equal(attempt.errorMessage, "Access denied");
+    assert.equal(attempt.correlationId, "corr-int-403");
+    const dumped = JSON.stringify(attempt.providerResponse);
+    assert.ok(dumped.includes("Access denied"));
+    assert.equal(dumped.includes("SB-Mid-server"), false);
+    const event = await prisma.paymentEvent.findFirstOrThrow({
+      where: { paymentId: row.id, source: "charge_failed" },
+    });
+    assert.equal(JSON.stringify(event.raw).includes("Access denied"), true);
+    await assert.rejects(() => createPayment(device, { reference, amount: 35000 }, port));
+    assert.equal(charges, 1);
+  });
+
+  it("keeps a successful attempt when another reference fails", async () => {
+    const { device } = await fixture();
+    const ok = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, mockPort());
+    paymentIds.push(ok.id);
+    const okAttempt = await prisma.paymentOrderAttempt.findFirstOrThrow({ where: { paymentId: ok.id } });
+    assert.equal(okAttempt.outcome, "charged");
+    const port = mockPort({
+      chargeQris: async (_c, input) => {
+        throw new MidtransError("Access denied", "403", { error: "Access denied" }, {
+          httpStatus: 403,
+          endpoint: "https://api.sandbox.midtrans.com/v2/charge",
+          environment: "SANDBOX",
+          orderId: input.orderId,
+          contentType: "application/json",
+          correlationId: "corr-other",
+          requestHeaders: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: "Basic [redacted]",
+          },
+        });
+      },
+    });
+    const badRef = `ref-${randomUUID()}`;
+    await assert.rejects(() => createPayment(device, { reference: badRef, amount: 35000 }, port));
+    const bad = await prisma.payment.findFirstOrThrow({
+      where: { photoboxId: device.id, clientReference: badRef },
+    });
+    paymentIds.push(bad.id);
+    const stillOk = await prisma.paymentOrderAttempt.findFirstOrThrow({ where: { paymentId: ok.id } });
+    assert.equal(stillOk.outcome, "charged");
+    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: ok.id } })).status, "PENDING");
+    assert.ok(ok.qrImageUrl);
+  });
+
+  it("still surfaces the Midtrans error when attempt logging fails", async () => {
+    const { device } = await fixture();
+    const originalCreate = prisma.paymentEvent.create.bind(prisma.paymentEvent);
+    prisma.paymentEvent.create = (async () => {
+      throw new Error("event write failed");
+    }) as unknown as typeof prisma.paymentEvent.create;
+    const port = mockPort({
+      chargeQris: async (_c, input) => {
+        throw new MidtransError("Access denied", "403", { error: "Access denied" }, {
+          httpStatus: 403,
+          endpoint: "https://api.sandbox.midtrans.com/v2/charge",
+          environment: "SANDBOX",
+          orderId: input.orderId,
+          contentType: "application/json",
+          correlationId: "corr-log-fail",
+          requestHeaders: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: "Basic [redacted]",
+          },
+        });
+      },
+    });
+    const reference = `ref-${randomUUID()}`;
+    try {
+      await assert.rejects(
+        () => createPayment(device, { reference, amount: 35000 }, port),
+        (err: unknown) => err instanceof MidtransError && err.message === "Access denied",
+      );
+    } finally {
+      prisma.paymentEvent.create = originalCreate;
+    }
+    const row = await prisma.payment.findFirst({ where: { photoboxId: device.id, clientReference: reference } });
+    if (row) paymentIds.push(row.id);
+  });
 });
 
 describe("classifyPhotoboxForPayments", () => {

@@ -356,12 +356,21 @@ model Payment {
   @@index([status, createdAt])
 }
 
-/// Every Midtrans order id ever used for a payment (including superseded retries).
+/// Every Midtrans order id ever used for a payment (including superseded retries and failed charges).
 model PaymentOrderAttempt {
-  id        String   @id @default(uuid()) @db.Uuid
-  paymentId String   @db.Uuid
-  orderId   String   @unique
-  createdAt DateTime @default(now())
+  id               String               @id @default(uuid()) @db.Uuid
+  paymentId        String               @db.Uuid
+  orderId          String               @unique
+  createdAt        DateTime             @default(now())
+  environment      MidtransEnvironment?
+  /// pending | charged | failed | timeout
+  outcome          String?
+  httpStatus       Int?
+  errorMessage     String?
+  retryable        Boolean              @default(true)
+  correlationId    String?
+  /// Sanitized provider JSON (never Server Key / Authorization).
+  providerResponse Json?
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 

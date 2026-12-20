@@ -5,16 +5,20 @@ import {
   chargeQris,
   credentialsFor,
   credentialsForPayment,
+  describeMidtransFailure,
+  describeResolvedCredentials,
   getStatus,
   MidtransError,
   newOrderId,
   PaymentQrUnavailableError,
   qrisQrData,
   qrisQrImageUrl,
+  sanitizeMidtransBody,
   type MidtransCredentials,
   type MidtransTransaction,
 } from "./midtrans";
 import {
+  chargeFailureRetryable,
   chargeLockUntil,
   claimRetryWhere,
   classifyChargeFailure,
@@ -25,6 +29,7 @@ import {
   paymentRequestFingerprint,
   providerBlocksNewCharge,
   shouldReturnExistingPayment,
+  type ChargeFailureKind,
 } from "./payment-retry";
 import { mapMidtransStatus, nextStatus, type PaymentStatusName } from "./status-rules";
 
@@ -75,17 +80,32 @@ const defaultPort: PaymentMidtransPort = {
   newOrderId,
 };
 
-async function recordOrderAttempt(paymentId: string, orderId: string): Promise<void> {
+/** Persist-side failures must never hide the original Midtrans error or trigger another charge. */
+export async function swallowPersistError(work: () => Promise<void>): Promise<void> {
+  try {
+    await work();
+  } catch (err) {
+    console.error("[payments] failed to persist charge attempt", err instanceof Error ? err.message : "unknown");
+  }
+}
+
+async function recordOrderAttempt(
+  paymentId: string,
+  orderId: string,
+  environment: Payment["environment"],
+): Promise<void> {
   const db = getPrisma();
   try {
-    await db.paymentOrderAttempt.create({ data: { paymentId, orderId } });
+    await db.paymentOrderAttempt.create({
+      data: { paymentId, orderId, environment, outcome: "pending", retryable: true },
+    });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return;
     throw err;
   }
 }
 
-async function applyChargeResult(paymentId: string, charge: MidtransTransaction): Promise<Payment> {
+async function applyChargeResult(paymentId: string, orderId: string, charge: MidtransTransaction): Promise<Payment> {
   const db = getPrisma();
   await db.paymentEvent.create({
     data: {
@@ -110,42 +130,63 @@ async function applyChargeResult(paymentId: string, charge: MidtransTransaction)
       chargeLockUntil: null,
     },
   });
+  await db.paymentOrderAttempt.updateMany({
+    where: { paymentId, orderId },
+    data: { outcome: "charged", retryable: false, httpStatus: null, errorMessage: null },
+  });
   return db.payment.findUniqueOrThrow({ where: { id: paymentId } });
 }
 
-async function recordChargeFailure(
-  paymentId: string,
-  err: unknown,
-  kind: "timeout" | "rejected",
-): Promise<void> {
+function providerErrorMessage(err: unknown): string {
+  if (err instanceof MidtransError) return err.message.slice(0, 500);
+  if (err instanceof Error) return err.message.slice(0, 500);
+  return String(err).slice(0, 500);
+}
+
+async function recordChargeFailure(payment: Payment, err: unknown, kind: ChargeFailureKind): Promise<void> {
   const db = getPrisma();
-  if (kind === "timeout") {
-    // Keep PENDING + orderId; clear the lock so the next caller probes Midtrans instead of charging again.
-    await db.payment.updateMany({
-      where: { id: paymentId, status: "PENDING" },
-      data: { lastCheckedAt: new Date(), chargeLockUntil: null },
+  const retryable = chargeFailureRetryable(kind);
+  const details = err instanceof MidtransError ? describeMidtransFailure(err) : { message: providerErrorMessage(err) };
+  const orderId = (err instanceof MidtransError && err.context?.orderId) || payment.orderId;
+  const parsedStatus = err instanceof MidtransError ? Number(err.statusCode) : Number.NaN;
+  const httpStatus =
+    err instanceof MidtransError
+      ? (err.context?.httpStatus ?? (Number.isFinite(parsedStatus) ? parsedStatus : null))
+      : null;
+  const source = kind === "timeout" ? "charge_timeout" : "charge_failed";
+
+  await swallowPersistError(async () => {
+    if (kind === "timeout") {
+      await db.payment.updateMany({
+        where: { id: payment.id, status: "PENDING" },
+        data: { lastCheckedAt: new Date(), chargeLockUntil: null },
+      });
+    } else {
+      await db.payment.updateMany({
+        where: { id: payment.id, status: { in: ["PENDING", "FAILED"] } },
+        data: { status: "FAILED", lastCheckedAt: new Date(), chargeLockUntil: null },
+      });
+    }
+    await db.paymentOrderAttempt.updateMany({
+      where: { paymentId: payment.id, orderId },
+      data: {
+        outcome: kind === "timeout" ? "timeout" : "failed",
+        httpStatus: Number.isFinite(httpStatus) ? httpStatus : null,
+        errorMessage: providerErrorMessage(err),
+        retryable,
+        correlationId: err instanceof MidtransError ? err.context?.correlationId ?? null : null,
+        environment: payment.environment,
+        providerResponse: json(sanitizeMidtransBody(details)),
+      },
     });
     await db.paymentEvent.create({
       data: {
-        paymentId,
-        source: "charge_timeout",
+        paymentId: payment.id,
+        source,
         midtransStatus: err instanceof MidtransError ? err.statusCode : null,
-        raw: json(err instanceof MidtransError ? err.body : { error: String(err) }),
+        raw: json(sanitizeMidtransBody(details)),
       },
     });
-    return;
-  }
-  await db.payment.updateMany({
-    where: { id: paymentId, status: { in: ["PENDING", "FAILED"] } },
-    data: { status: "FAILED", lastCheckedAt: new Date(), chargeLockUntil: null },
-  });
-  await db.paymentEvent.create({
-    data: {
-      paymentId,
-      source: "charge",
-      midtransStatus: err instanceof MidtransError ? err.statusCode : null,
-      raw: json(err instanceof MidtransError ? err.body : { error: String(err) }),
-    },
   });
 }
 
@@ -189,16 +230,29 @@ async function chargePayment(
       expiryMinutes: PAYMENT_EXPIRY_MINUTES,
       itemName: input.description ?? "Photobooth session",
     });
-    const stored = await applyChargeResult(payment.id, charge);
+    const stored = await applyChargeResult(payment.id, payment.orderId, charge);
     if (stored.status === "PENDING" && !qrisQrImageUrl(charge)) {
       const err = new PaymentQrUnavailableError();
-      await recordChargeFailure(payment.id, err, "rejected");
+      await recordChargeFailure(payment, err, "rejected");
       throw err;
     }
     return stored;
   } catch (err) {
     if (err instanceof PaymentQrUnavailableError) throw err;
-    await recordChargeFailure(payment.id, err, classifyChargeFailure(err));
+    if (err instanceof MidtransError) {
+      const org = await db.organization.findUnique({
+        where: { id: payment.organizationId },
+        select: { midtransServerKeyEnc: true },
+      });
+      console.error("[payments] Midtrans charge failed", describeMidtransFailure(err), describeResolvedCredentials({
+        mode: payment.mode,
+        environment: creds.environment,
+        serverKey: creds.serverKey,
+        paymentEnc: payment.midtransServerKeyEnc,
+        orgEnc: org?.midtransServerKeyEnc,
+      }));
+    }
+    await recordChargeFailure(payment, err, classifyChargeFailure(err));
     throw err;
   }
 }
@@ -263,7 +317,7 @@ async function resumeOrRetry(
     return current;
   }
 
-  await recordOrderAttempt(existing.id, nextOrderId);
+  await recordOrderAttempt(existing.id, nextOrderId, existing.environment);
   await db.paymentEvent.create({
     data: {
       paymentId: existing.id,
@@ -293,7 +347,30 @@ async function resolveExisting(
   assertFingerprint(existing, fingerprint);
   if (shouldReturnExistingPayment(existing)) return existing;
   if (isChargeInFlight(existing)) return resumeInFlight(existing);
-  if (isChargeRetryable(existing)) return resumeOrRetry(existing, input, port);
+  const lastAttempt = await getPrisma().paymentOrderAttempt.findFirst({
+    where: { paymentId: existing.id },
+    orderBy: { createdAt: "desc" },
+    select: { retryable: true, errorMessage: true, httpStatus: true, providerResponse: true, correlationId: true, environment: true, orderId: true },
+  });
+  if (existing.status === "FAILED" && lastAttempt && lastAttempt.retryable === false) {
+    throw new MidtransError(
+      lastAttempt.errorMessage ?? "Midtrans rejected this charge",
+      lastAttempt.httpStatus != null ? String(lastAttempt.httpStatus) : null,
+      lastAttempt.providerResponse,
+      {
+        httpStatus: lastAttempt.httpStatus ?? 0,
+        endpoint: "https://api.sandbox.midtrans.com/v2/charge",
+        environment: lastAttempt.environment ?? existing.environment,
+        orderId: lastAttempt.orderId,
+        contentType: "application/json",
+        correlationId: lastAttempt.correlationId ?? "replay",
+        requestHeaders: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Basic [redacted]" },
+      },
+    );
+  }
+  if (isChargeRetryable(existing, new Date(), lastAttempt?.retryable ?? true)) {
+    return resumeOrRetry(existing, input, port);
+  }
   return existing;
 }
 
@@ -344,7 +421,7 @@ export async function createPayment(
     throw err;
   }
 
-  await recordOrderAttempt(payment.id, orderId);
+  await recordOrderAttempt(payment.id, orderId, creds.environment);
   return chargePayment(payment, input, port.credentialsForPayment(payment), port);
 }
 

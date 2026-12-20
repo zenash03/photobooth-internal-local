@@ -1,5 +1,5 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import type { MidtransEnvironment, Organization, Payment } from "@snap2snap/database";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import type { MidtransEnvironment, Organization, Payment, PaymentMode } from "@snap2snap/database";
 import { decryptSecret, parseSecretsKey } from "@snap2snap/security";
 
 /** Midtrans Core API (QRIS). Endpoints as in Midtrans's official client libraries. */
@@ -29,6 +29,7 @@ export type MidtransErrorContext = {
   environment: MidtransEnvironment;
   orderId: string | null;
   contentType: string | null;
+  correlationId: string;
   requestHeaders: { Accept: string; "Content-Type": string; Authorization: string };
 };
 
@@ -71,8 +72,46 @@ export function describeMidtransFailure(err: MidtransError): Record<string, unkn
     environment: err.context?.environment ?? null,
     orderId: err.context?.orderId ?? null,
     contentType: err.context?.contentType ?? null,
+    correlationId: err.context?.correlationId ?? null,
     requestHeaders: err.context?.requestHeaders ?? null,
     body: sanitizeMidtransBody(err.body),
+  };
+}
+
+/** Non-reversible identity of a Server Key. Safe to log. Never the key itself. */
+export function midtransKeyFingerprint(serverKey: string, hmacKey: Buffer): string {
+  return createHmac("sha256", hmacKey)
+    .update("midtrans-server-key-fp-v1")
+    .update(normalizeMidtransServerKey(serverKey))
+    .digest("hex")
+    .slice(0, 16);
+}
+
+export function midtransKeyClass(serverKey: string): "SB-Mid-server" | "Mid-server" | "other" {
+  const key = serverKey.trim();
+  if (key.startsWith("SB-Mid-server-")) return "SB-Mid-server";
+  if (key.startsWith("Mid-server-")) return "Mid-server";
+  return "other";
+}
+
+/** Safe credential resolution facts. Never includes the Server Key or Authorization. */
+export function describeResolvedCredentials(input: {
+  mode: PaymentMode;
+  environment: MidtransEnvironment;
+  serverKey: string;
+  paymentEnc: string | null | undefined;
+  orgEnc: string | null | undefined;
+}): Record<string, unknown> {
+  return {
+    mode: input.mode,
+    environment: input.environment,
+    keyClass: midtransKeyClass(input.serverKey),
+    fingerprint: midtransKeyFingerprint(input.serverKey, secretsKey()),
+    snapshotMatchesOrg:
+      input.mode !== "OWN"
+        ? null
+        : Boolean(input.paymentEnc) && Boolean(input.orgEnc) && input.paymentEnc === input.orgEnc,
+    customApiBaseUrl: Boolean(process.env["MIDTRANS_API_BASE_URL"]),
   };
 }
 
@@ -252,6 +291,7 @@ async function call(
   const endpoint = baseUrl(creds.environment) + path;
   const accept = "application/json";
   const contentTypeReq = "application/json";
+  const correlationId = randomUUID();
   const requestHeaders = {
     Accept: accept,
     "Content-Type": contentTypeReq,
@@ -276,6 +316,7 @@ async function call(
     environment: creds.environment,
     orderId: orderIdFromCall(path, body),
     contentType,
+    correlationId,
     requestHeaders,
   };
   let json: MidtransTransaction & { error?: unknown };

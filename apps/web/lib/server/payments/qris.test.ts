@@ -5,6 +5,8 @@ import {
   describeMidtransFailure,
   MidtransError,
   midtransBasicAuthValue,
+  midtransKeyClass,
+  midtransKeyFingerprint,
   midtransNotificationSignature,
   normalizeMidtransServerKey,
   notificationSignatureMatches,
@@ -13,6 +15,7 @@ import {
   qrisQrImageUrl,
   sanitizeMidtransBody,
 } from "./midtrans";
+import { swallowPersistError } from "./service";
 import type { Payment } from "@snap2snap/database";
 import { toView } from "./service";
 
@@ -152,6 +155,7 @@ describe("sanitizeMidtransBody / describeMidtransFailure", () => {
       environment: "SANDBOX",
       orderId: "S2S-261220-ABC",
       contentType: "application/json",
+      correlationId: "corr-403",
       requestHeaders: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Basic [redacted]" },
     });
     const desc = describeMidtransFailure(err);
@@ -160,6 +164,8 @@ describe("sanitizeMidtransBody / describeMidtransFailure", () => {
     assert.equal(desc["environment"], "SANDBOX");
     assert.equal(desc["orderId"], "S2S-261220-ABC");
     assert.equal(desc["contentType"], "application/json");
+    assert.equal(desc["correlationId"], "corr-403");
+    assert.deepEqual(desc["body"], { status_message: "Access denied" });
     assert.deepEqual(desc["requestHeaders"], {
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -180,5 +186,36 @@ describe("normalizeMidtransServerKey / midtransBasicAuthValue", () => {
   it("rejects Client Keys and pre-built Basic headers", () => {
     assert.throws(() => normalizeMidtransServerKey("SB-Mid-client-xyz"), PaymentNotConfiguredError);
     assert.throws(() => normalizeMidtransServerKey("Basic Zm9vOg=="), PaymentNotConfiguredError);
+  });
+});
+
+describe("midtransKeyFingerprint", () => {
+  const hmacKey = Buffer.alloc(32, 7);
+  it("is stable for the same key and differs across keys", () => {
+    const a = midtransKeyFingerprint("SB-Mid-server-aaa", hmacKey);
+    const b = midtransKeyFingerprint(" SB-Mid-server-aaa\n", hmacKey);
+    const c = midtransKeyFingerprint("SB-Mid-server-bbb", hmacKey);
+    assert.equal(a, b);
+    assert.notEqual(a, c);
+    assert.equal(a.length, 16);
+    assert.equal(JSON.stringify(a).includes("SB-Mid-server"), false);
+    assert.equal(midtransKeyClass("SB-Mid-server-aaa"), "SB-Mid-server");
+  });
+});
+
+describe("swallowPersistError", () => {
+  it("does not hide the original error when logging fails", async () => {
+    await swallowPersistError(async () => {
+      throw new Error("db down");
+    });
+    const original = new MidtransError("Access denied", "403", { error: "Access denied" });
+    try {
+      await swallowPersistError(async () => {
+        throw new Error("db down");
+      });
+      throw original;
+    } catch (err) {
+      assert.equal(err, original);
+    }
   });
 });
