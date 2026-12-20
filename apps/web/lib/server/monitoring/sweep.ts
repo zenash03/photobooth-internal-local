@@ -1,4 +1,4 @@
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { notifyExpiredLicenses, type ExpiryNoticeDb } from "@/lib/server/expiry-notice";
 import { createNotifications } from "./notify";
 

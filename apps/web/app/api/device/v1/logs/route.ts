@@ -1,4 +1,4 @@
-import { logsRequestSchema } from "@snap2snap/contracts";
+import { logsRequestSchema } from "@memori-abadi/contracts";
 import { authenticateDevice, deviceError, deviceJson, parseBody } from "@/lib/server/device-api";
 import { ingestLogs } from "@/lib/server/monitoring/logs";
 import { enforceRateLimit, rateLimitResponse } from "@/lib/server/rate-limit";

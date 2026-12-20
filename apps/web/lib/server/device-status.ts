@@ -1,5 +1,5 @@
 import "server-only";
-import type { DeviceHealth } from "@snap2snap/contracts";
+import type { DeviceHealth } from "@memori-abadi/contracts";
 import { OFFLINE_AFTER_SECONDS } from "./config";
 
 export type OnlineStatus = "online" | "offline" | "never";

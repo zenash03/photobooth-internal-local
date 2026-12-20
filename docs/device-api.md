@@ -123,7 +123,7 @@ function verifyLease(lease: string, publicKeyPem: string, hardwareId: string): b
 }
 ```
 
-Embed the public key in the app build (from `pnpm --filter @snap2snap/web license:keygen`) rather than trusting the one in the activation response, so a fake server cannot issue leases.
+Embed the public key in the app build (from `pnpm --filter @memori-abadi/web license:keygen`) rather than trusting the one in the activation response, so a fake server cannot issue leases.
 
 ## `POST /logs`
 

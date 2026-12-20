@@ -1,5 +1,5 @@
-import { PAYMENT_EXPIRY_MINUTES, type CreatePaymentRequest, type PaymentView } from "@snap2snap/contracts";
-import { getPrisma, Prisma, type Photobox, type Organization, type Payment } from "@snap2snap/database";
+import { PAYMENT_EXPIRY_MINUTES, type CreatePaymentRequest, type PaymentView } from "@memori-abadi/contracts";
+import { getPrisma, Prisma, type Photobox, type Organization, type Payment } from "@memori-abadi/database";
 import {
   cancelTransaction,
   chargeQris,

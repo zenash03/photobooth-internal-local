@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { RevenueChart } from "@/components/charts/RevenueChart";
 import { TopFrames } from "@/components/photobox";
 import { Card, CardTitle, EmptyState, Stat, Table, Td, cx } from "@/components/ui";

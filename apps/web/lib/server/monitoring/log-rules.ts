@@ -2,7 +2,7 @@
  * Which log entries from the desktop app become notifications. Pure; see log-rules.test.ts.
  * Repeats with the same dedupeKey inside THROTTLE_MS are folded into one notification (with a count).
  */
-import type { LogEntry } from "@snap2snap/contracts";
+import type { LogEntry } from "@memori-abadi/contracts";
 import type { NotificationDraft } from "./rules";
 
 export const THROTTLE_MS = 10 * 60_000;

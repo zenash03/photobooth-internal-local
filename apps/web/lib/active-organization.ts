@@ -1,4 +1,4 @@
-import { resolveOrganizationForUser } from "@snap2snap/auth";
+import { resolveOrganizationForUser } from "@memori-abadi/auth";
 import { requireUser } from "@/lib/session";
 
 export async function getVerifiedActiveOrganization() {

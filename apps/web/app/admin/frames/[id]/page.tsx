@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { frameOverlayUrl } from "@/components/frames";
 import { PageHeader } from "@/components/ui";
 import { savePlatformFrame } from "@/features/frames/actions";

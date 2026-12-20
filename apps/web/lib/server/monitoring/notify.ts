@@ -1,4 +1,4 @@
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import type { NotificationDraft } from "./rules";
 
 export async function createNotifications(

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { AvailabilityStrip } from "@/components/charts/AvailabilityStrip";
 import { PrintsLeftChart } from "@/components/charts/PrintsLeftChart";
 import { NotificationList } from "@/components/notifications";

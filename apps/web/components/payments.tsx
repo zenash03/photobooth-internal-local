@@ -1,4 +1,4 @@
-import type { PaymentStatus } from "@snap2snap/database";
+import type { PaymentStatus } from "@memori-abadi/database";
 import { Badge } from "@/components/ui";
 
 const STATUS: Record<PaymentStatus, { tone: "green" | "amber" | "zinc" | "red" | "blue"; label: string }> = {

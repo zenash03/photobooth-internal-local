@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { CategoryFilter, filterByCategory, FrameCard } from "@/components/frames";
 import { Badge, ButtonLink, Card, CardTitle, EmptyState, FormSuccess, PageHeader } from "@/components/ui";
 import { archivePlatformFrame } from "@/features/frames/actions";

@@ -1,6 +1,6 @@
 "use server";
 
-import { FrameAudience, getPrisma, Prisma } from "@snap2snap/database";
+import { FrameAudience, getPrisma, Prisma } from "@memori-abadi/database";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/server/audit";
 import { formatEnum, framesAvailableTo, readFrameForm } from "@/lib/server/frames";

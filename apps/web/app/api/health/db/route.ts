@@ -1,4 +1,4 @@
-import { checkDatabaseConnection } from "@snap2snap/database";
+import { checkDatabaseConnection } from "@memori-abadi/database";
 import { connection } from "next/server";
 
 /**

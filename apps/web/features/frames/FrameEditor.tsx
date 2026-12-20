@@ -18,7 +18,7 @@ import {
   STRIP_SIZE,
   type FrameFormatName,
   type FrameSlot,
-} from "@snap2snap/contracts";
+} from "@memori-abadi/contracts";
 import { Button, buttonClass, Card, CardTitle, cx, Field, FormError, inputClass } from "@/components/ui";
 import type { SaveFrameResult } from "./actions";
 import { CategoryInput } from "./CategoryInput";

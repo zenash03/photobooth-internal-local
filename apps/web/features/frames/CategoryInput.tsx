@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent } from "react";
-import { categoryKey, MAX_FRAME_CATEGORIES, MAX_FRAME_CATEGORY_LENGTH, normalizeFrameCategories } from "@snap2snap/contracts";
+import { categoryKey, MAX_FRAME_CATEGORIES, MAX_FRAME_CATEGORY_LENGTH, normalizeFrameCategories } from "@memori-abadi/contracts";
 import { cx, inputClass } from "@/components/ui";
 
 /**

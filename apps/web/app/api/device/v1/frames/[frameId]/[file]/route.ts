@@ -1,4 +1,4 @@
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { deviceError } from "@/lib/server/device-api";
 import { authenticateLicensedDevice } from "@/lib/server/device-frames";
 import { frameOnForPhotobox, framesAvailableTo, frameSvg } from "@/lib/server/frames";

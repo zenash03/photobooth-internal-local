@@ -2,7 +2,7 @@ import {
   HEARTBEAT_INTERVAL_SECONDS,
   heartbeatRequestSchema,
   type HeartbeatResponse,
-} from "@snap2snap/contracts";
+} from "@memori-abadi/contracts";
 import { authenticateDevice, deviceError, deviceJson, parseBody } from "@/lib/server/device-api";
 import { heartbeatLicenseView, issueLease } from "@/lib/server/licenses";
 import { recordHeartbeat } from "@/lib/server/monitoring/heartbeat";

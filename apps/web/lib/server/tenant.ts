@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { getPrisma, type OrganizationMemberRole } from "@snap2snap/database";
+import { getPrisma, type OrganizationMemberRole } from "@memori-abadi/database";
 import { auth } from "@/auth";
 
 export type Viewer = {

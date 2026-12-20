@@ -1,5 +1,5 @@
 import "server-only";
-import { getPrisma, type Prisma } from "@snap2snap/database";
+import { getPrisma, type Prisma } from "@memori-abadi/database";
 
 export async function audit(
   actor: { id: string; email: string },

@@ -1,5 +1,5 @@
-import type { DeviceHealth } from "@snap2snap/contracts";
-import { getPrisma, type Photobox } from "@snap2snap/database";
+import type { DeviceHealth } from "@memori-abadi/contracts";
+import { getPrisma, type Photobox } from "@memori-abadi/database";
 import { createNotifications } from "./notify";
 import { evaluateHealth, formatDuration, shouldSample, type NotificationDraft } from "./rules";
 

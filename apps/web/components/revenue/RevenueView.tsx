@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getPrisma, type Prisma } from "@snap2snap/database";
+import { getPrisma, type Prisma } from "@memori-abadi/database";
 import { RevenueChart } from "@/components/charts/RevenueChart";
 import { PAYMENT_STATUSES, PaymentStatusBadge, paymentStatusLabel } from "@/components/payments";
 import { Button, Card, CardTitle, EmptyState, Stat, Table, Td, inputClass } from "@/components/ui";

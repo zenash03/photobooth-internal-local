@@ -14,7 +14,7 @@ import {
   previewSize,
   readPngInfo,
   sortSlotsReadingOrder,
-} from "@snap2snap/contracts";
+} from "@memori-abadi/contracts";
 
 /** Minimal valid PNG header + IDAT for the given size and colour type. */
 function png(width: number, height: number, colorType: number, extraChunk?: string): Uint8Array {

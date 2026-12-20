@@ -1,5 +1,5 @@
 {
-  "name": "@snap2snap/web",
+  "name": "@memori-abadi/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -13,10 +13,10 @@
   },
   "dependencies": {
     "@auth/prisma-adapter": "2.11.3",
-    "@snap2snap/auth": "workspace:*",
-    "@snap2snap/contracts": "workspace:^",
-    "@snap2snap/database": "workspace:*",
-    "@snap2snap/security": "workspace:^",
+    "@memori-abadi/auth": "workspace:*",
+    "@memori-abadi/contracts": "workspace:^",
+    "@memori-abadi/database": "workspace:*",
+    "@memori-abadi/security": "workspace:^",
     "next": "16.5.1",
     "next-auth": "5.0.0-beta.32",
     "react": "19.3.1",
@@ -26,7 +26,7 @@
     "zod": "^4"
   },
   "devDependencies": {
-    "@snap2snap/shared": "workspace:*",
+    "@memori-abadi/shared": "workspace:*",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

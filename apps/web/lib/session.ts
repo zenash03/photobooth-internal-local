@@ -4,8 +4,8 @@ import {
   requireOrganizationRole as verifyOrganizationRole,
   resolveOrganizationForUser,
   type OrganizationPermission,
-} from "@snap2snap/auth";
-import type { OrganizationMemberRole } from "@snap2snap/database";
+} from "@memori-abadi/auth";
+import type { OrganizationMemberRole } from "@memori-abadi/database";
 import { auth } from "@/auth";
 import { notFound, redirect } from "next/navigation";
 

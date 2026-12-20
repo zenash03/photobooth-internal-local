@@ -1,5 +1,5 @@
 import "server-only";
-import { getPrisma, type Severity } from "@snap2snap/database";
+import { getPrisma, type Severity } from "@memori-abadi/database";
 import type { TenantContext } from "./tenant";
 
 /** Read marker of this member; platform admins viewing a tenant have none (nothing shows as unread). */

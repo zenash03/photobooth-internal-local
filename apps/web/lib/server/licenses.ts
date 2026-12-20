@@ -1,7 +1,7 @@
 import "server-only";
-import { OFFLINE_GRACE_HOURS } from "@snap2snap/contracts";
-import type { Photobox, License } from "@snap2snap/database";
-import { signLease } from "@snap2snap/security";
+import { OFFLINE_GRACE_HOURS } from "@memori-abadi/contracts";
+import type { Photobox, License } from "@memori-abadi/database";
+import { signLease } from "@memori-abadi/security";
 import { getLeaseSigningKey } from "./config";
 
 export { heartbeatLicenseView, isExpired, licenseState, UNASSIGNED_LICENSE_STATE } from "./license-policy";

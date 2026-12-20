@@ -1,4 +1,4 @@
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { provisionOrganizationAccount } from "./provision";
 
 function readArg(name: string): string {

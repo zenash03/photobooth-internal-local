@@ -1,5 +1,5 @@
 import "server-only";
-import { getPrisma, type PaymentStatus, type Prisma } from "@snap2snap/database";
+import { getPrisma, type PaymentStatus, type Prisma } from "@memori-abadi/database";
 import { wibDay, type Period } from "./periods";
 
 export type PaymentTotals = {

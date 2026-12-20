@@ -1,5 +1,5 @@
-import { getPrisma } from "@snap2snap/database";
-import { verifyPassword } from "@snap2snap/security";
+import { getPrisma } from "@memori-abadi/database";
+import { verifyPassword } from "@memori-abadi/security";
 import { isValidEmail, normalizeEmail } from "./email";
 import type { PublicUser } from "./register";
 

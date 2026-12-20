@@ -1,5 +1,5 @@
 {
-  "name": "@snap2snap/auth",
+  "name": "@memori-abadi/auth",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "provision": "tsx src/provision-cli.ts"
   },
   "dependencies": {
-    "@snap2snap/database": "workspace:*",
-    "@snap2snap/security": "workspace:*"
+    "@memori-abadi/database": "workspace:*",
+    "@memori-abadi/security": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22",

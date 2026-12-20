@@ -1,5 +1,5 @@
 import "server-only";
-import type { PaymentStatus, Prisma } from "@snap2snap/database";
+import type { PaymentStatus, Prisma } from "@memori-abadi/database";
 import { resolvePeriod, type Period } from "./periods";
 
 export type PaymentSearch = { photobox?: string; status?: string; period?: string; before?: string };

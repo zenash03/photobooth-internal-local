@@ -1,4 +1,4 @@
-import type { FramesResponse } from "@snap2snap/contracts";
+import type { FramesResponse } from "@memori-abadi/contracts";
 import { deviceJson } from "@/lib/server/device-api";
 import { authenticateLicensedDevice } from "@/lib/server/device-frames";
 import { framesForPhotobox, toDeviceFrame } from "@/lib/server/frames";

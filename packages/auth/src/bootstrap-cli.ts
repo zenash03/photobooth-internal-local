@@ -1,5 +1,5 @@
 import { bootstrapMemoriAbadiOrganization } from "./bootstrap";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 
 function readEnv(name: string): string {
   const value = process.env[name];

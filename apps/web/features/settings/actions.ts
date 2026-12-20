@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getPrisma, type OrganizationMemberRole } from "@snap2snap/database";
-import { encryptSecret } from "@snap2snap/security";
+import { getPrisma, type OrganizationMemberRole } from "@memori-abadi/database";
+import { encryptSecret } from "@memori-abadi/security";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { checkServerKey, PaymentNotConfiguredError, secretsKey } from "@/lib/server/payments/midtrans";

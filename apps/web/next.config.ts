@@ -11,10 +11,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: workspaceRoot,
   transpilePackages: [
-    "@snap2snap/database",
-    "@snap2snap/auth",
-    "@snap2snap/security",
-    "@snap2snap/contracts",
+    "@memori-abadi/database",
+    "@memori-abadi/auth",
+    "@memori-abadi/security",
+    "@memori-abadi/contracts",
   ],
   experimental: {
     agentFeedback: true,

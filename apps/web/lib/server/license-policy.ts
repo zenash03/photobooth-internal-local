@@ -1,4 +1,4 @@
-import { type LicenseState } from "@snap2snap/contracts";
+import { type LicenseState } from "@memori-abadi/contracts";
 
 export function isExpired(license: { type: "LIFETIME" | "EXPIRING"; expiresAt: Date | null }, now = new Date()): boolean {
   return license.type === "EXPIRING" && license.expiresAt !== null && license.expiresAt <= now;

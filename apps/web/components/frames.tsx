@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { categoryCounts, categoryKey } from "@snap2snap/contracts";
+import { categoryCounts, categoryKey } from "@memori-abadi/contracts";
 import { Badge, cx } from "@/components/ui";
 
 export const framePreviewUrl = (f: { id: string; version: number }) => `/api/frames/${f.id}/preview.png?v=${f.version}`;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createPaymentRequestSchema } from "@snap2snap/contracts";
+import { createPaymentRequestSchema } from "@memori-abadi/contracts";
 import {
   describeMidtransFailure,
   MidtransError,
@@ -16,7 +16,7 @@ import {
   sanitizeMidtransBody,
 } from "./midtrans";
 import { swallowPersistError } from "./service";
-import type { Payment } from "@snap2snap/database";
+import type { Payment } from "@memori-abadi/database";
 import { toView } from "./service";
 
 const CHARGE = {

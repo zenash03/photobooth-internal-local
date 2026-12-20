@@ -65,7 +65,7 @@ Responsibilities stay separated: `web` renders the UI, `api` owns HTTP, `gateway
 ```bash
 pnpm install                        # also generates the Prisma client
 cp .env.example .env.local          # then fill DATABASE_URL and AUTH_SECRET
-pnpm --filter @snap2snap/web keygen # prints LICENSE_SIGNING_PRIVATE_KEY and SECRETS_KEY for .env.local
+pnpm --filter @memori-abadi/web keygen # prints LICENSE_SIGNING_PRIVATE_KEY and SECRETS_KEY for .env.local
 pnpm db:migrate
 pnpm db:seed                        # first platform admin (SEED_ADMIN_*); demo needs SEED_DEMO=true and ALLOW_DEMO_SEED=true
 pnpm dev

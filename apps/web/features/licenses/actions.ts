@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getPrisma } from "@snap2snap/database";
-import { generateLicenseKey, hashLicenseKey, licenseKeyHint } from "@snap2snap/security";
+import { getPrisma } from "@memori-abadi/database";
+import { generateLicenseKey, hashLicenseKey, licenseKeyHint } from "@memori-abadi/security";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { EXPIRY_NOTICE_RESET } from "@/lib/server/expiry-notice";

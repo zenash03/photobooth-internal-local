@@ -1,4 +1,4 @@
-import type { OrganizationMemberRole } from "@snap2snap/database";
+import type { OrganizationMemberRole } from "@memori-abadi/database";
 
 export const OrganizationPermission = {
   VIEW_ORGANIZATION: "view_organization",

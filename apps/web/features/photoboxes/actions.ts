@@ -1,6 +1,6 @@
 "use server";
 
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { canManage, requireTenant } from "@/lib/server/tenant";

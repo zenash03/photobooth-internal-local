@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, Stat, Table, Td, timeAgo } from "@/components/ui";
 import { formatIdr } from "@/lib/format";
 import { OFFLINE_AFTER_SECONDS } from "@/lib/server/config";

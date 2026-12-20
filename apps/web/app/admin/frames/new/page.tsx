@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { PageHeader } from "@/components/ui";
 import { savePlatformFrame } from "@/features/frames/actions";
 import { FrameEditor } from "@/features/frames/FrameEditor";

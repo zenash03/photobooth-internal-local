@@ -1,7 +1,7 @@
 import "server-only";
-import type { DeviceApiError, DeviceErrorCode } from "@snap2snap/contracts";
-import { getPrisma } from "@snap2snap/database";
-import { sha256 } from "@snap2snap/security";
+import type { DeviceApiError, DeviceErrorCode } from "@memori-abadi/contracts";
+import { getPrisma } from "@memori-abadi/database";
+import { sha256 } from "@memori-abadi/security";
 import type { z } from "zod";
 
 export function deviceError(status: number, code: DeviceErrorCode, message: string): Response {

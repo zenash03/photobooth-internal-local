@@ -1,4 +1,4 @@
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { paymentFilters } from "@/lib/server/payments/filters";
 import { findTenant } from "@/lib/server/tenant";
 

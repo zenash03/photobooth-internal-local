@@ -1,4 +1,4 @@
-import { createPaymentRequestSchema } from "@snap2snap/contracts";
+import { createPaymentRequestSchema } from "@memori-abadi/contracts";
 import { deviceJson, parseBody } from "@/lib/server/device-api";
 import { deviceWithOrg, licenseBlock, paymentError } from "@/lib/server/payments/device-routes";
 import { createPayment, toView } from "@/lib/server/payments/service";

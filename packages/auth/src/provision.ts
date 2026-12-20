@@ -1,5 +1,5 @@
-import { getPrisma } from "@snap2snap/database";
-import type { OrganizationMemberRole } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
+import type { OrganizationMemberRole } from "@memori-abadi/database";
 import { MEMORIABADI_ORGANIZATION_SLUG } from "./constants";
 import { isValidEmail, normalizeEmail } from "./email";
 import { createCredentialsUser } from "./users";

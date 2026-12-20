@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, describe, it } from "node:test";
-import { getPrisma, type Organization, type Photobox } from "@snap2snap/database";
-import { encryptSecret, parseSecretsKey } from "@snap2snap/security";
+import { getPrisma, type Organization, type Photobox } from "@memori-abadi/database";
+import { encryptSecret, parseSecretsKey } from "@memori-abadi/security";
 import {
   applyStatus,
   cancelPayment,

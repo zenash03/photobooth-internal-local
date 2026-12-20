@@ -1,10 +1,10 @@
-import { getPooledDatabaseUrl } from "@snap2snap/database/env";
+import { getPooledDatabaseUrl } from "@memori-abadi/database/env";
 import {
   allowOAuthSignIn,
   disableAdapterUserCreation,
   verifyUserCredentials,
-} from "@snap2snap/auth";
-import { getPrisma } from "@snap2snap/database";
+} from "@memori-abadi/auth";
+import { getPrisma } from "@memori-abadi/database";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
 import type { AdapterAccount } from "next-auth/adapters";

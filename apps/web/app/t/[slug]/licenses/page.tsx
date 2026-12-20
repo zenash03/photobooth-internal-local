@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { LicenseStatusBadge, LicenseTerm } from "@/components/status";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, formatDate, formatDateTime, timeAgo } from "@/components/ui";
 import { declineRequest } from "@/features/licenses/actions";

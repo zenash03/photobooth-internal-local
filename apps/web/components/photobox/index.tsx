@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { DeviceHealth } from "@snap2snap/contracts";
+import type { DeviceHealth } from "@memori-abadi/contracts";
 import { Badge, Card, cx, timeAgo } from "@/components/ui";
 import { formatIdr } from "@/lib/format";
 import type { Issue } from "@/lib/server/monitoring/rules";

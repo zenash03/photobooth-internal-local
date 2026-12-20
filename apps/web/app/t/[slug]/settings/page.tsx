@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, Table, Td } from "@/components/ui";
 import {
   AddMemberForm,

@@ -1,5 +1,5 @@
 import "server-only";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 
 const WIB_OFFSET_MS = 7 * 3600_000; // Asia/Jakarta, no DST
 const DAY_MS = 86400_000;

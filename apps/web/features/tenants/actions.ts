@@ -1,8 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { PUBLIC_ORGANIZATION_CREATION_ENABLED } from "@snap2snap/auth";
-import { getPrisma, Prisma } from "@snap2snap/database";
+import { PUBLIC_ORGANIZATION_CREATION_ENABLED } from "@memori-abadi/auth";
+import { getPrisma, Prisma } from "@memori-abadi/database";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
 import { requireViewer } from "@/lib/server/tenant";

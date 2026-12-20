@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { Prisma, type License, type Photobox } from "@snap2snap/database";
+import { Prisma, type License, type Photobox } from "@memori-abadi/database";
 import { activateLicense, unbindLicensePhotobox, type ActivateDb } from "./device-activate";
 
 function license(partial: Partial<License> & { photobox?: Photobox | null } = {}): License & { photobox: Photobox | null } {

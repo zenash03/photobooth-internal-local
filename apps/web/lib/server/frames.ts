@@ -17,8 +17,8 @@ import {
   type DeviceFrame,
   type FrameFormatName,
   type FrameSlot,
-} from "@snap2snap/contracts";
-import { FrameFormat, getPrisma, type Prisma } from "@snap2snap/database";
+} from "@memori-abadi/contracts";
+import { FrameFormat, getPrisma, type Prisma } from "@memori-abadi/database";
 
 const NAMES: Record<FrameFormat, FrameFormatName> = {
   [FrameFormat.STRIP]: "strip",

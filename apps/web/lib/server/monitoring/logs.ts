@@ -1,5 +1,5 @@
-import type { LogEntry, LogsResponse } from "@snap2snap/contracts";
-import { getPrisma, type Photobox, type LogLevel, type Prisma } from "@snap2snap/database";
+import type { LogEntry, LogsResponse } from "@memori-abadi/contracts";
+import { getPrisma, type Photobox, type LogLevel, type Prisma } from "@memori-abadi/database";
 import { groupDrafts, logNotification, THROTTLE_MS, type KeyedDraft } from "./log-rules";
 import { createThrottledNotifications } from "./notify";
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { notFound } from "next/navigation";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import type { PhotoboxSummary } from "@/components/photobox";
 import { asHealth, onlineStatus } from "./device-status";
 import { licenseState } from "./licenses";

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { Severity } from "@snap2snap/database";
+import type { Severity } from "@memori-abadi/database";
 import { NotificationList } from "@/components/notifications";
 import { Button, Card, PageHeader, cx } from "@/components/ui";
 import { markAllRead } from "@/features/notifications/actions";

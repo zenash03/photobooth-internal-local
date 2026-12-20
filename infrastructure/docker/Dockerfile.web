@@ -26,7 +26,7 @@ FROM base AS builder
 # Every workspace package has its own node_modules (pnpm symlinks), so take the whole tree.
 COPY --from=deps /app ./
 COPY . .
-RUN pnpm db:generate && pnpm --filter @snap2snap/web build
+RUN pnpm db:generate && pnpm --filter @memori-abadi/web build
 
 # Applies migrations, then seeds (first platform admin; demo data when SEED_DEMO=true).
 FROM base AS migrator

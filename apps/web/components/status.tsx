@@ -1,4 +1,4 @@
-import type { License } from "@snap2snap/database";
+import type { License } from "@memori-abadi/database";
 import { Badge, formatDate } from "@/components/ui";
 import { onlineStatus } from "@/lib/server/device-status";
 import { licenseState } from "@/lib/server/licenses";

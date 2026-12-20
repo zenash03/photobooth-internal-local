@@ -1,5 +1,5 @@
 import "server-only";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { authenticateDevice, deviceError } from "@/lib/server/device-api";
 import { licenseState } from "@/lib/server/licenses";
 import { describeMidtransFailure, MidtransError, PaymentNotConfiguredError, PaymentQrUnavailableError } from "./midtrans";

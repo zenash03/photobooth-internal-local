@@ -1,6 +1,6 @@
-import { getPrisma } from "@snap2snap/database";
-import type { Organization, OrganizationMember } from "@snap2snap/database";
-import type { OrganizationMemberRole } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
+import type { Organization, OrganizationMember } from "@memori-abadi/database";
+import type { OrganizationMemberRole } from "@memori-abadi/database";
 import {
   hasOrganizationPermission,
   type OrganizationPermission,

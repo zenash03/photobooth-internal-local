@@ -17,16 +17,16 @@ importers:
       '@auth/prisma-adapter':
         specifier: 2.11.3
         version: 2.11.3(@prisma/client@7.4.2(prisma@7.4.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3))
-      '@snap2snap/auth':
+      '@memori-abadi/auth':
         specifier: workspace:*
         version: link:../../packages/auth
-      '@snap2snap/contracts':
+      '@memori-abadi/contracts':
         specifier: workspace:^
         version: link:../../packages/contracts
-      '@snap2snap/database':
+      '@memori-abadi/database':
         specifier: workspace:*
         version: link:../../packages/database
-      '@snap2snap/security':
+      '@memori-abadi/security':
         specifier: workspace:^
         version: link:../../packages/security
       next:
@@ -51,7 +51,7 @@ importers:
         specifier: ^4
         version: 4.6.7
     devDependencies:
-      '@snap2snap/shared':
+      '@memori-abadi/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@tailwindcss/turbopack':
@@ -86,10 +86,10 @@ importers:
 
   packages/auth:
     dependencies:
-      '@snap2snap/database':
+      '@memori-abadi/database':
         specifier: workspace:*
         version: link:../database
-      '@snap2snap/security':
+      '@memori-abadi/security':
         specifier: workspace:*
         version: link:../security
     devDependencies:
@@ -134,7 +134,7 @@ importers:
         specifier: ^8
         version: 8.23.1
     devDependencies:
-      '@snap2snap/security':
+      '@memori-abadi/security':
         specifier: workspace:*
         version: link:../security
       '@types/node':

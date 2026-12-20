@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import type { MidtransEnvironment, Organization, Payment, PaymentMode } from "@snap2snap/database";
-import { decryptSecret, parseSecretsKey } from "@snap2snap/security";
+import type { MidtransEnvironment, Organization, Payment, PaymentMode } from "@memori-abadi/database";
+import { decryptSecret, parseSecretsKey } from "@memori-abadi/security";
 
 /** Midtrans Core API (QRIS). Endpoints as in Midtrans's official client libraries. */
 const BASE_URL: Record<MidtransEnvironment, string> = {

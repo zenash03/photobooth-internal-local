@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { requireTenant } from "@/lib/server/tenant";
 
 export async function markAllRead(slug: string): Promise<void> {

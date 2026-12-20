@@ -16,7 +16,7 @@
  * Run with `pnpm db:seed` from the repo root.
  */
 import { randomUUID } from "node:crypto";
-import { generateLicenseKey, hashLicenseKey, hashPassword, licenseKeyHint, randomToken, sha256 } from "@snap2snap/security";
+import { generateLicenseKey, hashLicenseKey, hashPassword, licenseKeyHint, randomToken, sha256 } from "@memori-abadi/security";
 import "../load-env";
 import { getPrisma, type Prisma } from "../src/index";
 import { assertDemoSeedAllowed } from "../src/seed-guards";

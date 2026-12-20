@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Severity } from "@snap2snap/database";
+import type { Severity } from "@memori-abadi/database";
 import { Badge, EmptyState, cx, formatDateTime } from "@/components/ui";
 
 const SEVERITY: Record<Severity, { tone: "red" | "amber" | "blue"; label: string; icon: string }> = {

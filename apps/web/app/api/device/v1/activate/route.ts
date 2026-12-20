@@ -2,8 +2,8 @@ import {
   HEARTBEAT_INTERVAL_SECONDS,
   activateRequestSchema,
   type ActivateResponse,
-} from "@snap2snap/contracts";
-import { hashLicenseKey } from "@snap2snap/security";
+} from "@memori-abadi/contracts";
+import { hashLicenseKey } from "@memori-abadi/security";
 import { activateLicense } from "@/lib/server/device-activate";
 import { deviceError, deviceJson, parseBody } from "@/lib/server/device-api";
 import { enforceRateLimit, rateLimitResponse, clientIp } from "@/lib/server/rate-limit";

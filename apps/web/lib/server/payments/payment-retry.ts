@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { CreatePaymentRequest } from "@snap2snap/contracts";
-import type { Payment, PaymentStatus } from "@snap2snap/database";
+import type { CreatePaymentRequest } from "@memori-abadi/contracts";
+import type { Payment, PaymentStatus } from "@memori-abadi/database";
 import { mapMidtransStatus, nextStatus, type PaymentStatusName } from "./status-rules";
 import type { MidtransTransaction } from "./midtrans";
 

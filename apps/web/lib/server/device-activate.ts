@@ -1,5 +1,5 @@
-import { Prisma, getPrisma, type License, type Photobox } from "@snap2snap/database";
-import { randomToken, sha256 } from "@snap2snap/security";
+import { Prisma, getPrisma, type License, type Photobox } from "@memori-abadi/database";
+import { randomToken, sha256 } from "@memori-abadi/security";
 
 export type ActivateInput = {
   keyHash: string;

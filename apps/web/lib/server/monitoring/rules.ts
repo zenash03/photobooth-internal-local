@@ -2,7 +2,7 @@
  * Pure health rules: compare the previous and the new heartbeat health of a booth and decide which
  * notifications to raise. No I/O here, so it is unit-tested (rules.test.ts) and safe to import anywhere.
  */
-import type { DeviceHealth } from "@snap2snap/contracts";
+import type { DeviceHealth } from "@memori-abadi/contracts";
 
 export const PAPER_LOW_AT = 20; // prints left
 export const DISK_LOW_BYTES = 5 * 1024 ** 3; // 5 GB

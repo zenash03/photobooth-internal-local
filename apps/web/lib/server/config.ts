@@ -1,13 +1,13 @@
 import "server-only";
 import type { KeyObject } from "node:crypto";
-import { loadPrivateKey, publicKeyPemFromPrivate } from "@snap2snap/security";
+import { loadPrivateKey, publicKeyPemFromPrivate } from "@memori-abadi/security";
 
 let signingKey: { privateKey: KeyObject; publicKeyPem: string } | null = null;
 
 /**
  * Ed25519 key used to sign license leases. Set LICENSE_SIGNING_PRIVATE_KEY to the PKCS#8 PEM
  * (literal "\n" sequences are accepted so it fits on one env line). Generate one with
- * `pnpm --filter @snap2snap/web license:keygen`.
+ * `pnpm --filter @memori-abadi/web license:keygen`.
  */
 export function getLeaseSigningKey(): { privateKey: KeyObject; publicKeyPem: string } {
   if (signingKey) return signingKey;

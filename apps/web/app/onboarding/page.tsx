@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PUBLIC_ORGANIZATION_CREATION_ENABLED } from "@snap2snap/auth";
+import { PUBLIC_ORGANIZATION_CREATION_ENABLED } from "@memori-abadi/auth";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { CreateTenantForm } from "@/features/tenants/CreateTenantForm";
 import { requireViewer } from "@/lib/server/tenant";

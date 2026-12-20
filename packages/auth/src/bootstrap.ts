@@ -1,4 +1,4 @@
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import {
   MEMORIABADI_ORGANIZATION_NAME,
   MEMORIABADI_ORGANIZATION_SLUG,

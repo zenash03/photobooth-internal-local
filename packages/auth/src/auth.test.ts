@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
-import { getPrisma } from "@snap2snap/database";
-import { isArgon2idHash } from "@snap2snap/security";
+import { getPrisma } from "@memori-abadi/database";
+import { isArgon2idHash } from "@memori-abadi/security";
 import { verifyUserCredentials } from "./credentials";
 import { registerUser } from "./register";
 import { createCredentialsUser } from "./users";

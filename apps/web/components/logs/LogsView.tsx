@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { DEVICE_EVENTS } from "@snap2snap/contracts";
-import { getPrisma, type LogLevel, type Prisma } from "@snap2snap/database";
+import { DEVICE_EVENTS } from "@memori-abadi/contracts";
+import { getPrisma, type LogLevel, type Prisma } from "@memori-abadi/database";
 import { Badge, Button, Card, EmptyState, Table, Td, inputClass } from "@/components/ui";
 
 const PAGE_SIZE = 100;

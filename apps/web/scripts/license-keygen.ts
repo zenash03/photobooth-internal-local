@@ -5,7 +5,7 @@
  * Pass --secrets-only to print only SECRETS_KEY.
  */
 import { randomBytes } from "node:crypto";
-import { generateSigningKeyPair } from "@snap2snap/security";
+import { generateSigningKeyPair } from "@memori-abadi/security";
 
 const secretsOnly = process.argv.includes("--secrets-only");
 console.log("# Add to .env.local in the repository root (keep secret, back them up: losing SECRETS_KEY means owners must re-enter their Midtrans keys):");
