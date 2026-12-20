@@ -113,23 +113,23 @@ enum LicenseType {
 
 /// A license key for one photobox PC. The key itself is never stored, only its SHA-256.
 model License {
-  id             String      @id @default(uuid()) @db.Uuid
-  organizationId String      @db.Uuid
-  label          String
-  keyHash        String      @unique
-  keyHint        String
-  type           LicenseType
-  expiresAt      DateTime?
-  enabled        Boolean     @default(true)
-  disabledReason String?
+  id                      String      @id @default(uuid()) @db.Uuid
+  organizationId          String      @db.Uuid
+  label                   String
+  keyHash                 String      @unique
+  keyHint                 String
+  type                    LicenseType
+  expiresAt               DateTime?
+  enabled                 Boolean     @default(true)
+  disabledReason          String?
   /// Delivery of the one-time "this license expired" email for the current expiresAt.
   expiryNoticeStatus      String?
   expiryNoticeExpiresAt   DateTime?
   expiryNoticeSentAt      DateTime?
   expiryNoticeAttemptedAt DateTime?
   expiryNoticeError       String?
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   photobox     Photobox?
@@ -345,9 +345,9 @@ model Payment {
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
 
-  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  photobox     Photobox              @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
-  events       PaymentEvent[]
+  organization  Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox      Photobox              @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+  events        PaymentEvent[]
   orderAttempts PaymentOrderAttempt[]
 
   @@unique([photoboxId, clientReference], name: "photoboxId_clientReference")
@@ -407,7 +407,11 @@ model AuditLog {
 }
 
 enum FrameFormat {
+  /// One 2×6 strip design, printed twice and cut.
   STRIP
+  /// A 4×6 sheet with a different strip on each half, cut in the middle.
+  STRIP_PAIR
+  /// The whole 4×6 sheet, not cut.
   POSTCARD
 }
 

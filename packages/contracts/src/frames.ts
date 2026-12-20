@@ -5,13 +5,48 @@
  * by the server, and by tests.
  */
 
-export type FrameFormatName = "strip" | "postcard";
+/**
+ * How the 4×6 sheet is printed:
+ * - "strip": one 2×6 design, printed twice side by side, CUT in the middle (two identical strips).
+ * - "strip-pair": a 4×6 design whose left and right halves are two different strips, CUT in the middle.
+ * - "postcard": the whole 4×6 sheet, NOT cut.
+ * The booth sends cut jobs to the printer queue with the DNP 2-inch cut on (photobooth-ps PrinterOptions).
+ */
+export type FrameFormatName = "strip" | "strip-pair" | "postcard";
 
-/** Print pixels at 300 dpi. A strip is printed twice and cut; a postcard is the whole 4×6 sheet. */
-export const FRAME_SIZES: Record<FrameFormatName, { width: number; height: number; label: string }> = {
-  strip: { width: 600, height: 1800, label: "Strip (2×6 in)" },
-  postcard: { width: 1200, height: 1800, label: "Postcard (4×6 in)" },
+export const FRAME_FORMATS: FrameFormatName[] = ["strip", "strip-pair", "postcard"];
+
+/** Size of the uploaded picture in print pixels at 300 dpi. */
+export const FRAME_SIZES: Record<FrameFormatName, { width: number; height: number; label: string; hint: string; cut: boolean }> = {
+  strip: { width: 600, height: 1800, label: "Strip, cut", hint: "One 2×6 strip design, printed twice and cut in half", cut: true },
+  "strip-pair": { width: 1200, height: 1800, label: "Two strips, cut", hint: "A 4×6 sheet with a different strip on each half, cut in half", cut: true },
+  postcard: { width: 1200, height: 1800, label: "Postcard, no cut", hint: "The whole 4×6 sheet, printed once, not cut", cut: false },
 };
+
+/** One strip. In a "strip-pair" the photo boxes are placed on the left strip and repeated on the right. */
+export const STRIP_SIZE = { width: 600, height: 1800 } as const;
+
+/** Where photo boxes live: the strip for both strip formats, the whole sheet for a postcard. */
+export const slotArea = (format: FrameFormatName) => (format === "postcard" ? FRAME_SIZES.postcard : STRIP_SIZE);
+
+/** What the booth calls it: both strip formats are "strip" (cut), the postcard is "postcard" (no cut). */
+export const boothFormat = (format: FrameFormatName): "strip" | "postcard" => (format === "postcard" ? "postcard" : "strip");
+
+/** Pictures within 1.5% of the right shape are accepted and scaled to the print size. */
+const SHAPE_TOLERANCE = 0.015;
+
+/**
+ * Print types a picture of this size can be used for, judged by its shape (any resolution):
+ * 1:3 → strip; 2:3 → two strips or postcard. Empty when the shape fits nothing.
+ */
+export function formatsForImage(width: number, height: number): FrameFormatName[] {
+  if (!(width > 0 && height > 0)) return [];
+  const ratio = width / height;
+  const near = (want: number) => Math.abs(ratio - want) / want <= SHAPE_TOLERANCE;
+  if (near(1 / 3)) return ["strip"];
+  if (near(2 / 3)) return ["postcard", "strip-pair"];
+  return [];
+}
 
 /** The desktop app's picker previews are 2/3 of the print size (400×1200 strip, 800×1200 postcard). */
 export const FRAME_PREVIEW_SCALE = 2 / 3;
@@ -67,8 +102,9 @@ export function categoryCounts(frames: Array<{ categories: string[] }>): Array<{
 
 export type FrameSlot = { x: number; y: number; width: number; height: number };
 
+/** The booth's picker preview: 2/3 of a strip (400×1200, the left strip of a pair) or of the postcard (800×1200). */
 export function previewSize(format: FrameFormatName) {
-  const { width, height } = FRAME_SIZES[format];
+  const { width, height } = slotArea(format);
   return { width: Math.round(width * FRAME_PREVIEW_SCALE), height: Math.round(height * FRAME_PREVIEW_SCALE) };
 }
 
@@ -86,7 +122,7 @@ export type SlotCheck = { problems: string[]; warnings: string[] };
 
 /** Problems block saving; warnings are shown to the designer. */
 export function checkSlots(format: FrameFormatName, slots: unknown): SlotCheck {
-  const { width: W, height: H } = FRAME_SIZES[format];
+  const { width: W, height: H } = slotArea(format);
   const problems: string[] = [];
   const warnings: string[] = [];
   if (!Array.isArray(slots) || slots.length === 0) return { problems: ["Add at least one photo box."], warnings };
@@ -106,7 +142,7 @@ export function checkSlots(format: FrameFormatName, slots: unknown): SlotCheck {
       problems.push(`Photo ${n} is too small (at least ${MIN_SLOT_SIZE}×${MIN_SLOT_SIZE} px).`);
     }
     if (slot.x < 0 || slot.y < 0 || slot.x + slot.width > W || slot.y + slot.height > H) {
-      problems.push(`Photo ${n} goes outside the ${W}×${H} frame.`);
+      problems.push(format === "strip-pair" ? `Photo ${n} must stay on the left strip (${W}×${H}).` : `Photo ${n} goes outside the ${W}×${H} frame.`);
     } else if (
       slot.x < FRAME_SAFE_MARGIN ||
       slot.y < FRAME_SAFE_MARGIN ||
@@ -176,9 +212,13 @@ export function readPngInfo(bytes: Uint8Array): PngInfo | null {
  * swaps each for the guest's cropped photo), then the PNG on top, so its transparent holes show the
  * photos. Only an embedded data: image, no scripts or external files, so it passes the app's checks.
  */
-export function buildFrameSvg(format: FrameFormatName, slots: FrameSlot[], overlayPngBase64: string): string {
-  const { width: W, height: H } = FRAME_SIZES[format];
+export function buildFrameSvg(format: FrameFormatName, slots: FrameSlot[], overlayPngBase64: string, side: "left" | "right" = "left"): string {
+  const { width: W, height: H } = slotArea(format);
+  const sheet = FRAME_SIZES[format];
   if (!/^[A-Za-z0-9+/]+=*$/.test(overlayPngBase64)) throw new Error("overlay must be base64");
+  if (side === "right" && format !== "strip-pair") throw new Error("only a strip pair has a right strip");
+  // A strip pair embeds the whole 4×6 picture and shifts it, so each strip shows its own half (the SVG clips the rest).
+  const imageX = side === "right" ? -STRIP_SIZE.width : 0;
   const rects = slots
     .map(
       (s, i) =>
@@ -189,7 +229,7 @@ export function buildFrameSvg(format: FrameFormatName, slots: FrameSlot[], overl
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`,
     `  <rect width="${W}" height="${H}" fill="#FFFFFF"/>`,
     rects,
-    `  <image x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" href="data:image/png;base64,${overlayPngBase64}"/>`,
+    `  <image x="${imageX}" y="0" width="${sheet.width}" height="${sheet.height}" preserveAspectRatio="none" href="data:image/png;base64,${overlayPngBase64}"/>`,
     `</svg>`,
     "",
   ].join("\n");
@@ -205,7 +245,8 @@ export type DeviceFrame = {
   /** Use as the booth's template id (folder name, session frameId, frameId in logs). */
   templateId: string;
   name: string;
-  format: FrameFormatName;
+  /** The booth's format: "strip" (cut) or "postcard" (no cut). A strip pair is a "strip" with `svgBPath`. */
+  format: "strip" | "postcard";
   shots: number;
   layout: string;
   layoutName: string;
@@ -216,6 +257,8 @@ export type DeviceFrame = {
   updatedAt: string;
   /** Paths on this server, same Bearer token. */
   svgPath: string;
+  /** Two-strip sheets only: the right strip's design (the booth's strip-b.svg). Same photo boxes, cut in half. */
+  svgBPath?: string;
   previewPath: string;
 };
 
