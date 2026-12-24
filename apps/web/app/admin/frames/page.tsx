@@ -42,7 +42,14 @@ async function AdminFramesBody({ searchParams }: { searchParams: Promise<{ saved
       <PageHeader
         title="Snap2Snap frames"
         description="Frames the Snap2Snap team publishes for businesses. Each business can still turn a frame off or limit it to some photoboxes."
-        actions={<ButtonLink href="/admin/frames/new">+ New frame</ButtonLink>}
+        actions={
+          <div className="flex gap-2">
+            <ButtonLink href="/admin/frames/designs" variant="secondary">
+              Design a frame
+            </ButtonLink>
+            <ButtonLink href="/admin/frames/new">+ Upload frame</ButtonLink>
+          </div>
+        }
       />
       {saved ? (
         <div className="mb-6">

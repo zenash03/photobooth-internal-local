@@ -375,3 +375,5 @@ export type GuestUploadCompleteView = {
 };
 
 export * from "./frames";
+export * from "./frame-design";
+export * from "./frame-templates";

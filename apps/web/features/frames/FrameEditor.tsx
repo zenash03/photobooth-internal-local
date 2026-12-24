@@ -34,6 +34,8 @@ type Props = {
   /** Categories already used by frames this person can see, for suggestions. */
   categorySuggestions: string[];
   initial?: { name: string; format: FrameFormatName; slots: FrameSlot[]; categories: string[]; overlayUrl: string };
+  /** Made in the frame designer: load its rendered PNG and photo boxes instead of an upload. */
+  fromDesign?: { id: string; url: string; name: string; format: FrameFormatName; slots: FrameSlot[] };
 };
 
 /** Height of the editing stage on screen; print pixels are scaled to fit. */
@@ -203,7 +205,7 @@ async function renderPreview(img: HTMLImageElement, format: FrameFormatName, slo
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 
-export function FrameEditor({ save, cancelHref, target, categorySuggestions, initial }: Props) {
+export function FrameEditor({ save, cancelHref, target, categorySuggestions, initial, fromDesign }: Props) {
   const [name, setName] = useState(initial?.name ?? "");
   const [categories, setCategories] = useState<string[]>(initial?.categories ?? []);
   const [format, setFormat] = useState<FrameFormatName>(initial?.format ?? "strip");
@@ -332,6 +334,28 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
     }
   }
 
+  // Frame designer hand-off: use the design's print PNG as if it were uploaded, with its exact boxes.
+  useEffect(() => {
+    if (!fromDesign) return;
+    let live = true;
+    (async () => {
+      const res = await fetch(fromDesign.url);
+      if (!res.ok) throw new Error("Could not load the design. Save it again in the designer.");
+      const blob = await res.blob();
+      if (!live) return;
+      await onFile(new File([blob], `${fromDesign.name || "design"}.png`, { type: "image/png" }));
+      if (!live) return;
+      setFormat(fromDesign.format);
+      setSlots(fromDesign.slots);
+      setName((n) => n || fromDesign.name.slice(0, MAX_FRAME_NAME_LENGTH));
+      setMessage(`Made from the design "${fromDesign.name}". Check the name and categories, choose where to use it, then save.`);
+    })().catch((e: unknown) => live && setError(e instanceof Error ? e.message : "Could not load the design."));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once for the design in the URL.
+  }, [fromDesign?.id]);
+
   /** Switch between the print types this picture allows; the photo boxes are found again for the new area. */
   function changeFormat(next: FrameFormatName) {
     if (next === format || !allowed.includes(next)) return;
@@ -441,6 +465,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
         fd.set("slots", JSON.stringify(slots));
         fd.set("categories", JSON.stringify(categories));
         if (file) fd.set("overlay", file);
+        if (fromDesign) fd.set("designId", fromDesign.id);
         fd.set("preview", new File([await renderPreview(image, format, slots)], "preview.png", { type: "image/png" }));
         if (target.kind === "photoboxes") fd.set("photoboxIds", JSON.stringify(boxTarget === "some" ? chosen : []));
         else {
