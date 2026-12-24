@@ -239,3 +239,4 @@ export type PaymentView = {
 export * from "./frames";
 export * from "./frame-design";
 export * from "./frame-templates";
+export * from "./booth-theme";

@@ -53,24 +53,24 @@ model VerificationToken {
 
 /// A tenant: one photobox business with one or more photoboxes.
 model Organization {
-  id                    String              @id @default(uuid()) @db.Uuid
-  name                  String
-  slug                  String              @unique
-  contactPhone          String?
+  id                                   String              @id @default(uuid()) @db.Uuid
+  name                                 String
+  slug                                 String              @unique
+  contactPhone                         String?
   /// Whose Midtrans account guests pay into (set by a platform admin).
-  paymentMode           PaymentMode         @default(OWN)
+  paymentMode                          PaymentMode         @default(OWN)
   /// The tenant's own Midtrans server key, AES-256-GCM encrypted (used when paymentMode = OWN).
-  midtransServerKeyEnc  String?
-  midtransServerKeyHint String?
+  midtransServerKeyEnc                 String?
+  midtransServerKeyHint                String?
   /// Midtrans HTTP notification Signature Secret Key (OWN). Not the Server Key.
-  midtransSignatureSecretEnc  String?
-  midtransSignatureSecretHint String?
+  midtransSignatureSecretEnc           String?
+  midtransSignatureSecretHint          String?
   /// Previous OWN Signature Secret, AES-256-GCM. Accepted only until midtransPrevSignatureSecretExpiresAt.
   midtransPrevSignatureSecretEnc       String?
   midtransPrevSignatureSecretExpiresAt DateTime?
-  midtransEnvironment   MidtransEnvironment @default(SANDBOX)
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
+  midtransEnvironment                  MidtransEnvironment @default(SANDBOX)
+  createdAt                            DateTime            @default(now())
+  updatedAt                            DateTime            @updatedAt
 
   members         OrganizationMember[]
   licenses        License[]
@@ -84,6 +84,7 @@ model Organization {
   frameAudience   FrameAudienceOrganization[]
   frameDesigns    FrameDesign[]
   designAssets    DesignAsset[]
+  boothThemes     BoothTheme[]
 }
 
 enum OrganizationMemberRole {
@@ -206,6 +207,9 @@ model Photobox {
   notifications Notification[]
   logs          DeviceLog[]
   payments      Payment[]
+  /// This photobox's own look; null = the business's default look.
+  boothThemeId  String?        @db.Uuid
+  boothTheme    BoothTheme?    @relation(fields: [boothThemeId], references: [id], onDelete: SetNull)
 
   @@index([organizationId])
   @@index([lastSeenAt])
@@ -322,40 +326,40 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id                    String              @id @default(uuid()) @db.Uuid
-  organizationId        String              @db.Uuid
-  photoboxId            String              @db.Uuid
+  id                          String              @id @default(uuid()) @db.Uuid
+  organizationId              String              @db.Uuid
+  photoboxId                  String              @db.Uuid
   /// Current Midtrans order id (latest charge attempt).
-  orderId               String              @unique
-  clientReference       String
+  orderId                     String              @unique
+  clientReference             String
   /// SHA-256 of immutable create fields (amount, description, sessionId, frameName).
-  requestFingerprint    String
-  sessionId             String?
-  description           String?
-  frameName             String?
-  amount                Int
-  mode                  PaymentMode
-  environment           MidtransEnvironment
+  requestFingerprint          String
+  sessionId                   String?
+  description                 String?
+  frameName                   String?
+  amount                      Int
+  mode                        PaymentMode
+  environment                 MidtransEnvironment
   /// Encrypted Midtrans server key snapshot at charge time (OWN mode). Never log/decrypt for clients.
-  midtransServerKeyEnc  String?
+  midtransServerKeyEnc        String?
   /// Encrypted Signature Secret Key snapshot at charge time (OWN). Used only for webhook HMAC.
-  midtransSignatureSecretEnc String?
+  midtransSignatureSecretEnc  String?
   /// Pre-change payments with no Signature Secret may verify HMAC with the historical Server Key.
-  midtransLegacyServerKeyHmac Boolean @default(false)
-  status                PaymentStatus       @default(PENDING)
-  paymentType           String              @default("qris")
-  acquirer              String?
-  issuer                String?
-  midtransTransactionId String?
-  qrString              String?
-  qrImageUrl            String?
-  expiresAt             DateTime?
-  paidAt                DateTime?
-  lastCheckedAt         DateTime?
+  midtransLegacyServerKeyHmac Boolean             @default(false)
+  status                      PaymentStatus       @default(PENDING)
+  paymentType                 String              @default("qris")
+  acquirer                    String?
+  issuer                      String?
+  midtransTransactionId       String?
+  qrString                    String?
+  qrImageUrl                  String?
+  expiresAt                   DateTime?
+  paidAt                      DateTime?
+  lastCheckedAt               DateTime?
   /// While set in the future, another worker must not start a new Midtrans charge for this row.
-  chargeLockUntil       DateTime?
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
+  chargeLockUntil             DateTime?
+  createdAt                   DateTime            @default(now())
+  updatedAt                   DateTime            @updatedAt
 
   organization  Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   photobox      Photobox              @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
@@ -539,4 +543,24 @@ model FrameUse {
 
   @@id([frameId, organizationId])
   @@index([organizationId])
+}
+
+/// How a business's booth screens look (colours, fonts, logo, words). See @memori-abadi/contracts booth-theme.
+model BoothTheme {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  name           String
+  /// The look document (BoothThemeDoc).
+  document       Json
+  /// The business's default look: used by every photobox without its own. At most one per business.
+  isDefault      Boolean  @default(false)
+  createdById    String?  @db.Uuid
+  updatedById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photoboxes   Photobox[]
+
+  @@index([organizationId, isDefault])
 }

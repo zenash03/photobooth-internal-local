@@ -252,6 +252,57 @@ The desktop app (photobooth-ps, `electron/cloud/`) syncs at start-up and every 5
 version in its own folder so a running session never sees its frame change, and lists new frames
 between sessions.
 
+## Booth look (`GET /theme`)
+
+Each business can give its photobox screens its own look on the website (**Booth look**): colours,
+fonts, logo, start picture and the guest-facing words. One look is the business default; a photobox
+can be given another look instead (e.g. a wedding booth).
+
+```http
+GET /api/device/v1/theme
+Authorization: Bearer <deviceToken>
+```
+
+```json
+{
+  "theme": {
+    "id": "9fabc1f5-…",
+    "name": "Wedding night",
+    "version": "00a4acab0a5e2264",
+    "override": {
+      "meta": { "id": "cloud", "name": "Wedding night" },
+      "colors": { "background": "#0f0e13", "text": "#f6f1e7", "primary": "#d4af37", "…": "…" },
+      "fonts": { "display": { "family": "Playfair Display", "fallback": "Georgia, serif",
+                              "faces": [{ "src": "cloud-theme:playfair-display-latin-700-normal.woff2", "weight": 700 }] } },
+      "typography": { "displayWeight": 700, "buttonWeight": 700, "…": "…" },
+      "radius": { "sm": "8px", "md": "16px", "lg": "28px", "pill": "999px" },
+      "assets": { "logo": "", "logoWithName": true,
+                  "attractBackground": "cloud-theme:background-<assetId>.jpg", "attractScrim": 0.6 },
+      "copy": { "attractTitle": "Selamat menempuh hidup baru" }
+    },
+    "files": [
+      { "name": "playfair-display-latin-700-normal.woff2", "url": "/booth-fonts/playfair-display-latin-700-normal.woff2" },
+      { "name": "background-<assetId>.jpg", "url": "/api/device/v1/theme/assets/<assetId>" }
+    ]
+  }
+}
+```
+
+- `theme: null`: no look is set; the booth keeps its own built-in look.
+- `override` is a partial desktop `Theme` (photobooth-ps `src/theme/types.ts`). Every
+  `cloud-theme:<name>` value is one of `files`; the booth downloads them and serves them itself.
+- `version` changes whenever anything in the look changes; the booth only downloads when it changed.
+- Fonts are free OFL fonts served from `/booth-fonts/` (licences next to them). Logo and start
+  picture come from `GET /theme/assets/{assetId}` with the device token, only while the look uses them.
+- Only `copy` words the owner filled in are sent; the others stay the booth's defaults.
+- `attractScrim`: the background colour is laid over the start picture at this strength so the words
+  stay readable on any picture.
+
+The desktop app (photobooth-ps, `electron/cloud/themeCache.ts`) fetches the look with every frame sync
+(start-up, every 5 minutes, **Sync now**), checks every file (name, size, file type), keeps it on disk
+so it also works offline, and switches to a new look only while the booth is idle between guests.
+An older website without this endpoint (`404`) simply leaves the booth's own look.
+
 ## Payments (QRIS through Midtrans)
 
 The booth never talks to Midtrans and never holds a Midtrans key. It asks Cloud for a QR code; Cloud charges
