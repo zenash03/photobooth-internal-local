@@ -10,8 +10,8 @@ import {
   parseDesignDoc,
   type DesignDoc,
   type FrameFormatName,
-} from "@snap2snap/contracts";
-import { getPrisma } from "@snap2snap/database";
+} from "@memori-abadi/contracts";
+import { getPrisma } from "@memori-abadi/database";
 import { revalidatePath } from "next/cache";
 import { imageInfo } from "@/lib/image-info";
 import { audit } from "@/lib/server/audit";

@@ -2,7 +2,7 @@
  * Built-in icons for the frame designer: Lucide (ISC licence, https://lucide.dev), imported one by one
  * so only these end up in the bundle. Drawn as pictures, recoloured by rewriting the SVG.
  */
-import type { DesignIconName } from "@snap2snap/contracts";
+import type { DesignIconName } from "@memori-abadi/contracts";
 import {
   Heart,
   Star,

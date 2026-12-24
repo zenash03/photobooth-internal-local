@@ -470,7 +470,7 @@ model FrameDesign {
   organizationId String?     @db.Uuid
   name           String
   format         FrameFormat
-  /// The editable document (see @snap2snap/contracts frame-design): background, elements, photo boxes.
+  /// The editable document (see @memori-abadi/contracts frame-design): background, elements, photo boxes.
   document       Json
   /// Small JPEG for the drafts list.
   thumbnail      Bytes?

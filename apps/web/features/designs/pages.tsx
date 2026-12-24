@@ -6,8 +6,8 @@ import {
   FRAME_SIZES,
   parseDesignDoc,
   type FrameFormatName,
-} from "@snap2snap/contracts";
-import { getPrisma } from "@snap2snap/database";
+} from "@memori-abadi/contracts";
+import { getPrisma } from "@memori-abadi/database";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ButtonLink, Card, EmptyState, PageHeader, timeAgo } from "@/components/ui";

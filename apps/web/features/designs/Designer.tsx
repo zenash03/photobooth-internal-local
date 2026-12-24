@@ -24,7 +24,7 @@ import {
   type DesignFontKey,
   type FrameFormatName,
   type FrameSlot,
-} from "@snap2snap/contracts";
+} from "@memori-abadi/contracts";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cx, inputClass } from "@/components/ui";

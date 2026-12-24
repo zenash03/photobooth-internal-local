@@ -1,6 +1,6 @@
 "use client";
 
-import { DESIGN_FONTS, sheetSize, sheetSlots, type DesignDoc, type DesignElement } from "@snap2snap/contracts";
+import { DESIGN_FONTS, sheetSize, sheetSlots, type DesignDoc, type DesignElement } from "@memori-abadi/contracts";
 import { memo } from "react";
 import { iconDataUrl } from "./icons";
 
