@@ -322,6 +322,15 @@ Authoritative state is the Cloud database. While `pending`, Cloud also re-querie
 every 5 seconds so a lost webhook does not leave the guest waiting. `PAID` never regresses to
 `pending`. The booth cannot set status; there is no “mark paid” API.
 
+Midtrans HTTP notifications go to `POST /api/midtrans/notification` (`PUBLIC_BASE_URL` + that path,
+sent as `X-Append-Notification` on charge). The signature is SHA512 of `order_id + status_code +
+gross_amount + Signature Secret Key`. New payments require a Signature Secret; Cloud does not use
+the Server Key as the webhook HMAC secret for those charges. Payments created before this rule
+(`midtransLegacyServerKeyHmac`) may still verify with the historical Server Key. During Signature
+Secret rotation, Cloud also accepts the previous secret until its expiry. Cloud then re-fetches
+GET `/v2/{order_id}/status` with the Server Key before updating the payment. Unknown order ids and
+invalid signatures both return `200 { ignored: true }` and do not change payment state.
+
 ### `POST /payments/{paymentId}/cancel`
 
 The guest pressed "back" or the screen timed out. Returns the final payment. **If it comes back `paid`**

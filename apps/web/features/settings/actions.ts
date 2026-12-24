@@ -2,10 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { getPrisma, type OrganizationMemberRole } from "@memori-abadi/database";
-import { encryptSecret } from "@memori-abadi/security";
+import { decryptSecret, encryptSecret } from "@memori-abadi/security";
 import { z } from "zod";
 import { audit } from "@/lib/server/audit";
-import { checkServerKey, PaymentNotConfiguredError, secretsKey } from "@/lib/server/payments/midtrans";
+import {
+  checkServerKey,
+  normalizeMidtransSignatureSecret,
+  PaymentNotConfiguredError,
+  secretsKey,
+  signatureRotationExpiry,
+} from "@/lib/server/payments/midtrans";
 import { canManage, requireTenant, type TenantContext } from "@/lib/server/tenant";
 
 export type FormState = { error: string | null; ok: string | null; values: Record<string, string> };
@@ -42,8 +48,16 @@ const paymentInput = z.object({
     .string()
     .trim()
     .max(200)
-    // Midtrans server keys look like SB-Mid-server-… / Mid-server-… and may include `.` and `_`.
-    .refine((k) => k === "" || /^[A-Za-z0-9_\-:.]+$/.test(k) && k.length >= 10, "That does not look like a Midtrans server key."),
+    // Midtrans Server Keys look like SB-Mid-server-… / Mid-server-… and may include `.`, `_`, and `~`.
+    .refine((k) => k === "" || /^[A-Za-z0-9_\-:.~]+$/.test(k) && k.length >= 10, "That does not look like a Midtrans server key."),
+  signatureSecret: z
+    .string()
+    .trim()
+    .max(200)
+    .refine(
+      (k) => k === "" || (/^[A-Za-z0-9_\-:.~]+$/.test(k) && k.length >= 10),
+      "That does not look like a Midtrans Signature Secret Key.",
+    ),
 });
 
 export async function savePaymentSettings(slug: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -54,6 +68,7 @@ export async function savePaymentSettings(slug: string, _prev: FormState, formDa
     environment: formData.get("environment"),
     paymentMode: formData.get("paymentMode") || undefined,
     serverKey: formData.get("serverKey") ?? "",
+    signatureSecret: formData.get("signatureSecret") ?? "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input", ok: null, values };
   const v = parsed.data;
@@ -62,7 +77,16 @@ export async function savePaymentSettings(slug: string, _prev: FormState, formDa
 
   // Only Snap2Snap staff decide whether guests pay into the central account.
   const paymentMode = ctx.viewer.isPlatformAdmin && v.paymentMode ? v.paymentMode : org.paymentMode;
-  const data: { midtransEnvironment: typeof v.environment; paymentMode: typeof paymentMode; midtransServerKeyEnc?: string; midtransServerKeyHint?: string } = {
+  const data: {
+    midtransEnvironment: typeof v.environment;
+    paymentMode: typeof paymentMode;
+    midtransServerKeyEnc?: string;
+    midtransServerKeyHint?: string;
+    midtransSignatureSecretEnc?: string;
+    midtransSignatureSecretHint?: string;
+    midtransPrevSignatureSecretEnc?: string | null;
+    midtransPrevSignatureSecretExpiresAt?: Date | null;
+  } = {
     midtransEnvironment: v.environment,
     paymentMode,
   };
@@ -75,7 +99,7 @@ export async function savePaymentSettings(slug: string, _prev: FormState, formDa
     if (v.environment === "PRODUCTION" && (v.serverKey.startsWith("SB-") || !v.serverKey.startsWith("Mid-server-"))) {
       return { error: "Production Server Keys start with “Mid-server-”. Pick Sandbox for an SB- key, and do not paste the Client Key.", ok: null, values };
     }
-    const check = await checkServerKey({ serverKey: v.serverKey, environment: v.environment });
+    const check = await checkServerKey({ serverKey: v.serverKey, environment: v.environment, signatureSecret: null });
     if (!check.ok && (check.message.startsWith("Midtrans rejected") || check.message.includes("403 Forbidden"))) {
       return { error: check.message, ok: null, values };
     }
@@ -91,13 +115,53 @@ export async function savePaymentSettings(slug: string, _prev: FormState, formDa
     note = check.ok ? "Saved. Midtrans accepted the key." : `Saved, but the key could not be checked: ${check.message}`;
   }
 
+  if (v.signatureSecret) {
+    let signatureSecret: string;
+    try {
+      signatureSecret = normalizeMidtransSignatureSecret(v.signatureSecret);
+    } catch (err) {
+      if (err instanceof PaymentNotConfiguredError) return { error: err.message, ok: null, values };
+      throw err;
+    }
+    try {
+      data.midtransSignatureSecretEnc = encryptSecret(signatureSecret, secretsKey());
+    } catch (err) {
+      if (err instanceof PaymentNotConfiguredError) {
+        return { error: "The server cannot store keys yet (SECRETS_KEY is not set). Contact MemoriAbadi.", ok: null, values };
+      }
+      throw err;
+    }
+    if (org.midtransSignatureSecretEnc) {
+      let currentPlain: string | null = null;
+      try {
+        currentPlain = decryptSecret(org.midtransSignatureSecretEnc, secretsKey()).trim();
+      } catch {
+        currentPlain = null;
+      }
+      if (currentPlain !== signatureSecret) {
+        data.midtransPrevSignatureSecretEnc = org.midtransSignatureSecretEnc;
+        data.midtransPrevSignatureSecretExpiresAt = signatureRotationExpiry();
+      }
+    }
+    data.midtransSignatureSecretHint = signatureSecret.slice(-4);
+    note = note === "Saved." ? "Saved Signature Secret Key." : `${note} Signature Secret Key saved.`;
+    if (data.midtransPrevSignatureSecretExpiresAt) {
+      note = `${note} Previous Signature Secret remains valid until ${data.midtransPrevSignatureSecretExpiresAt.toISOString()}.`;
+    }
+  }
+
   await db.organization.update({ where: { id: org.id }, data });
   await audit(ctx.viewer, {
     action: "payments.settings",
     targetType: "Organization",
     targetId: org.id,
     organizationId: org.id,
-    details: { environment: v.environment, paymentMode, keyChanged: Boolean(v.serverKey) },
+    details: {
+      environment: v.environment,
+      paymentMode,
+      keyChanged: Boolean(v.serverKey),
+      signatureSecretChanged: Boolean(v.signatureSecret),
+    },
   });
   revalidatePath(`/t/${slug}/settings`);
   return { error: null, ok: note, values };

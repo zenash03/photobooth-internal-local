@@ -62,6 +62,12 @@ model Organization {
   /// The tenant's own Midtrans server key, AES-256-GCM encrypted (used when paymentMode = OWN).
   midtransServerKeyEnc  String?
   midtransServerKeyHint String?
+  /// Midtrans HTTP notification Signature Secret Key (OWN). Not the Server Key.
+  midtransSignatureSecretEnc  String?
+  midtransSignatureSecretHint String?
+  /// Previous OWN Signature Secret, AES-256-GCM. Accepted only until midtransPrevSignatureSecretExpiresAt.
+  midtransPrevSignatureSecretEnc       String?
+  midtransPrevSignatureSecretExpiresAt DateTime?
   midtransEnvironment   MidtransEnvironment @default(SANDBOX)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -330,6 +336,10 @@ model Payment {
   environment           MidtransEnvironment
   /// Encrypted Midtrans server key snapshot at charge time (OWN mode). Never log/decrypt for clients.
   midtransServerKeyEnc  String?
+  /// Encrypted Signature Secret Key snapshot at charge time (OWN). Used only for webhook HMAC.
+  midtransSignatureSecretEnc String?
+  /// Pre-change payments with no Signature Secret may verify HMAC with the historical Server Key.
+  midtransLegacyServerKeyHmac Boolean @default(false)
   status                PaymentStatus       @default(PENDING)
   paymentType           String              @default("qris")
   acquirer              String?

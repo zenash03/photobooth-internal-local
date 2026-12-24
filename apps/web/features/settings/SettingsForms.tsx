@@ -30,7 +30,13 @@ export function BusinessForm({ slug, name, contactPhone }: { slug: string; name:
   );
 }
 
-type Org = { paymentMode: "OWN" | "CENTRAL"; midtransEnvironment: "SANDBOX" | "PRODUCTION"; midtransServerKeyHint: string | null };
+type Org = {
+  paymentMode: "OWN" | "CENTRAL";
+  midtransEnvironment: "SANDBOX" | "PRODUCTION";
+  midtransServerKeyHint: string | null;
+  midtransSignatureSecretHint: string | null;
+  midtransPrevSignatureSecretExpiresAt: string | null;
+};
 
 export function PaymentSettingsForm({ slug, org, canChangeMode }: { slug: string; org: Org; canChangeMode: boolean }) {
   const [state, action, pending] = useActionState(savePaymentSettings.bind(null, slug), initial);
@@ -62,10 +68,21 @@ export function PaymentSettingsForm({ slug, org, canChangeMode }: { slug: string
             </Field>
             <Field
               label={org.midtransServerKeyHint ? `Server key (saved, ends in …${org.midtransServerKeyHint})` : "Server key"}
-              hint="Midtrans dashboard → Settings → Access Keys. Stored encrypted and never shown again. Leave empty to keep the saved key."
+              hint="Midtrans dashboard → Settings → Access Keys → Server Keys. Used only for Core API charge, status, and cancel. Stored encrypted. Leave empty to keep the saved key."
             >
               <input name="serverKey" type="password" autoComplete="off" placeholder={org.midtransServerKeyHint ? "••••••••" : "SB-Mid-server-…"} className={inputClass} />
             </Field>
+            <Field
+              label={org.midtransSignatureSecretHint ? `Signature secret key (saved, ends in …${org.midtransSignatureSecretHint})` : "Signature secret key"}
+              hint="Midtrans Access Keys → Signature Secret Key. Used only to verify payment notifications. Required for new QRIS charges. On legacy accounts this value may still look like a Server Key. Leave empty to keep the saved secret. Saving a new value keeps the previous secret for a short rotation window."
+            >
+              <input name="signatureSecret" type="password" autoComplete="off" placeholder={org.midtransSignatureSecretHint ? "••••••••" : "Signature Secret Key"} className={inputClass} />
+            </Field>
+            {org.midtransPrevSignatureSecretExpiresAt ? (
+              <p className="text-xs text-muted">
+                Previous Signature Secret is accepted only until {org.midtransPrevSignatureSecretExpiresAt}. Stored values are never shown.
+              </p>
+            ) : null}
           </>
         ) : (
           <input type="hidden" name="environment" value={org.midtransEnvironment} />

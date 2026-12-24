@@ -8,7 +8,23 @@ const BASE_URL: Record<MidtransEnvironment, string> = {
   PRODUCTION: "https://api.midtrans.com",
 };
 
-export type MidtransCredentials = { serverKey: string; environment: MidtransEnvironment };
+export type MidtransCredentials = {
+  serverKey: string;
+  environment: MidtransEnvironment;
+  /** Current Signature Secret Key for this account. Never log. */
+  signatureSecret: string | null;
+};
+
+export type NotificationHmacSource =
+  | "signature_secret"
+  | "signature_secret_previous"
+  | "signature_secret_snapshot"
+  | "server_key_legacy";
+
+export type NotificationHmacCandidate = {
+  key: string;
+  source: NotificationHmacSource;
+};
 
 export class PaymentNotConfiguredError extends Error {}
 export class PaymentQrUnavailableError extends Error {
@@ -136,52 +152,205 @@ export function midtransBasicAuthValue(serverKey: string): string {
   return Buffer.from(`${normalizeMidtransServerKey(serverKey)}:`, "utf8").toString("base64");
 }
 
+/**
+ * Signature Secret as Midtrans expects it. Legacy accounts may still use a Server-Key-shaped value.
+ * Client Keys are rejected. Never logs the secret.
+ */
+export function normalizeMidtransSignatureSecret(raw: string): string {
+  const key = raw.trim();
+  if (!key) throw new PaymentNotConfiguredError("Midtrans Signature Secret Key is empty");
+  if (/^basic\s+/i.test(key)) {
+    throw new PaymentNotConfiguredError("Enter the Signature Secret Key itself, not an Authorization header");
+  }
+  if (/^sb-mid-client-/i.test(key) || /^mid-client-/i.test(key) || /mid-client/i.test(key)) {
+    throw new PaymentNotConfiguredError("That is a Client Key. Paste the Signature Secret Key from MAP → Settings → Access Keys.");
+  }
+  return key;
+}
+
+/** Hours to keep the previous Signature Secret after rotation. Default 24, clamped to 1–168. */
+export function signatureRotationHours(): number {
+  const raw = Number(process.env["MIDTRANS_SIGNATURE_ROTATION_HOURS"] ?? "24");
+  if (!Number.isFinite(raw)) return 24;
+  return Math.min(168, Math.max(1, Math.floor(raw)));
+}
+
+export function signatureRotationExpiry(now = new Date()): Date {
+  return new Date(now.getTime() + signatureRotationHours() * 60 * 60 * 1000);
+}
+
+function previousSecretActive(expiresAt: Date | string | null | undefined, now: Date): boolean {
+  if (!expiresAt) return false;
+  const t = expiresAt instanceof Date ? expiresAt.getTime() : Date.parse(String(expiresAt));
+  return Number.isFinite(t) && t > now.getTime();
+}
+
 export function secretsKey(): Buffer {
   const raw = process.env["SECRETS_KEY"];
   if (!raw) throw new PaymentNotConfiguredError("SECRETS_KEY is not set");
   return parseSecretsKey(raw);
 }
 
+function centralSignatureSecret(): string | null {
+  const raw = process.env["MIDTRANS_SIGNATURE_SECRET_KEY"]?.trim();
+  if (!raw) return null;
+  return normalizeMidtransSignatureSecret(raw);
+}
+
+function centralPreviousSignatureSecret(now = new Date()): string | null {
+  const raw = process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS"]?.trim();
+  if (!raw) return null;
+  if (!previousSecretActive(process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"], now)) return null;
+  return normalizeMidtransSignatureSecret(raw);
+}
+
+function requireCentralSignatureSecret(): string {
+  const secret = centralSignatureSecret();
+  if (!secret) {
+    throw new PaymentNotConfiguredError("Central Midtrans account is not configured (MIDTRANS_SIGNATURE_SECRET_KEY)");
+  }
+  return secret;
+}
+
+function decryptSignatureSecret(sealed: string | null | undefined): string | null {
+  if (!sealed) return null;
+  const plain = decryptSecret(sealed, secretsKey()).trim();
+  return plain ? plain : null;
+}
+
+function withSignatureSecret(creds: Omit<MidtransCredentials, "signatureSecret">, signatureSecret: string | null): MidtransCredentials {
+  return { ...creds, signatureSecret };
+}
+
+function requireOwnSignatureSecret(sealed: string | null | undefined): string {
+  const secret = decryptSignatureSecret(sealed);
+  if (!secret) {
+    throw new PaymentNotConfiguredError("This owner has not entered their Midtrans Signature Secret Key yet");
+  }
+  return normalizeMidtransSignatureSecret(secret);
+}
+
 /** Which Midtrans account an organization's booths charge into (current tenant settings). */
 export function credentialsFor(
-  org: Pick<Organization, "paymentMode" | "midtransServerKeyEnc" | "midtransEnvironment">,
+  org: Pick<Organization, "paymentMode" | "midtransServerKeyEnc" | "midtransSignatureSecretEnc" | "midtransEnvironment">,
 ): MidtransCredentials {
   if (org.paymentMode === "CENTRAL") {
     const serverKey = process.env["MIDTRANS_SERVER_KEY"];
     if (!serverKey) throw new PaymentNotConfiguredError("Central Midtrans account is not configured (MIDTRANS_SERVER_KEY)");
-    return {
-      serverKey: normalizeMidtransServerKey(serverKey),
-      environment: process.env["MIDTRANS_ENVIRONMENT"] === "production" ? "PRODUCTION" : "SANDBOX",
-    };
+    return withSignatureSecret(
+      {
+        serverKey: normalizeMidtransServerKey(serverKey),
+        environment: process.env["MIDTRANS_ENVIRONMENT"] === "production" ? "PRODUCTION" : "SANDBOX",
+      },
+      requireCentralSignatureSecret(),
+    );
   }
   if (!org.midtransServerKeyEnc) {
     throw new PaymentNotConfiguredError("This owner has not entered their Midtrans server key yet");
   }
-  return {
-    serverKey: normalizeMidtransServerKey(decryptSecret(org.midtransServerKeyEnc, secretsKey())),
-    environment: org.midtransEnvironment,
-  };
+  return withSignatureSecret(
+    {
+      serverKey: normalizeMidtransServerKey(decryptSecret(org.midtransServerKeyEnc, secretsKey())),
+      environment: org.midtransEnvironment,
+    },
+    requireOwnSignatureSecret(org.midtransSignatureSecretEnc),
+  );
 }
 
 /**
  * Credentials for an existing payment. Uses the payment's stored mode/environment and encrypted
- * key snapshot so later tenant settings changes cannot redirect status/cancel/webhook probes.
+ * key snapshot so later tenant settings changes cannot redirect status/cancel probes.
+ * GET Status uses the Server Key only. Webhook HMAC candidates are resolved separately.
  */
 export function credentialsForPayment(
-  payment: Pick<Payment, "mode" | "environment" | "midtransServerKeyEnc">,
+  payment: Pick<Payment, "mode" | "environment" | "midtransServerKeyEnc" | "midtransSignatureSecretEnc">,
+  org?: Pick<Organization, "midtransSignatureSecretEnc"> | null,
 ): MidtransCredentials {
   if (payment.mode === "CENTRAL") {
     const serverKey = process.env["MIDTRANS_SERVER_KEY"];
     if (!serverKey) throw new PaymentNotConfiguredError("Central Midtrans account is not configured (MIDTRANS_SERVER_KEY)");
-    return { serverKey: normalizeMidtransServerKey(serverKey), environment: payment.environment };
+    return withSignatureSecret(
+      { serverKey: normalizeMidtransServerKey(serverKey), environment: payment.environment },
+      centralSignatureSecret(),
+    );
   }
   if (!payment.midtransServerKeyEnc) {
     throw new PaymentNotConfiguredError("This payment has no stored Midtrans credentials");
   }
-  return {
-    serverKey: normalizeMidtransServerKey(decryptSecret(payment.midtransServerKeyEnc, secretsKey())),
-    environment: payment.environment,
-  };
+  return withSignatureSecret(
+    {
+      serverKey: normalizeMidtransServerKey(decryptSecret(payment.midtransServerKeyEnc, secretsKey())),
+      environment: payment.environment,
+    },
+    decryptSignatureSecret(payment.midtransSignatureSecretEnc) ?? decryptSignatureSecret(org?.midtransSignatureSecretEnc),
+  );
+}
+
+function pushHmacCandidate(
+  out: NotificationHmacCandidate[],
+  key: string | null | undefined,
+  source: NotificationHmacSource,
+): void {
+  const value = key?.trim();
+  if (!value) return;
+  if (out.some((c) => c.key === value)) return;
+  out.push({ key: value, source });
+}
+
+/**
+ * Permitted webhook HMAC keys for this payment.
+ * New payments: Signature Secret only (current, snapshot, unexpired previous).
+ * Legacy payments (`midtransLegacyServerKeyHmac`): historical Server Key is also accepted.
+ */
+export function notificationHmacCandidates(
+  payment: Pick<
+    Payment,
+    "mode" | "midtransServerKeyEnc" | "midtransSignatureSecretEnc" | "midtransLegacyServerKeyHmac"
+  >,
+  org?: Pick<
+    Organization,
+    "midtransSignatureSecretEnc" | "midtransPrevSignatureSecretEnc" | "midtransPrevSignatureSecretExpiresAt"
+  > | null,
+  now = new Date(),
+): NotificationHmacCandidate[] {
+  const out: NotificationHmacCandidate[] = [];
+  if (payment.mode === "CENTRAL") {
+    pushHmacCandidate(out, centralSignatureSecret(), "signature_secret");
+    pushHmacCandidate(out, centralPreviousSignatureSecret(now), "signature_secret_previous");
+    if (payment.midtransLegacyServerKeyHmac) {
+      const serverKey = process.env["MIDTRANS_SERVER_KEY"];
+      if (serverKey) pushHmacCandidate(out, normalizeMidtransServerKey(serverKey), "server_key_legacy");
+    }
+    return out;
+  }
+
+  pushHmacCandidate(out, decryptSignatureSecret(payment.midtransSignatureSecretEnc), "signature_secret_snapshot");
+  pushHmacCandidate(out, decryptSignatureSecret(org?.midtransSignatureSecretEnc), "signature_secret");
+  if (previousSecretActive(org?.midtransPrevSignatureSecretExpiresAt, now)) {
+    pushHmacCandidate(out, decryptSignatureSecret(org?.midtransPrevSignatureSecretEnc), "signature_secret_previous");
+  }
+  if (payment.midtransLegacyServerKeyHmac && payment.midtransServerKeyEnc) {
+    pushHmacCandidate(
+      out,
+      normalizeMidtransServerKey(decryptSecret(payment.midtransServerKeyEnc, secretsKey())),
+      "server_key_legacy",
+    );
+  }
+  return out;
+}
+
+/**
+ * HMAC key for HTTP notifications. Signature Secret only — Server Key is not a fallback here.
+ * Legacy Server Key HMAC is selected only through notificationHmacCandidates.
+ */
+export function notificationHmacKey(creds: MidtransCredentials): {
+  key: string;
+  source: "signature_secret";
+} {
+  if (!creds.signatureSecret) {
+    throw new PaymentNotConfiguredError("Midtrans Signature Secret Key is not configured");
+  }
+  return { key: creds.signatureSecret, source: "signature_secret" };
 }
 
 function baseUrl(env: MidtransEnvironment): string {
@@ -229,20 +398,16 @@ export function qrisQrData(tx: Pick<MidtransTransaction, "qr_string">): string |
 }
 
 /**
- * HTTP notification HMAC. Midtrans October 2026 Access Keys split Server Key (API Basic Auth)
- * from Signature Secret Key (webhook SHA512). We still hash with the stored Server Key because
- * tenants have nowhere to store a Signature Secret Key yet. Migrating requires: persist the
- * Signature Secret Key (encrypted, like the Server Key), verify HMAC with that secret, and keep
- * using Server Key only for Core API Authorization. Do not swap HMAC to a new secret without
- * that setting — existing notifications would all fail.
+ * HTTP notification HMAC: SHA512(order_id + status_code + gross_amount + hmacKey).
+ * hmacKey is a Signature Secret Key, or the historical Server Key only for legacy payments.
  */
 export function midtransNotificationSignature(
   orderId: string,
   statusCode: string,
   grossAmount: string,
-  serverKey: string,
+  hmacKey: string,
 ): string {
-  return createHash("sha512").update(`${orderId}${statusCode}${grossAmount}${serverKey}`).digest("hex");
+  return createHash("sha512").update(`${orderId}${statusCode}${grossAmount}${hmacKey}`).digest("hex");
 }
 
 export type MidtransNotificationBody = {
@@ -254,14 +419,14 @@ export type MidtransNotificationBody = {
 
 export function notificationSignatureMatches(
   body: MidtransNotificationBody,
-  serverKey: string,
+  hmacKey: string,
 ): boolean {
   const orderId = typeof body.order_id === "string" ? body.order_id : "";
   const statusCode = typeof body.status_code === "string" ? body.status_code : "";
   const grossAmount = typeof body.gross_amount === "string" ? body.gross_amount : "";
   const provided = typeof body.signature_key === "string" ? body.signature_key.trim() : "";
   if (!orderId || !statusCode || !grossAmount || !provided) return false;
-  const expected = midtransNotificationSignature(orderId, statusCode, grossAmount, serverKey);
+  const expected = midtransNotificationSignature(orderId, statusCode, grossAmount, hmacKey);
   try {
     const a = Buffer.from(provided, "hex");
     const b = Buffer.from(expected, "hex");
@@ -270,6 +435,22 @@ export function notificationSignatureMatches(
   } catch {
     return false;
   }
+}
+
+/** Constant-time compare against every permitted candidate. Does not short-circuit. */
+export function notificationSignatureMatchesAny(
+  body: MidtransNotificationBody,
+  candidates: NotificationHmacCandidate[],
+): { matched: boolean; source: NotificationHmacSource | null } {
+  let matched = false;
+  let source: NotificationHmacSource | null = null;
+  for (const candidate of candidates) {
+    if (notificationSignatureMatches(body, candidate.key)) {
+      matched = true;
+      if (!source) source = candidate.source;
+    }
+  }
+  return { matched, source };
 }
 
 function orderIdFromCall(path: string, body: unknown): string | null {
@@ -347,26 +528,48 @@ export function newOrderId(now = new Date()): string {
 }
 
 export function notificationUrl(): string | null {
-  const base = process.env["PUBLIC_BASE_URL"];
-  return base ? `${base.replace(/\/$/, "")}/api/midtrans/notification` : null;
+  const base = process.env["PUBLIC_BASE_URL"]?.trim();
+  if (!base) return null;
+  return `${base.replace(/\/+$/, "")}/api/midtrans/notification`;
+}
+
+export const DEFAULT_QRIS_ACQUIRER = "gopay";
+export const QRIS_ACQUIRERS = ["gopay", "airpay shopee"] as const;
+export type QrisAcquirer = (typeof QRIS_ACQUIRERS)[number];
+
+/** Production default is GoPay. Pass `airpay shopee` only for diagnostic charges. */
+export function resolveQrisAcquirer(requested?: string | null): QrisAcquirer {
+  const value = requested?.trim().toLowerCase();
+  if (value === "airpay shopee" || value === "airpay" || value === "shopeepay") return "airpay shopee";
+  return DEFAULT_QRIS_ACQUIRER;
+}
+
+export function qrisChargePayload(input: {
+  orderId: string;
+  amount: number;
+  expiryMinutes: number;
+  itemName: string;
+  acquirer?: string | null;
+}) {
+  return {
+    payment_type: "qris",
+    transaction_details: { order_id: input.orderId, gross_amount: input.amount },
+    item_details: [{ id: "photobooth", price: input.amount, quantity: 1, name: input.itemName.slice(0, 50) }],
+    qris: { acquirer: resolveQrisAcquirer(input.acquirer) },
+    custom_expiry: { expiry_duration: input.expiryMinutes, unit: "minute" },
+  };
 }
 
 export function chargeQris(
   creds: MidtransCredentials,
-  input: { orderId: string; amount: number; expiryMinutes: number; itemName: string },
+  input: { orderId: string; amount: number; expiryMinutes: number; itemName: string; acquirer?: string | null },
 ): Promise<MidtransTransaction> {
   const notify = notificationUrl();
   return call(
     creds,
     "POST",
     "/v2/charge",
-    {
-      payment_type: "qris",
-      transaction_details: { order_id: input.orderId, gross_amount: input.amount },
-      item_details: [{ id: "photobooth", price: input.amount, quantity: 1, name: input.itemName.slice(0, 50) }],
-      qris: { acquirer: "gopay" },
-      custom_expiry: { expiry_duration: input.expiryMinutes, unit: "minute" },
-    },
+    qrisChargePayload(input),
     // Our webhook is added next to whatever the account's dashboard already has.
     notify ? { "X-Append-Notification": notify } : {},
   );

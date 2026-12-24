@@ -60,7 +60,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           <CardTitle>Midtrans payments (QRIS)</CardTitle>
           <PaymentSettingsForm
             slug={slug}
-            org={{ paymentMode: org.paymentMode, midtransEnvironment: org.midtransEnvironment, midtransServerKeyHint: org.midtransServerKeyHint }}
+            org={{
+              paymentMode: org.paymentMode,
+              midtransEnvironment: org.midtransEnvironment,
+              midtransServerKeyHint: org.midtransServerKeyHint,
+              midtransSignatureSecretHint: org.midtransSignatureSecretHint,
+              midtransPrevSignatureSecretExpiresAt: org.midtransPrevSignatureSecretExpiresAt?.toISOString() ?? null,
+            }}
             canChangeMode={ctx.viewer.isPlatformAdmin}
           />
         </Card>

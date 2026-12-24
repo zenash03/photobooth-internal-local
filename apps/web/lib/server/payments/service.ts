@@ -407,6 +407,9 @@ export async function createPayment(
         environment: creds.environment,
         midtransServerKeyEnc:
           device.organization.paymentMode === "OWN" ? device.organization.midtransServerKeyEnc : null,
+        midtransSignatureSecretEnc:
+          device.organization.paymentMode === "OWN" ? device.organization.midtransSignatureSecretEnc : null,
+        midtransLegacyServerKeyHmac: false,
         chargeLockUntil: chargeLockUntil(now),
         lastCheckedAt: now,
       },
@@ -517,7 +520,7 @@ export async function refreshFromMidtrans(
   orderId: string = payment.orderId,
   port: PaymentMidtransPort = defaultPort,
 ): Promise<Payment> {
-  const tx = await port.getStatus(port.credentialsForPayment(payment), orderId);
+  const tx = await port.getStatus(port.credentialsForPayment(payment, payment.organization), orderId);
   return applyStatus(payment, tx, source);
 }
 
@@ -533,7 +536,11 @@ export async function currentStatus(
   try {
     return await refreshFromMidtrans(payment, "status", payment.orderId, port);
   } catch (err) {
-    console.error(`[payments] status check failed for ${payment.orderId}`, err);
+    console.error("[payments] status check failed", {
+      orderId: payment.orderId,
+      paymentId: payment.id,
+      error: err instanceof Error ? err.name : "unknown",
+    });
     return payment;
   }
 }

@@ -40,6 +40,8 @@ function payment(partial: Partial<Payment>): Payment {
     mode: "OWN",
     environment: "SANDBOX",
     midtransServerKeyEnc: null,
+    midtransSignatureSecretEnc: null,
+    midtransLegacyServerKeyHmac: false,
     status: "PENDING",
     paymentType: "qris",
     acquirer: null,

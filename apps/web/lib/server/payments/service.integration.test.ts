@@ -43,8 +43,12 @@ function encKey(plain: string): string {
   return encryptSecret(plain, secretsKey());
 }
 
-function creds(environment: "SANDBOX" | "PRODUCTION" = "SANDBOX", serverKey = "SB-test-key"): MidtransCredentials {
-  return { serverKey, environment };
+function creds(
+  environment: "SANDBOX" | "PRODUCTION" = "SANDBOX",
+  serverKey = "SB-test-key",
+  signatureSecret: string | null = null,
+): MidtransCredentials {
+  return { serverKey, environment, signatureSecret };
 }
 
 function pendingTx(orderId: string, amount = 35000): MidtransTransaction {
@@ -71,8 +75,14 @@ function paidTx(orderId: string, amount = 35000): MidtransTransaction {
 
 async function fixture(
   environment: "SANDBOX" | "PRODUCTION" = "SANDBOX",
-): Promise<{ org: Organization; device: Photobox & { organization: Organization }; keyPlain: string }> {
+): Promise<{
+  org: Organization;
+  device: Photobox & { organization: Organization };
+  keyPlain: string;
+  sigPlain: string;
+}> {
   const keyPlain = environment === "SANDBOX" ? `SB-${randomUUID()}` : `PROD-${randomUUID()}`;
+  const sigPlain = `sig-${randomUUID()}`;
   const org = await prisma.organization.create({
     data: {
       name: `Pay Test ${randomUUID()}`,
@@ -81,6 +91,8 @@ async function fixture(
       midtransEnvironment: environment,
       midtransServerKeyEnc: encKey(keyPlain),
       midtransServerKeyHint: keyPlain.slice(-4),
+      midtransSignatureSecretEnc: encKey(sigPlain),
+      midtransSignatureSecretHint: sigPlain.slice(-4),
     },
   });
   orgIds.push(org.id);
@@ -93,14 +105,14 @@ async function fixture(
     },
   });
   photoboxIds.push(box.id);
-  return { org, device: { ...box, organization: org }, keyPlain };
+  return { org, device: { ...box, organization: org }, keyPlain, sigPlain };
 }
 
 function mockPort(overrides: Partial<PaymentMidtransPort> = {}): PaymentMidtransPort {
   return {
     credentialsFor: (o) => {
       assert.ok(o.midtransServerKeyEnc);
-      return { serverKey: "live-from-org", environment: o.midtransEnvironment };
+      return { serverKey: "live-from-org", environment: o.midtransEnvironment, signatureSecret: null };
     },
     credentialsForPayment: (p) => {
       if (p.mode === "OWN" && !p.midtransServerKeyEnc) throw new PaymentNotConfiguredError("missing snapshot");
@@ -518,7 +530,7 @@ describe("payment service reliability", () => {
   });
 
   it("rejects an invalid webhook signature and accepts a valid duplicate without regressing PAID", async () => {
-    const { device, keyPlain } = await fixture();
+    const { device, keyPlain, sigPlain } = await fixture();
     const port = mockPort({
       credentialsForPayment: (p) => credentialsForPayment(p),
       getStatus: async (_c, orderId) => paidTx(orderId),
@@ -531,10 +543,23 @@ describe("payment service reliability", () => {
       gross_amount: "35000.00",
       signature_key: "ab".repeat(64),
     });
-    assert.equal(invalid.http, 403);
+    assert.equal(invalid.http, 200);
+    if (invalid.http === 200 && "ignored" in invalid.body) assert.equal(invalid.body.ignored, true);
     assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).status, "PENDING");
 
-    const signature_key = midtransNotificationSignature(payment.orderId, "200", "35000.00", keyPlain);
+    const signedWithServerKey = await handleMidtransNotification({
+      order_id: payment.orderId,
+      status_code: "200",
+      gross_amount: "35000.00",
+      signature_key: midtransNotificationSignature(payment.orderId, "200", "35000.00", keyPlain),
+    });
+    assert.equal(signedWithServerKey.http, 200);
+    if (signedWithServerKey.http === 200 && "ignored" in signedWithServerKey.body) {
+      assert.equal(signedWithServerKey.body.ignored, true);
+    }
+    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).status, "PENDING");
+
+    const signature_key = midtransNotificationSignature(payment.orderId, "200", "35000.00", sigPlain);
     const body = {
       order_id: payment.orderId,
       status_code: "200",
@@ -549,6 +574,303 @@ describe("payment service reliability", () => {
     if (second.http === 200 && "status" in second.body) assert.equal(second.body.status, "PAID");
     const row = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
     assert.equal(row.status, "PAID");
+  });
+
+  it("ignores unknown order ids and accepts a historical order id", async () => {
+    const { device, sigPlain } = await fixture();
+    const oldOrder = `S2S-OLD-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const newOrder = `S2S-NEW-${randomUUID().slice(0, 8).toUpperCase()}`;
+    let n = 0;
+    const port = mockPort({
+      newOrderId: () => (n++ === 0 ? oldOrder : newOrder),
+      getStatus: async (_c, orderId) => {
+        if (orderId === oldOrder) throw Object.assign(new Error("missing"), { statusCode: "404" });
+        return pendingTx(orderId);
+      },
+      chargeQris: async (_c, input) => {
+        if (input.orderId === oldOrder) {
+          const err = new Error("timeout");
+          err.name = "TimeoutError";
+          throw err;
+        }
+        return pendingTx(input.orderId, input.amount);
+      },
+    });
+    const reference = `ref-${randomUUID()}`;
+    await assert.rejects(() => createPayment(device, { reference, amount: 35000 }, port));
+    const row = await prisma.payment.findFirstOrThrow({ where: { photoboxId: device.id, clientReference: reference } });
+    paymentIds.push(row.id);
+    await prisma.payment.update({ where: { id: row.id }, data: { chargeLockUntil: new Date(Date.now() - 1_000) } });
+    const retried = await createPayment(device, { reference, amount: 35000 }, port);
+    const unknown = await handleMidtransNotification({
+      order_id: "S2S-NO-SUCH-ORDER",
+      status_code: "200",
+      gross_amount: "35000.00",
+      signature_key: midtransNotificationSignature("S2S-NO-SUCH-ORDER", "200", "35000.00", sigPlain),
+    });
+    assert.equal(unknown.http, 200);
+    if (unknown.http === 200 && "ignored" in unknown.body) assert.equal(unknown.body.ignored, true);
+
+    const paidPort = mockPort({
+      credentialsForPayment: (p) => credentialsForPayment(p),
+      getStatus: async (_c, orderId) => paidTx(orderId),
+    });
+    const historical = await handleMidtransNotification(
+      {
+        order_id: oldOrder,
+        status_code: "200",
+        gross_amount: "35000.00",
+        signature_key: midtransNotificationSignature(oldOrder, "200", "35000.00", sigPlain),
+      },
+      paidPort,
+    );
+    assert.equal(historical.http, 200);
+    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: retried.id } })).status, "PAID");
+  });
+
+  it("returns 502 when Midtrans status fetch fails after a valid signature", async () => {
+    const { device, sigPlain } = await fixture();
+    const port = mockPort({
+      credentialsForPayment: (p) => credentialsForPayment(p),
+      getStatus: async () => {
+        throw new MidtransError("upstream", "500", { status_message: "unavailable" });
+      },
+    });
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    const result = await handleMidtransNotification(
+      {
+        order_id: payment.orderId,
+        status_code: "200",
+        gross_amount: "35000.00",
+        signature_key: midtransNotificationSignature(payment.orderId, "200", "35000.00", sigPlain),
+      },
+      port,
+    );
+    assert.equal(result.http, 502);
+    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).status, "PENDING");
+  });
+
+  it("blocks new OWN charges when Signature Secret is missing", async () => {
+    const { device } = await fixture();
+    device.organization.midtransSignatureSecretEnc = null;
+    const port = mockPort({
+      credentialsFor: (o) => credentialsFor(o),
+    });
+    await assert.rejects(
+      () => createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port),
+      (err: unknown) => err instanceof PaymentNotConfiguredError,
+    );
+  });
+
+  it("accepts OWN snapshot, current, and unexpired previous secrets, then rejects previous after expiry", async () => {
+    const { org, device, sigPlain } = await fixture();
+    const port = mockPort({
+      credentialsForPayment: (p) => credentialsForPayment(p),
+      getStatus: async (_c, orderId) => paidTx(orderId),
+    });
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+
+    const rotated = `sig-rotated-${randomUUID()}`;
+    await prisma.organization.update({
+      where: { id: org.id },
+      data: {
+        midtransSignatureSecretEnc: encKey(rotated),
+        midtransSignatureSecretHint: rotated.slice(-4),
+        midtransPrevSignatureSecretEnc: encKey(sigPlain),
+        midtransPrevSignatureSecretExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
+    device.organization = await prisma.organization.findUniqueOrThrow({ where: { id: org.id } });
+
+    const snapshotBody = {
+      order_id: payment.orderId,
+      status_code: "200",
+      gross_amount: "35000.00",
+      signature_key: midtransNotificationSignature(payment.orderId, "200", "35000.00", sigPlain),
+    };
+    const snapshot = await handleMidtransNotification(snapshotBody, port);
+    assert.equal(snapshot.http, 200);
+    if (snapshot.http === 200 && "status" in snapshot.body) assert.equal(snapshot.body.status, "PAID");
+
+    const currentPayment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, mockPort());
+    paymentIds.push(currentPayment.id);
+    const currentOk = await handleMidtransNotification(
+      {
+        order_id: currentPayment.orderId,
+        status_code: "200",
+        gross_amount: "35000.00",
+        signature_key: midtransNotificationSignature(currentPayment.orderId, "200", "35000.00", rotated),
+      },
+      port,
+    );
+    assert.equal(currentOk.http, 200);
+
+    const previousPayment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, mockPort());
+    paymentIds.push(previousPayment.id);
+    const previousOk = await handleMidtransNotification(
+      {
+        order_id: previousPayment.orderId,
+        status_code: "200",
+        gross_amount: "35000.00",
+        signature_key: midtransNotificationSignature(previousPayment.orderId, "200", "35000.00", sigPlain),
+      },
+      port,
+    );
+    assert.equal(previousOk.http, 200);
+    if (previousOk.http === 200 && "status" in previousOk.body) assert.equal(previousOk.body.status, "PAID");
+
+    await prisma.organization.update({
+      where: { id: org.id },
+      data: { midtransPrevSignatureSecretExpiresAt: new Date(Date.now() - 1000) },
+    });
+    device.organization = await prisma.organization.findUniqueOrThrow({ where: { id: org.id } });
+    const expiredPayment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, mockPort());
+    paymentIds.push(expiredPayment.id);
+    const expired = await handleMidtransNotification(
+      {
+        order_id: expiredPayment.orderId,
+        status_code: "200",
+        gross_amount: "35000.00",
+        signature_key: midtransNotificationSignature(expiredPayment.orderId, "200", "35000.00", sigPlain),
+      },
+      port,
+    );
+    assert.equal(expired.http, 200);
+    if (expired.http === 200 && "ignored" in expired.body) assert.equal(expired.body.ignored, true);
+    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: expiredPayment.id } })).status, "PENDING");
+  });
+
+  it("accepts a legacy OWN payment signed with the historical Server Key", async () => {
+    const { device, keyPlain } = await fixture();
+    const port = mockPort({
+      credentialsForPayment: (p) => credentialsForPayment(p),
+      getStatus: async (_c, orderId) => paidTx(orderId),
+    });
+    const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+    paymentIds.push(payment.id);
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: { midtransSignatureSecretEnc: null, midtransLegacyServerKeyHmac: true },
+    });
+    await prisma.organization.update({
+      where: { id: device.organizationId },
+      data: { midtransSignatureSecretEnc: null, midtransSignatureSecretHint: null },
+    });
+    const legacy = await handleMidtransNotification(
+      {
+        order_id: payment.orderId,
+        status_code: "200",
+        gross_amount: "35000.00",
+        signature_key: midtransNotificationSignature(payment.orderId, "200", "35000.00", keyPlain),
+      },
+      port,
+    );
+    assert.equal(legacy.http, 200);
+    if (legacy.http === 200 && "status" in legacy.body) assert.equal(legacy.body.status, "PAID");
+  });
+
+  it("uses CENTRAL current and previous Signature Secrets and blocks new CENTRAL charges without the secret", async () => {
+    const prev = {
+      server: process.env["MIDTRANS_SERVER_KEY"],
+      current: process.env["MIDTRANS_SIGNATURE_SECRET_KEY"],
+      previous: process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS"],
+      expires: process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"],
+      environment: process.env["MIDTRANS_ENVIRONMENT"],
+    };
+    process.env["MIDTRANS_SERVER_KEY"] = "SB-Mid-server-central-test";
+    process.env["MIDTRANS_ENVIRONMENT"] = "sandbox";
+    delete process.env["MIDTRANS_SIGNATURE_SECRET_KEY"];
+    try {
+      const org = await prisma.organization.create({
+        data: {
+          name: `Central Pay ${randomUUID()}`,
+          slug: `central-${randomUUID().slice(0, 8)}`,
+          paymentMode: "CENTRAL",
+          midtransEnvironment: "SANDBOX",
+        },
+      });
+      orgIds.push(org.id);
+      const box = await prisma.photobox.create({
+        data: {
+          organizationId: org.id,
+          name: "Booth",
+          hardwareId: `hw-${randomUUID()}`,
+          tokenHash: `tok-${randomUUID()}`,
+        },
+      });
+      photoboxIds.push(box.id);
+      const device = { ...box, organization: org };
+      await assert.rejects(
+        () =>
+          createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, mockPort({ credentialsFor: (o) => credentialsFor(o) })),
+        (err: unknown) => err instanceof PaymentNotConfiguredError,
+      );
+
+      process.env["MIDTRANS_SIGNATURE_SECRET_KEY"] = "central-current-secret";
+      process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS"] = "central-previous-secret";
+      process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"] = new Date(Date.now() + 60_000).toISOString();
+      const port = mockPort({
+        credentialsFor: (o) => credentialsFor(o),
+        credentialsForPayment: (p) => credentialsForPayment(p),
+        getStatus: async (_c, orderId) => paidTx(orderId),
+      });
+      const payment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+      paymentIds.push(payment.id);
+      assert.equal(payment.midtransLegacyServerKeyHmac, false);
+
+      const current = await handleMidtransNotification(
+        {
+          order_id: payment.orderId,
+          status_code: "200",
+          gross_amount: "35000.00",
+          signature_key: midtransNotificationSignature(payment.orderId, "200", "35000.00", "central-current-secret"),
+        },
+        port,
+      );
+      assert.equal(current.http, 200);
+
+      const previousPayment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+      paymentIds.push(previousPayment.id);
+      const previous = await handleMidtransNotification(
+        {
+          order_id: previousPayment.orderId,
+          status_code: "200",
+          gross_amount: "35000.00",
+          signature_key: midtransNotificationSignature(previousPayment.orderId, "200", "35000.00", "central-previous-secret"),
+        },
+        port,
+      );
+      assert.equal(previous.http, 200);
+
+      process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"] = new Date(Date.now() - 1000).toISOString();
+      const expiredPayment = await createPayment(device, { reference: `ref-${randomUUID()}`, amount: 35000 }, port);
+      paymentIds.push(expiredPayment.id);
+      const expired = await handleMidtransNotification(
+        {
+          order_id: expiredPayment.orderId,
+          status_code: "200",
+          gross_amount: "35000.00",
+          signature_key: midtransNotificationSignature(expiredPayment.orderId, "200", "35000.00", "central-previous-secret"),
+        },
+        port,
+      );
+      assert.equal(expired.http, 200);
+      if (expired.http === 200 && "ignored" in expired.body) assert.equal(expired.body.ignored, true);
+      assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: expiredPayment.id } })).status, "PENDING");
+    } finally {
+      if (prev.server === undefined) delete process.env["MIDTRANS_SERVER_KEY"];
+      else process.env["MIDTRANS_SERVER_KEY"] = prev.server;
+      if (prev.current === undefined) delete process.env["MIDTRANS_SIGNATURE_SECRET_KEY"];
+      else process.env["MIDTRANS_SIGNATURE_SECRET_KEY"] = prev.current;
+      if (prev.previous === undefined) delete process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS"];
+      else process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS"] = prev.previous;
+      if (prev.expires === undefined) delete process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"];
+      else process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"] = prev.expires;
+      if (prev.environment === undefined) delete process.env["MIDTRANS_ENVIRONMENT"];
+      else process.env["MIDTRANS_ENVIRONMENT"] = prev.environment;
+    }
   });
 
   it("records a 403 charge with the provider body and does not retry", async () => {

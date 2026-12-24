@@ -9,10 +9,17 @@ import {
   midtransKeyFingerprint,
   midtransNotificationSignature,
   normalizeMidtransServerKey,
+  normalizeMidtransSignatureSecret,
+  notificationHmacCandidates,
+  notificationHmacKey,
   notificationSignatureMatches,
+  notificationSignatureMatchesAny,
+  notificationUrl,
   PaymentNotConfiguredError,
+  qrisChargePayload,
   qrisQrData,
   qrisQrImageUrl,
+  resolveQrisAcquirer,
   sanitizeMidtransBody,
 } from "./midtrans";
 import { swallowPersistError } from "./service";
@@ -26,6 +33,21 @@ const CHARGE = {
   ],
   qr_string: "00020101021226TEST",
 };
+
+describe("qrisChargePayload / resolveQrisAcquirer", () => {
+  it("defaults to gopay and does not switch acquirer unless requested", () => {
+    const body = qrisChargePayload({
+      orderId: "S2S-TEST",
+      amount: 35000,
+      expiryMinutes: 10,
+      itemName: "Photobooth session",
+    });
+    assert.equal(body.payment_type, "qris");
+    assert.deepEqual(body.qris, { acquirer: "gopay" });
+    assert.equal(resolveQrisAcquirer(undefined), "gopay");
+    assert.equal(resolveQrisAcquirer("airpay shopee"), "airpay shopee");
+  });
+});
 
 describe("qrisQrImageUrl / qrisQrData", () => {
   it("extracts generate-qr-code URL and optional qr_string from a real-shaped Midtrans charge", () => {
@@ -59,8 +81,25 @@ describe("createPaymentRequestSchema", () => {
   });
 });
 
+describe("notificationUrl", () => {
+  it("appends the webhook path without duplicate slashes and stays unset without PUBLIC_BASE_URL", () => {
+    const prev = process.env["PUBLIC_BASE_URL"];
+    try {
+      delete process.env["PUBLIC_BASE_URL"];
+      assert.equal(notificationUrl(), null);
+      process.env["PUBLIC_BASE_URL"] = "https://memoriabadi.com/";
+      assert.equal(notificationUrl(), "https://memoriabadi.com/api/midtrans/notification");
+      process.env["PUBLIC_BASE_URL"] = "https://memoriabadi.com";
+      assert.equal(notificationUrl(), "https://memoriabadi.com/api/midtrans/notification");
+    } finally {
+      if (prev === undefined) delete process.env["PUBLIC_BASE_URL"];
+      else process.env["PUBLIC_BASE_URL"] = prev;
+    }
+  });
+});
+
 describe("notificationSignatureMatches", () => {
-  it("accepts SHA512(order_id + status_code + gross_amount + serverKey)", () => {
+  it("accepts SHA512(order_id + status_code + gross_amount + hmacKey)", () => {
     const serverKey = "SB-test-server-key";
     const sig = midtransNotificationSignature("S2S-1", "200", "35000.00", serverKey);
     assert.equal(
@@ -69,6 +108,35 @@ describe("notificationSignatureMatches", () => {
         serverKey,
       ),
       true,
+    );
+  });
+
+  it("uses Signature Secret Key only when it differs from the Server Key", () => {
+    const serverKey = "SB-Mid-server-api";
+    const secret = "signature-secret-distinct";
+    const hmac = notificationHmacKey({
+      serverKey,
+      environment: "SANDBOX",
+      signatureSecret: secret,
+    });
+    assert.equal(hmac.source, "signature_secret");
+    const body = {
+      order_id: "S2S-1",
+      status_code: "200",
+      gross_amount: "35000.00",
+      signature_key: midtransNotificationSignature("S2S-1", "200", "35000.00", secret),
+    };
+    assert.equal(notificationSignatureMatches(body, hmac.key), true);
+    assert.equal(
+      notificationSignatureMatches(body, serverKey),
+      false,
+    );
+  });
+
+  it("does not fall back to the Server Key when Signature Secret is missing", () => {
+    assert.throws(
+      () => notificationHmacKey({ serverKey: "SB-Mid-server-api", environment: "SANDBOX", signatureSecret: null }),
+      PaymentNotConfiguredError,
     );
   });
 
@@ -172,6 +240,113 @@ describe("sanitizeMidtransBody / describeMidtransFailure", () => {
       Authorization: "Basic [redacted]",
     });
     assert.equal(JSON.stringify(desc).includes("SB-Mid-server"), false);
+  });
+});
+
+describe("normalizeMidtransSignatureSecret", () => {
+  it("allows a legacy Server-Key-shaped Signature Secret and rejects Client Keys", () => {
+    assert.equal(normalizeMidtransSignatureSecret(" SB-Mid-server-legacy-secret "), "SB-Mid-server-legacy-secret");
+    assert.equal(normalizeMidtransSignatureSecret("Mid-server-legacy-secret"), "Mid-server-legacy-secret");
+    assert.throws(() => normalizeMidtransSignatureSecret("SB-Mid-client-xyz"), PaymentNotConfiguredError);
+    assert.throws(() => normalizeMidtransSignatureSecret("Mid-client-xyz"), PaymentNotConfiguredError);
+  });
+});
+
+describe("notificationHmacCandidates", () => {
+  const prevEnv = {
+    current: process.env["MIDTRANS_SIGNATURE_SECRET_KEY"],
+    previous: process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS"],
+    expires: process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"],
+    server: process.env["MIDTRANS_SERVER_KEY"],
+  };
+
+  function restoreEnv(): void {
+    for (const [key, value] of [
+      ["MIDTRANS_SIGNATURE_SECRET_KEY", prevEnv.current],
+      ["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS", prevEnv.previous],
+      ["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT", prevEnv.expires],
+      ["MIDTRANS_SERVER_KEY", prevEnv.server],
+    ] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+
+  it("accepts CENTRAL current and unexpired previous secrets", () => {
+    process.env["MIDTRANS_SIGNATURE_SECRET_KEY"] = "central-current-secret";
+    process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS"] = "central-previous-secret";
+    process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"] = new Date(Date.now() + 60_000).toISOString();
+    process.env["MIDTRANS_SERVER_KEY"] = "SB-Mid-server-central";
+    try {
+      const candidates = notificationHmacCandidates({
+        mode: "CENTRAL",
+        midtransServerKeyEnc: null,
+        midtransSignatureSecretEnc: null,
+        midtransLegacyServerKeyHmac: false,
+      });
+      assert.deepEqual(
+        candidates.map((c) => c.source),
+        ["signature_secret", "signature_secret_previous"],
+      );
+      const body = {
+        order_id: "S2S-1",
+        status_code: "200",
+        gross_amount: "35000.00",
+        signature_key: midtransNotificationSignature("S2S-1", "200", "35000.00", "central-previous-secret"),
+      };
+      assert.equal(notificationSignatureMatchesAny(body, candidates).matched, true);
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  it("rejects CENTRAL previous secret after expiration and does not use Server Key for new payments", () => {
+    process.env["MIDTRANS_SIGNATURE_SECRET_KEY"] = "central-current-secret";
+    process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS"] = "central-previous-secret";
+    process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"] = new Date(Date.now() - 60_000).toISOString();
+    process.env["MIDTRANS_SERVER_KEY"] = "SB-Mid-server-central";
+    try {
+      const candidates = notificationHmacCandidates({
+        mode: "CENTRAL",
+        midtransServerKeyEnc: null,
+        midtransSignatureSecretEnc: null,
+        midtransLegacyServerKeyHmac: false,
+      });
+      assert.deepEqual(
+        candidates.map((c) => c.key),
+        ["central-current-secret"],
+      );
+      const body = {
+        order_id: "S2S-1",
+        status_code: "200",
+        gross_amount: "35000.00",
+        signature_key: midtransNotificationSignature("S2S-1", "200", "35000.00", "SB-Mid-server-central"),
+      };
+      assert.equal(notificationSignatureMatchesAny(body, candidates).matched, false);
+    } finally {
+      restoreEnv();
+    }
+  });
+
+  it("uses CENTRAL Server Key HMAC only for legacy payments", () => {
+    process.env["MIDTRANS_SIGNATURE_SECRET_KEY"] = "central-current-secret";
+    delete process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS"];
+    delete process.env["MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT"];
+    process.env["MIDTRANS_SERVER_KEY"] = "SB-Mid-server-central";
+    try {
+      const candidates = notificationHmacCandidates({
+        mode: "CENTRAL",
+        midtransServerKeyEnc: null,
+        midtransSignatureSecretEnc: null,
+        midtransLegacyServerKeyHmac: true,
+      });
+      assert.equal(
+        candidates.some((c) => c.source === "server_key_legacy" && c.key === "SB-Mid-server-central"),
+        true,
+      );
+    } finally {
+      restoreEnv();
+    }
   });
 });
 
