@@ -81,7 +81,10 @@ export async function enforceRateLimit(args: EnforceArgs): Promise<RateLimitResu
   const policy = RATE_LIMIT_POLICIES[args.bucket];
   const required =
     args.required ??
-    (args.bucket === "login" || args.bucket === "device-activate" || args.bucket === "device-payment");
+    (args.bucket === "login" ||
+      args.bucket === "device-activate" ||
+      args.bucket === "device-payment" ||
+      args.bucket === "device-upload");
 
   if (readMode() === "off") {
     if (process.env["NODE_ENV"] === "production" && required) {

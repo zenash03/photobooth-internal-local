@@ -26,7 +26,7 @@ How the desktop app talks to the website: [`docs/device-api.md`](docs/device-api
 | UI (later) | shadcn/ui, Framer Motion |
 | Database | Neon PostgreSQL, Prisma 7 |
 | Auth | Auth.js (JWT sessions, Prisma adapter, Argon2id) |
-| Storage (later) | MinIO |
+| Storage | S3-compatible (`packages/storage`; MinIO local, R2/S3 production) |
 | Cache / queues (later) | Redis, BullMQ |
 | Device gateway (later) | Dedicated Node.js WebSocket process |
 | Payments | Midtrans Core API (QRIS) |
@@ -130,6 +130,14 @@ For local `pnpm dev` only (Neon DB already set, need Redis for `REDIS_URL=redis:
 ```bash
 docker compose -f infrastructure/docker/docker-compose.redis.yml up -d
 ```
+
+Optional private object storage (guest photos; `packages/storage`). Not required until photo delivery is enabled:
+
+```bash
+docker compose -f infrastructure/docker/docker-compose.minio.yml up -d
+```
+
+Then set `MINIO_*` (or `STORAGE_*`) as in `.env.example`. Create/use a **private** bucket (`memori-abadi` by default). Console: http://localhost:9001.
 
 ```bash
 cp infrastructure/docker/.env.example infrastructure/docker/.env

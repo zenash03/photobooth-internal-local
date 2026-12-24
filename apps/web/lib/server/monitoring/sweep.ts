@@ -1,5 +1,11 @@
 import { getPrisma } from "@memori-abadi/database";
 import { notifyExpiredLicenses, type ExpiryNoticeDb } from "@/lib/server/expiry-notice";
+import { processDueGalleryEmails } from "@/lib/server/gallery-email/service";
+import {
+  cleanupExpiredGuestSessions,
+  summarizeGuestRetentionCleanup,
+  type GuestRetentionCleanupResult,
+} from "@/lib/server/guest-retention/cleanup";
 import { createNotifications } from "./notify";
 
 /** Seconds without a heartbeat before a booth counts as offline (3 missed heartbeats). */
@@ -17,6 +23,10 @@ export type SweepResult = {
   markedOffline: number;
   expiryNoticesSent: number;
   expiryNoticesFailed: number;
+  galleryEmailsAccepted: number;
+  galleryEmailsFailed: number;
+  galleryEmailsRetry: number;
+  guestRetention: GuestRetentionCleanupResult;
   deletedSamples: number;
   deletedNotifications: number;
   deletedLogs: number;
@@ -54,6 +64,8 @@ export async function runSweep(now = new Date(), opts: { prune?: boolean } = {})
   }
 
   const expiry = await notifyExpiredLicenses(now, { db: db as unknown as ExpiryNoticeDb });
+  const galleryEmail = await processDueGalleryEmails(now);
+  const guestRetention = await cleanupExpiredGuestSessions({ now: () => now });
 
   let deletedSamples = 0;
   let deletedNotifications = 0;
@@ -85,8 +97,14 @@ export async function runSweep(now = new Date(), opts: { prune?: boolean } = {})
     markedOffline,
     expiryNoticesSent: expiry.sent,
     expiryNoticesFailed: expiry.failed,
+    galleryEmailsAccepted: galleryEmail.accepted,
+    galleryEmailsFailed: galleryEmail.failed,
+    galleryEmailsRetry: galleryEmail.retry,
+    guestRetention,
     deletedSamples,
     deletedNotifications,
     deletedLogs,
   };
 }
+
+export { summarizeGuestRetentionCleanup };

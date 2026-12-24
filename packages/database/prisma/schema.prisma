@@ -78,6 +78,7 @@ model Organization {
   notifications   Notification[]
   logs            DeviceLog[]
   payments        Payment[]
+  guestSessions   GuestSession[]
   licenseRequests LicenseRequest[]
   frames          Frame[]
   frameUses       FrameUse[]
@@ -204,6 +205,7 @@ model Photobox {
   notifications Notification[]
   logs          DeviceLog[]
   payments      Payment[]
+  guestSessions GuestSession[]
 
   @@index([organizationId])
   @@index([lastSeenAt])
@@ -359,6 +361,7 @@ model Payment {
   photobox      Photobox              @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
   events        PaymentEvent[]
   orderAttempts PaymentOrderAttempt[]
+  guestSession  GuestSession?
 
   @@unique([photoboxId, clientReference], name: "photoboxId_clientReference")
   @@index([organizationId, createdAt])
@@ -486,4 +489,196 @@ model FrameUse {
 
   @@id([frameId, organizationId])
   @@index([organizationId])
+}
+
+// ---------------------------------------------------------------------------
+// Guest photo delivery (metadata only; bytes live in private object storage)
+// ---------------------------------------------------------------------------
+
+enum GuestSessionStatus {
+  OPEN
+  COMPLETED
+  EXPIRED
+  CANCELLED
+}
+
+enum GuestDeliveryStatus {
+  PENDING
+  READY
+  SENT
+  FAILED
+  EXPIRED
+}
+
+enum SessionPhotoKind {
+  ORIGINAL
+  FRAMED
+}
+
+/// One booth guest session that may receive digital photo delivery.
+/// organizationId is always taken from the photobox — never from a client claim.
+model GuestSession {
+  id              String              @id @default(uuid()) @db.Uuid
+  organizationId  String              @db.Uuid
+  photoboxId      String              @db.Uuid
+  /// Booth-generated session id (unique per photobox).
+  boothSessionId  String
+  /// Optional Midtrans payment for this session. Same org + photobox required at write time.
+  paymentId       String?             @unique @db.Uuid
+  customerEmail   String?
+  status          GuestSessionStatus  @default(OPEN)
+  deliveryStatus  GuestDeliveryStatus @default(PENDING)
+  completedAt     DateTime?
+  /// Explicit retention deadline (default 48h from create). Authoritative for cleanup.
+  expiresAt       DateTime
+  /// Soft lease so concurrent sweeps do not double-work the same expired session.
+  cleanupLeaseUntil  DateTime?
+  /// Redacted last object-deletion failure. Cleared when photo cleanup finishes.
+  cleanupLastError   String?
+  cleanupAttemptedAt DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Restrict: deleting a photobox must not wipe guest photo metadata by accident.
+  photobox     Photobox        @relation(fields: [photoboxId], references: [id], onDelete: Restrict)
+  /// SetNull: deleting a payment keeps the guest session and its photos.
+  payment      Payment?        @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  photos               SessionPhoto[]
+  deliveryGrants       DeliveryGrant[]
+  uploadAuthorizations GuestUploadAuthorization[]
+  galleryEmailDelivery GalleryEmailDelivery?
+
+  @@unique([photoboxId, boothSessionId])
+  @@index([organizationId, createdAt])
+  @@index([photoboxId, createdAt])
+  @@index([expiresAt])
+  @@index([status, deliveryStatus])
+  @@index([expiresAt, cleanupLeaseUntil])
+}
+
+/// Object-storage metadata for one uploaded guest photo. Never stores image bytes.
+model SessionPhoto {
+  id             String           @id @default(uuid()) @db.Uuid
+  guestSessionId String           @db.Uuid
+  kind           SessionPhotoKind
+  /// Private object key in the configured storage bucket.
+  objectKey      String           @unique
+  contentType    String
+  byteSize       Int
+  /// Hex SHA-256 of the object bytes.
+  sha256         String
+  sequence       Int
+  createdAt      DateTime         @default(now())
+
+  guestSession         GuestSession               @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+  uploadAuthorization  GuestUploadAuthorization?
+
+  @@unique([guestSessionId, kind, sequence])
+  @@index([guestSessionId, createdAt])
+}
+
+/// Time-limited public gallery access. Only the token hash is stored.
+model DeliveryGrant {
+  id             String    @id @default(uuid()) @db.Uuid
+  guestSessionId String    @db.Uuid
+  /// SHA-256 hex of the raw delivery token. Raw tokens are never persisted.
+  tokenHash      String    @unique
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  accessCount    Int       @default(0)
+  lastAccessedAt DateTime?
+  createdAt      DateTime  @default(now())
+
+  guestSession         GuestSession          @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+  galleryEmailDelivery GalleryEmailDelivery?
+
+  @@index([guestSessionId, createdAt])
+  @@index([expiresAt])
+}
+
+enum GalleryEmailDeliveryStatus {
+  /// Waiting to send or retry.
+  PENDING
+  /// Claimed by a worker (lease in processingUntil).
+  PROCESSING
+  /// Resend accepted the request (not proof of inbox delivery).
+  ACCEPTED
+  /// Retries exhausted or delivery cannot proceed.
+  FAILED
+  /// Skipped (e.g. no valid recipient) — not a provider failure.
+  CANCELLED
+}
+
+/// Transactional outbox for gallery delivery emails. One row per guest session.
+/// Temporarily holds an AES-GCM sealed raw gallery token until Resend accepts the send.
+model GalleryEmailDelivery {
+  id                String                     @id @default(uuid()) @db.Uuid
+  guestSessionId    String                     @unique @db.Uuid
+  organizationId    String                     @db.Uuid
+  deliveryGrantId   String                     @unique @db.Uuid
+  recipientEmail    String
+  /// AES-256-GCM sealed raw delivery token (`encryptSecret`). Cleared after ACCEPTED/FAILED/CANCELLED.
+  rawTokenEnc       String?
+  status            GalleryEmailDeliveryStatus @default(PENDING)
+  attemptCount      Int                        @default(0)
+  maxAttempts       Int                        @default(5)
+  nextAttemptAt     DateTime                   @default(now())
+  lastAttemptAt     DateTime?
+  /// Internal provider/error detail. Never shown to customers.
+  lastError         String?
+  /// Resend message id when the API accepted the send.
+  providerMessageId String?
+  acceptedAt        DateTime?
+  /// Worker lease: stale PROCESSING rows (processingUntil < now) are reclaimable.
+  processingUntil   DateTime?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  guestSession  GuestSession  @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+  deliveryGrant DeliveryGrant @relation(fields: [deliveryGrantId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([organizationId, createdAt])
+  @@index([processingUntil])
+}
+
+enum GuestUploadStatus {
+  AUTHORIZED
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+/// Server-issued upload authorization for a single guest photo PUT.
+/// Clients never supply object keys; expected size/checksum are bound here before verification.
+model GuestUploadAuthorization {
+  id               String            @id @default(uuid()) @db.Uuid
+  guestSessionId   String            @db.Uuid
+  /// Bound at authorize time so completion cannot cross devices.
+  photoboxId       String            @db.Uuid
+  organizationId   String            @db.Uuid
+  kind             SessionPhotoKind
+  sequence         Int
+  /// Opaque private object key generated by Cloud.
+  objectKey        String            @unique
+  contentType      String
+  expectedByteSize Int
+  /// Expected SHA-256 (hex) of the object bytes. Verified server-side on complete.
+  expectedSha256   String
+  status           GuestUploadStatus @default(AUTHORIZED)
+  expiresAt        DateTime
+  completedAt      DateTime?
+  /// Set when verification succeeds and SessionPhoto is created.
+  sessionPhotoId   String?           @unique @db.Uuid
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  guestSession GuestSession  @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+  sessionPhoto SessionPhoto? @relation(fields: [sessionPhotoId], references: [id], onDelete: SetNull)
+
+  @@index([guestSessionId, kind, sequence])
+  @@index([photoboxId, createdAt])
+  @@index([status, expiresAt])
+  @@index([expiresAt])
 }

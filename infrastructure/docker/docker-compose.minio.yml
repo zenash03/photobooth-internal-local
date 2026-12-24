@@ -1,0 +1,57 @@
+# Local MinIO for packages/storage / guest-photo development.
+#   docker compose -f infrastructure/docker/docker-compose.minio.yml up -d
+# Console: http://localhost:9001  (minioadmin / minioadmin)
+# S3 API:  http://localhost:9000
+# Create a private bucket named memori-abadi (or match MINIO_BUCKET), then set in .env / .env.local:
+#   MINIO_ENDPOINT=http://localhost:9000
+#   MINIO_ACCESS_KEY=minioadmin
+#   MINIO_SECRET_KEY=minioadmin
+#   MINIO_BUCKET=memori-abadi
+name: snap2snap-minio
+
+services:
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # One-shot: create the private bucket if missing, then exit.
+  minio-init:
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    depends_on:
+      minio:
+        condition: service_started
+    entrypoint: >
+      /bin/sh -c "
+      set -e;
+      i=0;
+      until mc alias set local http://minio:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\"; do
+        i=$$((i+1));
+        if [ $$i -gt 30 ]; then exit 1; fi;
+        sleep 1;
+      done;
+      mc mb --ignore-existing local/$${MINIO_BUCKET:-memori-abadi};
+      mc anonymous set none local/$${MINIO_BUCKET:-memori-abadi};
+      echo \"Bucket $${MINIO_BUCKET:-memori-abadi} is private.\";
+      "
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-memori-abadi}
+
+volumes:
+  minio-data:

@@ -29,6 +29,11 @@ export const DEVICE_ERROR_CODES = [
   "PAYMENT_NOT_CONFIGURED", // the owner's Midtrans account is not set up: use vouchers
   "PAYMENT_PROVIDER_ERROR", // Midtrans refused or did not answer: try again or use vouchers
   "RATE_LIMITED", // too many requests; back off and retry
+  "SESSION_CLOSED", // guest session completed, cancelled, or expired
+  "SESSION_INCOMPLETE", // complete called while required photos / pending uploads missing
+  "UPLOAD_EXPIRED", // upload authorization or signed URL window elapsed
+  "UPLOAD_VERIFICATION_FAILED", // object missing, size/type/checksum mismatch
+  "STORAGE_UNAVAILABLE", // private object store misconfigured or unreachable
 ] as const;
 export type DeviceErrorCode = (typeof DEVICE_ERROR_CODES)[number];
 
@@ -236,4 +241,137 @@ export type PaymentView = {
   expiresAt: string | null;
   paidAt: string | null;
 };
+
+// ---------------------------------------------------------------------------
+// Guest photo delivery (device upload)
+//   POST /api/device/v1/guest-sessions
+//   GET  /api/device/v1/guest-sessions/{sessionId}
+//   POST /api/device/v1/guest-sessions/{sessionId}/payment
+//   POST /api/device/v1/guest-sessions/{sessionId}/uploads
+//   POST /api/device/v1/guest-sessions/{sessionId}/uploads/{uploadId}/complete
+//   POST /api/device/v1/guest-sessions/{sessionId}/complete
+// ---------------------------------------------------------------------------
+
+export const SESSION_PHOTO_KINDS = ["ORIGINAL", "FRAMED"] as const;
+export type SessionPhotoKindName = (typeof SESSION_PHOTO_KINDS)[number];
+
+export const GUEST_SESSION_STATUSES = ["OPEN", "COMPLETED", "EXPIRED", "CANCELLED"] as const;
+export type GuestSessionStatusName = (typeof GUEST_SESSION_STATUSES)[number];
+
+export const GUEST_DELIVERY_STATUSES = ["PENDING", "READY", "SENT", "FAILED", "EXPIRED"] as const;
+export type GuestDeliveryStatusName = (typeof GUEST_DELIVERY_STATUSES)[number];
+
+export const GUEST_PHOTO_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export type GuestPhotoContentType = (typeof GUEST_PHOTO_CONTENT_TYPES)[number];
+
+/** Soft default; Cloud may enforce a lower STORAGE_MAX_OBJECT_BYTES. Hard max is 50 MiB. */
+export const MAX_GUEST_PHOTO_BYTES = 25 * 1024 * 1024;
+export const ABSOLUTE_MAX_GUEST_PHOTO_BYTES = 50 * 1024 * 1024;
+export const MAX_GUEST_PHOTO_SEQUENCE = 100;
+
+const sha256Hex = z
+  .string()
+  .regex(/^[a-f0-9]{64}$/, "sha256 must be 64 lowercase hex characters");
+
+const boothSessionIdSchema = z
+  .string()
+  .min(8)
+  .max(64)
+  .regex(/^[A-Za-z0-9._:-]+$/, "boothSessionId has invalid characters");
+
+export const createGuestSessionRequestSchema = z.object({
+  boothSessionId: boothSessionIdSchema,
+  customerEmail: z.string().email().max(320).optional().nullable(),
+  /** Optional Midtrans payment already created for this photobox. */
+  paymentId: z.string().uuid().optional().nullable(),
+});
+export type CreateGuestSessionRequest = z.infer<typeof createGuestSessionRequestSchema>;
+
+export const attachGuestSessionPaymentRequestSchema = z.object({
+  paymentId: z.string().uuid(),
+});
+export type AttachGuestSessionPaymentRequest = z.infer<typeof attachGuestSessionPaymentRequestSchema>;
+
+export const authorizeGuestUploadRequestSchema = z.object({
+  boothSessionId: boothSessionIdSchema,
+  kind: z.enum(SESSION_PHOTO_KINDS),
+  sequence: z.number().int().min(1).max(MAX_GUEST_PHOTO_SEQUENCE),
+  contentType: z.enum(GUEST_PHOTO_CONTENT_TYPES),
+  /** Declared size in bytes; verified against the stored object on complete. */
+  byteSize: z.number().int().min(1).max(ABSOLUTE_MAX_GUEST_PHOTO_BYTES),
+  /** SHA-256 of the file bytes the booth will PUT. Verified server-side on complete. */
+  sha256: sha256Hex,
+});
+export type AuthorizeGuestUploadRequest = z.infer<typeof authorizeGuestUploadRequestSchema>;
+
+export const completeGuestUploadRequestSchema = z.object({
+  /** Optional; when sent must match the authorized booth session id. */
+  boothSessionId: boothSessionIdSchema.optional(),
+});
+export type CompleteGuestUploadRequest = z.infer<typeof completeGuestUploadRequestSchema>;
+
+export const completeGuestSessionRequestSchema = z.object({
+  /**
+   * Explicit required verified photos. When omitted, Cloud requires ≥1 ORIGINAL.
+   * Do not assume a fixed original+framed pair.
+   */
+  required: z
+    .array(
+      z.object({
+        kind: z.enum(SESSION_PHOTO_KINDS),
+        sequence: z.number().int().min(1).max(MAX_GUEST_PHOTO_SEQUENCE),
+      }),
+    )
+    .min(1)
+    .max(MAX_GUEST_PHOTO_SEQUENCE)
+    .optional(),
+});
+export type CompleteGuestSessionRequest = z.infer<typeof completeGuestSessionRequestSchema>;
+
+export type SessionPhotoView = {
+  photoId: string;
+  kind: SessionPhotoKindName;
+  sequence: number;
+  contentType: string;
+  byteSize: number;
+  sha256: string;
+  createdAt: string;
+};
+
+export type GuestSessionView = {
+  sessionId: string;
+  boothSessionId: string;
+  status: GuestSessionStatusName;
+  deliveryStatus: GuestDeliveryStatusName;
+  paymentId: string | null;
+  customerEmail: string | null;
+  expiresAt: string;
+  completedAt: string | null;
+  createdAt: string;
+  photos: SessionPhotoView[];
+  /** Non-expired AUTHORIZED uploads still awaiting complete. */
+  pendingUploads: number;
+};
+
+export type GuestUploadAuthorizationView = {
+  uploadId: string;
+  /** Temporary PUT URL. Never log. */
+  uploadUrl: string;
+  /** Headers the booth must send exactly on the PUT. */
+  requiredHeaders: Record<string, string>;
+  expiresAt: string;
+  kind: SessionPhotoKindName;
+  sequence: number;
+  contentType: string;
+  byteSize: number;
+  /** Echo of the expected checksum; object key is never returned. */
+  sha256: string;
+};
+
+export type GuestUploadCompleteView = {
+  uploadId: string;
+  photo: SessionPhotoView;
+  session: GuestSessionView;
+};
+
 export * from "./frames";

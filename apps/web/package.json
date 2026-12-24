@@ -17,7 +17,9 @@
     "@memori-abadi/contracts": "workspace:^",
     "@memori-abadi/database": "workspace:*",
     "@memori-abadi/security": "workspace:^",
+    "@memori-abadi/storage": "workspace:*",
     "next": "16.5.1",
+
     "next-auth": "5.0.0-beta.32",
     "react": "19.3.1",
     "react-dom": "19.3.1",

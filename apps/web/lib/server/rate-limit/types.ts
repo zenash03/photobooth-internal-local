@@ -6,6 +6,7 @@ export type RateLimitBucket =
   | "device-payment"
   | "device-heartbeat"
   | "device-logs"
+  | "device-upload"
   | "midtrans-webhook";
 
 export type RateLimitPolicy = {
@@ -27,5 +28,7 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitBucket, RateLimitPolicy> = {
   // Photoboxes heartbeat every 60s; allow bursts for reconnect storms.
   "device-heartbeat": { limit: 120, windowSec: 60 },
   "device-logs": { limit: 120, windowSec: 60 },
+  // Authorize + complete per photo; allow bursts of multi-shot sessions.
+  "device-upload": { limit: 60, windowSec: 60 },
   "midtrans-webhook": { limit: 120, windowSec: 60 },
 };

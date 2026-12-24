@@ -350,3 +350,184 @@ The guest pressed "back" or the screen timed out. Returns the final payment. **I
 | 404 | `NOT_FOUND` | Payment id is not from this booth |
 
 Payments need the booth to be online; the offline lease covers vouchers only.
+
+## Guest photo upload (private digital delivery)
+
+After payment (or for voucher sessions), the booth creates a **guest session**, uploads
+original/framed photos to a **presigned private URL**, then asks Cloud to verify each object
+before the session can be marked complete. Image bytes never enter PostgreSQL. Cloud generates
+opaque object keys; the booth never supplies storage keys or credentials.
+
+Auth matches payments: `Authorization: Bearer <deviceToken>`, bound license required
+(`401 DEVICE_UNBOUND` / `UNAUTHORIZED`). Expired or disabled licenses still allow uploads.
+Organization and photobox always come from the authenticated device — never from the body.
+
+Rate limit bucket: `device-upload` (60/min per device+IP). Exceeded → `429 RATE_LIMITED` with
+`Retry-After`.
+
+Types: `packages/contracts/src/index.ts` (`createGuestSessionRequestSchema`,
+`authorizeGuestUploadRequestSchema`, …).
+
+### `POST /guest-sessions`
+
+Create or retrieve a guest session. Idempotent on `boothSessionId` for this photobox.
+
+```json
+{ "boothSessionId": "sess-7f3a91c2", "customerEmail": "guest@example.com", "paymentId": "be639694-…" }
+```
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `boothSessionId` | yes | 8–64 chars, `[A-Za-z0-9._:-]+` |
+| `customerEmail` | no | Valid email, max 320 |
+| `paymentId` | no | UUID of a payment belonging to **this** photobox |
+
+`200` response (`GuestSessionView`):
+
+```json
+{
+  "sessionId": "…",
+  "boothSessionId": "sess-7f3a91c2",
+  "status": "OPEN",
+  "deliveryStatus": "PENDING",
+  "paymentId": null,
+  "customerEmail": "guest@example.com",
+  "expiresAt": "2026-12-26T06:00:00.000Z",
+  "completedAt": null,
+  "createdAt": "2026-12-24T06:00:00.000Z",
+  "photos": [],
+  "pendingUploads": 0
+}
+```
+
+Retention default is **48 hours** (`expiresAt`). Cleanup of expired objects is a later phase.
+
+### `GET /guest-sessions/{sessionId}`
+
+Upload status for a session owned by this photobox (`404 NOT_FOUND` otherwise). Same
+`GuestSessionView` body.
+
+### `POST /guest-sessions/{sessionId}/payment`
+
+Attach a payment after create:
+
+```json
+{ "paymentId": "be639694-…" }
+```
+
+Cross-photobox / cross-org payments → `404 NOT_FOUND`.
+
+### `POST /guest-sessions/{sessionId}/uploads`
+
+Authorize one photo PUT. Cloud returns a temporary upload URL; the booth PUTs bytes directly to
+storage with the required headers, then calls complete.
+
+```json
+{
+  "boothSessionId": "sess-7f3a91c2",
+  "kind": "ORIGINAL",
+  "sequence": 1,
+  "contentType": "image/jpeg",
+  "byteSize": 184320,
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+```
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `boothSessionId` | yes | Must match the session |
+| `kind` | yes | `ORIGINAL` \| `FRAMED` |
+| `sequence` | yes | Integer 1–100; unique per `(kind, sequence)` once verified |
+| `contentType` | yes | `image/jpeg` \| `image/png` \| `image/webp` |
+| `byteSize` | yes | 1…configured max (default 25 MiB, hard max 50 MiB) |
+| `sha256` | yes | 64 lowercase hex chars of the file the booth will PUT |
+
+`201` response:
+
+```json
+{
+  "uploadId": "…",
+  "uploadUrl": "https://…presigned…",
+  "requiredHeaders": { "content-type": "image/jpeg" },
+  "expiresAt": "2026-12-24T06:15:00.000Z",
+  "kind": "ORIGINAL",
+  "sequence": 1,
+  "contentType": "image/jpeg",
+  "byteSize": 184320,
+  "sha256": "aaaa…"
+}
+```
+
+- Object key is **not** returned. Do not log `uploadUrl`.
+- PUT must send `requiredHeaders` exactly (at least `Content-Type`).
+- Re-requesting the same slot with the same metadata before expiry reuses the authorization.
+- Different metadata for the same open slot retires the previous authorization and deletes any
+  incomplete object at the old key.
+- Already-verified `(kind, sequence)` → `409 BAD_REQUEST`.
+- Closed/expired/cancelled session → `409 SESSION_CLOSED`.
+
+### Booth upload step
+
+`PUT {uploadUrl}` with body = file bytes and `Content-Type` from `requiredHeaders`.
+On network failure, retry the PUT while the authorization is unexpired, or call authorize again.
+
+### `POST /guest-sessions/{sessionId}/uploads/{uploadId}/complete`
+
+Finalize after a successful PUT. Body optional:
+
+```json
+{ "boothSessionId": "sess-7f3a91c2" }
+```
+
+Cloud then:
+
+1. Loads the upload authorization (must belong to this session + photobox).
+2. Rejects if authorization expired (`410 UPLOAD_EXPIRED`) or session closed.
+3. `HEAD`s the private object — must exist; size must match; content-type must match when present.
+4. Streams the object and computes **SHA-256** server-side (storage providers are not trusted for
+   app-level checksums). Must equal the authorized `sha256`.
+5. Creates a `SessionPhoto` metadata row only after verification succeeds.
+
+Idempotency: repeating complete for the same `uploadId` after success returns the existing photo.
+Replay with a substituted object / wrong size / wrong checksum → `422 UPLOAD_VERIFICATION_FAILED`
+and **no** `SessionPhoto` row. Failed verification marks the authorization `FAILED` and deletes the
+incomplete object when safe. Verified objects are never deleted on retry.
+
+### `POST /guest-sessions/{sessionId}/complete`
+
+Mark the session `COMPLETED` only when required verified photos exist and no non-expired
+`AUTHORIZED` uploads are pending.
+
+```json
+{
+  "required": [
+    { "kind": "ORIGINAL", "sequence": 1 },
+    { "kind": "FRAMED", "sequence": 1 }
+  ]
+}
+```
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `required` | no | Explicit list of verified `(kind, sequence)`. When omitted, Cloud requires **≥1 ORIGINAL**. Do not assume a fixed one-original + one-framed pair. |
+
+Pending uploads or missing required photos → `409 SESSION_INCOMPLETE`. Empty body `{}` is allowed.
+
+### Errors (guest photos)
+
+| HTTP | `code` | Booth does |
+| --- | --- | --- |
+| 401 | `UNAUTHORIZED` / `DEVICE_UNBOUND` | Same as payments |
+| 400 | `BAD_REQUEST` | Invalid body, content type, size, boothSessionId mismatch, sequence conflict |
+| 404 | `NOT_FOUND` | Session / upload / payment not from this booth |
+| 409 | `SESSION_CLOSED` | Session completed, cancelled, or expired |
+| 409 | `SESSION_INCOMPLETE` | Complete called with pending uploads or missing required photos |
+| 410 | `UPLOAD_EXPIRED` | Authorization window elapsed; re-authorize and re-PUT |
+| 422 | `UPLOAD_VERIFICATION_FAILED` | Missing object, size/type/checksum mismatch; do not invent success |
+| 503 | `STORAGE_UNAVAILABLE` | Storage misconfigured or unreachable; retry later |
+| 429 | `RATE_LIMITED` | Wait for `Retry-After` |
+
+Email delivery of gallery links is **not** part of this device API yet. When Cloud issues a
+delivery grant, customers open `GET /d/{token}` (no login). That public gallery and its
+`/api/d/{token}/photos/{photoId}` download redirects are documented for operators in Cloud;
+Booth does not call them.

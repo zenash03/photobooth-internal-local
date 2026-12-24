@@ -84,7 +84,7 @@ describe("notifyExpiredLicenses", () => {
       db,
       send: async (message) => {
         mails.push(message);
-        return { ok: true };
+        return { ok: true, providerMessageId: "re_expiry_1" };
       },
     });
     assert.equal(result.sent, 1);
@@ -105,7 +105,7 @@ describe("notifyExpiredLicenses", () => {
       db,
       send: async () => {
         sends += 1;
-        return { ok: true };
+        return { ok: true, providerMessageId: null };
       },
     });
     assert.equal(result.skipped, 1);
@@ -119,7 +119,7 @@ describe("notifyExpiredLicenses", () => {
     ]);
     const result = await notifyExpiredLicenses(now, {
       db,
-      send: async () => ({ ok: true }),
+      send: async () => ({ ok: true, providerMessageId: "re_retry" }),
     });
     assert.equal(result.sent, 1);
     assert.equal(updates[0]?.data["expiryNoticeStatus"], "sent");
@@ -130,7 +130,7 @@ describe("notifyExpiredLicenses", () => {
     const { db, updates } = dbFor([lic()]);
     const result = await notifyExpiredLicenses(now, {
       db,
-      send: async () => ({ ok: false, error: "resend 500" }),
+      send: async () => ({ ok: false, error: "resend 500", retryable: true }),
     });
     assert.equal(result.failed, 1);
     assert.equal(updates[0]?.data["expiryNoticeStatus"], "failed");

@@ -1,4 +1,4 @@
-import { runSweep } from "./sweep";
+import { runSweep, summarizeGuestRetentionCleanup } from "./sweep";
 
 const SWEEP_EVERY_MS = 60_000;
 const PRUNE_EVERY_MS = 60 * 60_000;
@@ -19,6 +19,14 @@ export function startScheduler(): void {
       if (prune) lastPrune = Date.now();
       if (result.markedOffline > 0) {
         console.log(`[monitor] marked ${result.markedOffline} booth(s) offline`);
+      }
+      const retention = result.guestRetention;
+      if (
+        retention.expiredSessionsFound > 0 ||
+        retention.objectDeleteFailures > 0 ||
+        retention.uploadAuthsCleaned > 0
+      ) {
+        console.log("[guest-retention]", summarizeGuestRetentionCleanup(retention));
       }
     } catch (err) {
       console.error("[monitor] sweep failed", err);
