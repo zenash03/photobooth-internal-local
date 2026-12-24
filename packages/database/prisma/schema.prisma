@@ -76,6 +76,8 @@ model Organization {
   frames          Frame[]
   frameUses       FrameUse[]
   frameAudience   FrameAudienceOrganization[]
+  frameDesigns    FrameDesign[]
+  designAssets    DesignAsset[]
 }
 
 enum OrganizationMemberRole {
@@ -446,8 +448,59 @@ model Frame {
   organization Organization?               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   audienceOrgs FrameAudienceOrganization[]
   uses         FrameUse[]
+  designs      FrameDesign[]
 
   @@index([organizationId])
+}
+
+/// A frame drawn in the website's designer (draft). "Use as frame" renders it into a Frame.
+model FrameDesign {
+  id             String      @id @default(uuid()) @db.Uuid
+  /// The business it belongs to; null = Snap2Snap staff.
+  organizationId String?     @db.Uuid
+  name           String
+  format         FrameFormat
+  /// The editable document (see @snap2snap/contracts frame-design): background, elements, photo boxes.
+  document       Json
+  /// Small JPEG for the drafts list.
+  thumbnail      Bytes?
+  /// Last rendered print PNG (photo holes transparent), handed to the frame upload form.
+  exportPng      Bytes?
+  /// The frame made from it last time, if any (so "Use as frame" updates that one).
+  frameId        String?     @db.Uuid
+  /// A saved template rather than a draft: shown in the designer's Templates tab. Staff templates
+  /// (organizationId null) are offered to every business.
+  isTemplate     Boolean     @default(false)
+  archivedAt     DateTime?
+  createdById    String?     @db.Uuid
+  updatedById    String?     @db.Uuid
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  frame        Frame?        @relation(fields: [frameId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, updatedAt])
+  @@index([isTemplate, organizationId])
+}
+
+/// A picture uploaded for the designer (PNG with transparency, JPEG, WebP), reusable across designs.
+model DesignAsset {
+  id             String   @id @default(uuid()) @db.Uuid
+  /// null = Snap2Snap staff library.
+  organizationId String?  @db.Uuid
+  name           String
+  mimeType       String
+  width          Int
+  height         Int
+  sizeBytes      Int
+  data           Bytes
+  createdById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
 }
 
 /// Businesses that can use a staff frame published to SELECTED businesses.
