@@ -69,7 +69,16 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
       <PageHeader
         title="Frames"
         description="Frames your photoboxes offer guests. Upload your own design or use the ones from the Snap2Snap team; booths download changes within about 5 minutes while their license is active."
-        actions={manage ? <ButtonLink href={`/t/${slug}/frames/new`}>+ New frame</ButtonLink> : null}
+        actions={
+          manage ? (
+            <div className="flex gap-2">
+              <ButtonLink href={`/t/${slug}/frames/designs`} variant="secondary">
+                Design a frame
+              </ButtonLink>
+              <ButtonLink href={`/t/${slug}/frames/new`}>+ Upload frame</ButtonLink>
+            </div>
+          ) : null
+        }
       />
       {saved ? (
         <div className="mb-6">
@@ -88,7 +97,7 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
         ) : (
           <EmptyState title={`No frames of your own${filtered} yet`}>
             {manage
-              ? "Design a PNG with transparent holes where the photos go (strip 600×1800 px or postcard 1200×1800 px), then upload it with “New frame”."
+              ? "Design a PNG with transparent holes where the photos go (strip 600×1800 px or postcard 1200×1800 px), then upload it with “Upload frame”, or make one here with “Design a frame”."
               : "Owners and admins can upload frames."}
           </EmptyState>
         )}
