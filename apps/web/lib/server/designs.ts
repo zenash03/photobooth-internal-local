@@ -1,5 +1,5 @@
 import "server-only";
-import { getPrisma } from "@snap2snap/database";
+import { getPrisma } from "@memori-abadi/database";
 import { canManage, getViewer, requirePlatformAdmin, requireTenant, type Viewer } from "@/lib/server/tenant";
 
 /**
@@ -67,7 +67,7 @@ export const designFileUrl = (id: string, file: "thumb.jpg" | "export.png", vers
 /** `?design=<id>` on the frame form: the draft's saved print PNG and photo boxes, if it belongs to this owner. */
 export async function designHandoff(organizationId: string | null, designId: string | undefined) {
   if (!designId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(designId)) return undefined;
-  const { parseDesignDoc } = await import("@snap2snap/contracts");
+  const { parseDesignDoc } = await import("@memori-abadi/contracts");
   const row = await getPrisma().frameDesign.findFirst({
     where: { id: designId, organizationId, archivedAt: null, isTemplate: false, exportPng: { not: null } },
     select: { id: true, name: true, document: true, updatedAt: true },

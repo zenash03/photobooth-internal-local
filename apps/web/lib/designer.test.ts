@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { deflateSync } from "node:zlib";
-import { blankDesign, parseDesignDoc, starterDesigns } from "@snap2snap/contracts";
+import { blankDesign, parseDesignDoc, starterDesigns } from "@memori-abadi/contracts";
 import { imageInfo } from "./image-info";
 import { applyLayout, centreElement, changeFormat, duplicateElement, makeIcon, makeText, mirrorLeftToRight, moveElement } from "../features/designs/model";
 

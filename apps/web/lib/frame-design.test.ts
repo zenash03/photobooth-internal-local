@@ -16,7 +16,7 @@ import {
   templateTexts,
   TEMPLATE_CATEGORIES,
   withFreshIds,
-} from "@snap2snap/contracts";
+} from "@memori-abadi/contracts";
 
 describe("collage layouts", () => {
   it("every preset passes the photo box rules with no warnings, for each print type it offers", () => {

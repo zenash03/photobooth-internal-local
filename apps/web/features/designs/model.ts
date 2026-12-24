@@ -10,7 +10,7 @@ import {
   type DesignShapeKind,
   type FrameFormatName,
   NO_FILTERS,
-} from "@snap2snap/contracts";
+} from "@memori-abadi/contracts";
 
 export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 

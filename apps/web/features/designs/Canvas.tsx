@@ -8,11 +8,11 @@ import {
   type DesignElement,
   type DesignFilters,
   type FrameSlot,
-} from "@snap2snap/contracts";
+} from "@memori-abadi/contracts";
 import Konva from "konva";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import { Ellipse, Group, Image as KImage, Layer, Line, Path, Rect, Stage, Star, Text, Transformer } from "react-konva";
-import { DESIGN_FONTS } from "@snap2snap/contracts";
+import { DESIGN_FONTS } from "@memori-abadi/contracts";
 import { iconDataUrl } from "./icons";
 
 /** Selection: an element id, or `slot-<n>` for a photo box. */
