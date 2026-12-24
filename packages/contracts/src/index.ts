@@ -237,3 +237,4 @@ export type PaymentView = {
   paidAt: string | null;
 };
 export * from "./frames";
+export * from "./frame-design";

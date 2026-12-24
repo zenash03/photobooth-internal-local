@@ -84,6 +84,7 @@ export async function saveTenantFrame(slug: string, frameId: string | null, form
     organizationId: ctx.tenant.id,
     details: { name, format, photos: slots.length, imageReplaced: Boolean(overlay) },
   });
+  await linkDesign(formData, ctx.tenant.id, id!);
   revalidatePath(`/t/${slug}/frames`);
   return { ok: true, id: id! };
 }
@@ -191,6 +192,7 @@ export async function savePlatformFrame(frameId: string | null, formData: FormDa
     targetId: id,
     details: { name, format, photos: slots.length, audience, businesses: orgIds.length, imageReplaced: Boolean(overlay) } satisfies Prisma.InputJsonValue,
   });
+  await linkDesign(formData, null, id);
   revalidatePath("/admin/frames");
   return { ok: true, id };
 }
@@ -203,4 +205,11 @@ export async function archivePlatformFrame(frameId: string): Promise<void> {
   });
   if (count) await audit(viewer, { action: "frame.archive", targetType: "frame", targetId: frameId });
   revalidatePath("/admin/frames");
+}
+
+/** The frame was made in the designer: remember it, so "Update frame" there changes this frame. */
+async function linkDesign(formData: FormData, organizationId: string | null, frameId: string): Promise<void> {
+  const designId = String(formData.get("designId") ?? "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(designId)) return;
+  await getPrisma().frameDesign.updateMany({ where: { id: designId, organizationId, archivedAt: null }, data: { frameId } });
 }
