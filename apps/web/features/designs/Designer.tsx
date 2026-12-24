@@ -10,8 +10,14 @@ import {
   layoutsFor,
   sheetSize,
   slotArea,
-  starterDesigns,
+  builtInTemplates,
+  designColors,
+  mirrorId,
+  swapColor,
+  templateTexts,
+  TEMPLATE_CATEGORIES,
   withFreshIds,
+  type TemplateCategory,
   type DesignDoc,
   type DesignElement,
   type DesignFilters,
@@ -22,7 +28,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cx, inputClass } from "@/components/ui";
-import { deleteDesignAsset, saveDesign, uploadDesignAsset } from "./actions";
+import { deleteDesignAsset, deleteTemplate, saveAsTemplate, saveDesign, uploadDesignAsset, type SavedTemplate } from "./actions";
+import { DesignPreview } from "./DesignPreview";
 import { DesignCanvas, slotIndex, slotKey, type CanvasHandle, type Selection } from "./Canvas";
 import { loadDesignerFonts } from "./fonts";
 import { useHistory } from "./history";
@@ -53,6 +60,10 @@ export type DesignerProps = {
   name: string;
   doc: DesignDoc;
   assets: DesignAssetInfo[];
+  /** Staff pictures used by shared templates (not shown in Uploads). */
+  sharedAssets: DesignAssetInfo[];
+  /** Saved templates: this business's own and Snap2Snap's. */
+  templates: SavedTemplate[];
   designsPath: string;
   framesPath: string;
   /** The frame made from this design before, if any ("Use as frame" then updates it). */
@@ -99,7 +110,11 @@ export default function Designer(props: DesignerProps) {
   const savingRef = useRef(false);
 
   const dirty = history.revision !== savedRevision || name !== savedName;
-  const assetUrls = useMemo(() => Object.fromEntries(assets.map((a) => [a.id, assetUrl(a.id)])), [assets]);
+  const [templates, setTemplates] = useState(props.templates);
+  const assetUrls = useMemo(
+    () => Object.fromEntries([...props.sharedAssets, ...assets].map((a) => [a.id, assetUrl(a.id)])),
+    [assets, props.sharedAssets],
+  );
   const sheet = sheetSize(doc.format);
   const scale = fit * zoom;
   // A selection whose element or photo box is gone (undo, delete) counts as nothing selected.
@@ -373,12 +388,39 @@ export default function Designer(props: DesignerProps) {
         <aside className="w-72 shrink-0 overflow-y-auto border-r border-line bg-white p-4">
           {tab === "templates" ? (
             <TemplatesPanel
-              format={doc.format}
-              onPick={(starter) => {
+              doc={doc}
+              assetUrls={assetUrls}
+              templates={templates}
+              onPick={(picked) => {
                 if (doc.elements.length && !window.confirm("Replace your design with this template? You can undo this.")) return;
-                setDoc(withFreshIds(starter));
+                setDoc(withFreshIds(picked));
                 setSelected(null);
               }}
+              onText={(id, text) =>
+                setDoc(
+                  (d) => ({ ...d, elements: d.elements.map((e) => (e.type === "text" && (e.id === id || e.id === mirrorId(id)) ? { ...e, text } : e)) }),
+                  `quick-${id}`,
+                )
+              }
+              onColor={(i, from, to) => setDoc((d) => swapColor(d, from, to), `swap-${i}`)}
+              onSaveTemplate={async (templateName) => {
+                const canvas = canvasRef.current;
+                if (!canvas) return "The editor is still loading.";
+                const fd = new FormData();
+                fd.set("name", templateName);
+                fd.set("document", JSON.stringify(doc));
+                fd.set("thumbnail", new File([await canvas.thumbnail()], "thumb.jpg", { type: "image/jpeg" }));
+                const r = await saveAsTemplate(props.slug, fd);
+                if (!r.ok) return r.error;
+                setTemplates((list) => [r.template, ...list]);
+                return null;
+              }}
+              onDeleteTemplate={async (id) => {
+                if (!window.confirm("Delete this template? Designs made from it stay as they are.")) return;
+                const r = await deleteTemplate(props.slug, id);
+                if (r.ok) setTemplates((list) => list.filter((t) => t.id !== id));
+              }}
+              shared={props.slug === null}
             />
           ) : null}
           {tab === "layout" ? (
@@ -667,54 +709,190 @@ function SlotDiagram({ format, slots, color = "#ffffff", className = "h-24" }: {
 // Left panels
 // ---------------------------------------------------------------------------
 
-function TemplatesPanel({ format, onPick }: { format: FrameFormatName; onPick: (doc: DesignDoc) => void }) {
-  const starters = useMemo(() => starterDesigns(format), [format]);
+function TemplatesPanel(props: {
+  doc: DesignDoc;
+  assetUrls: Record<string, string>;
+  templates: SavedTemplate[];
+  onPick: (doc: DesignDoc) => void;
+  onText: (id: string, text: string) => void;
+  onColor: (index: number, from: string, to: string) => void;
+  onSaveTemplate: (name: string) => Promise<string | null>;
+  onDeleteTemplate: (id: string) => void;
+  /** Staff: saved templates go to every business. */
+  shared: boolean;
+}) {
+  const { doc } = props;
+  const [category, setCategory] = useState<"all" | "saved" | TemplateCategory>("all");
+  const [q, setQ] = useState("");
+  const builtIn = useMemo(() => builtInTemplates(doc.format, doc.layoutId, doc.slots), [doc.format, doc.layoutId, doc.slots]);
+  const saved = props.templates.filter((t) => t.format === doc.format);
+  const otherFormats = props.templates.length - saved.length;
+  const needle = q.trim().toLowerCase();
+  const catLabel = (id: string) => TEMPLATE_CATEGORIES.find((c) => c.id === id)?.label ?? id;
+  const shownBuiltIn =
+    category === "saved"
+      ? []
+      : builtIn.filter(
+          (t) =>
+            (category === "all" || t.category === category) &&
+            (!needle || `${t.label} ${t.category} ${catLabel(t.category)}`.toLowerCase().includes(needle)),
+        );
+  const shownSaved =
+    category === "all" || category === "saved" ? saved.filter((t) => !needle || t.name.toLowerCase().includes(needle)) : [];
+
   return (
     <>
-      <Section title="Start from a template">
-        <p className="mb-3 text-xs text-muted">Pick one, then change the words, colours and pictures. Print type: {FORMAT_LABEL[format]} (change it in Layout).</p>
-        <div className="grid grid-cols-2 gap-3">
-          {starters.map((s) => (
-            <button key={s.id} type="button" onClick={() => onPick(s.doc)} data-testid={`starter-${s.id}`} className="group text-left">
-              <div className="flex justify-center rounded-xl bg-cream p-2 ring-1 ring-line group-hover:ring-2 group-hover:ring-brand">
-                <StarterPreview doc={s.doc} />
-              </div>
-              <span className="mt-1 block text-xs font-medium">{s.label}</span>
+      {doc.elements.length ? <QuickEdit doc={doc} onText={props.onText} onColor={props.onColor} /> : null}
+
+      <Section title="Templates">
+        <p className="mb-2 text-xs text-muted">
+          Pick one, then change the words and colours above. Templates keep your collage ({doc.slots.length} photo{doc.slots.length === 1 ? "" : "s"}, change it in Layout).
+        </p>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: wedding, natal, party…" className={cx(inputClass, "mb-2 py-2")} data-testid="template-search" />
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          {[{ id: "all", label: "All" }, ...(props.templates.length ? [{ id: "saved", label: "Saved" }] : []), ...TEMPLATE_CATEGORIES].map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              data-testid={`template-cat-${c.id}`}
+              onClick={() => setCategory(c.id as typeof category)}
+              className={cx("rounded-full px-2.5 py-1 text-xs font-medium ring-1", category === c.id ? "bg-ink text-white ring-ink" : "ring-line hover:bg-cream")}
+            >
+              {c.label}
             </button>
           ))}
         </div>
+        {shownSaved.length ? (
+          <>
+            <h4 className="mb-2 text-xs font-semibold text-muted">Saved templates</h4>
+            <div className="mb-4 grid grid-cols-2 gap-3">
+              {shownSaved.map((t) => (
+                <div key={t.id} className="group relative">
+                  <button type="button" onClick={() => props.onPick(t.doc)} data-testid="saved-template" className="block w-full text-left">
+                    <div className="flex justify-center rounded-xl bg-cream p-2 ring-1 ring-line group-hover:ring-2 group-hover:ring-brand">
+                      <DesignPreview doc={t.doc} assetUrls={props.assetUrls} className="h-36" />
+                    </div>
+                    <span className="mt-1 block truncate text-xs font-medium">{t.name}</span>
+                    <span className="block text-[10px] text-muted">{t.mine ? (props.shared ? "Shared with all businesses" : "Yours") : "From Snap2Snap"}</span>
+                  </button>
+                  {t.mine ? (
+                    <button
+                      type="button"
+                      title="Delete template"
+                      onClick={() => props.onDeleteTemplate(t.id)}
+                      className="absolute right-1 top-1 hidden rounded bg-white/90 p-1 text-bad shadow group-hover:block"
+                    >
+                      <UiIcon name="trash" className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </>
+        ) : null}
+        {shownBuiltIn.length ? (
+          <div className="grid grid-cols-2 gap-3">
+            {shownBuiltIn.map((t) => (
+              <button key={t.id} type="button" onClick={() => props.onPick(t.doc)} data-testid={`starter-${t.id}`} className="group text-left">
+                <div className="flex justify-center rounded-xl bg-cream p-2 ring-1 ring-line group-hover:ring-2 group-hover:ring-brand">
+                  <DesignPreview doc={t.doc} assetUrls={props.assetUrls} className="h-36" />
+                </div>
+                <span className="mt-1 block text-xs font-medium">{t.label}</span>
+                <span className="block text-[10px] text-muted">{TEMPLATE_CATEGORIES.find((c) => c.id === t.category)?.label}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {!shownBuiltIn.length && !shownSaved.length ? <p className="text-xs text-muted">No template matches.</p> : null}
+        {otherFormats > 0 ? (
+          <p className="mt-3 text-[11px] text-muted">
+            {otherFormats} saved template{otherFormats === 1 ? " is" : "s are"} for another print type (change it in Layout to see {otherFormats === 1 ? "it" : "them"}).
+          </p>
+        ) : null}
       </Section>
+
+      <SaveTemplateForm onSave={props.onSaveTemplate} shared={props.shared} disabled={!doc.elements.length && doc.background.color === "#ffffff"} />
     </>
   );
 }
 
-function StarterPreview({ doc }: { doc: DesignDoc }) {
-  const { width, height } = sheetSize(doc.format);
-  const all = doc.format === "strip-pair" ? [...doc.slots, ...doc.slots.map((s) => ({ ...s, x: s.x + 600 }))] : doc.slots;
+/** The words and colours of the current design, so a template can be made yours in a few clicks. */
+function QuickEdit(props: { doc: DesignDoc; onText: (id: string, text: string) => void; onColor: (index: number, from: string, to: string) => void }) {
+  const texts = templateTexts(props.doc);
+  const colors = designColors(props.doc);
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-28" style={{ background: doc.background.color }}>
-      {doc.elements
-        .filter((e) => e.behindPhotos && e.type === "shape")
-        .map((e) =>
-          e.type === "shape" ? (
-            <rect key={e.id} x={e.x} y={e.y} width={e.width} height={e.height} fill={e.fill ?? "none"} stroke={e.stroke ?? "none"} strokeWidth={e.strokeWidth} />
-          ) : null,
-        )}
-      {all.map((s, i) => (
-        <rect key={i} x={s.x} y={s.y} width={s.width} height={s.height} fill="#cfc6bc" />
-      ))}
-      {doc.elements
-        .filter((e) => !e.behindPhotos)
-        .map((e) =>
-          e.type === "text" ? (
-            <rect key={e.id} x={e.x + e.width * 0.15} y={e.y + e.height * 0.25} width={e.width * 0.7} height={e.height * 0.5} rx={8} fill={e.fill} opacity={0.85} />
-          ) : e.type === "icon" ? (
-            <circle key={e.id} cx={e.x + e.width / 2} cy={e.y + e.height / 2} r={e.width / 2.5} fill={e.color} opacity={0.85} />
-          ) : e.type === "shape" ? (
-            <rect key={e.id} x={e.x} y={e.y} width={e.width} height={Math.max(e.height, 4)} fill={e.fill ?? e.stroke ?? "none"} />
-          ) : null,
-        )}
-    </svg>
+    <section className="mb-5 rounded-xl bg-brand-50 p-3 ring-1 ring-brand/20" data-testid="quick-edit">
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-brand-600">Make it yours</h3>
+      {texts.length ? (
+        <div className="mb-3 space-y-2">
+          {texts.map((t, i) => (
+            <input
+              key={t.id}
+              value={t.text}
+              onChange={(e) => props.onText(t.id, e.target.value.slice(0, 300))}
+              aria-label={`Text ${i + 1}`}
+              data-testid="quick-text"
+              className={cx(inputClass, "py-1.5")}
+            />
+          ))}
+        </div>
+      ) : null}
+      {colors.length ? (
+        <>
+          <h4 className="mb-1.5 text-xs text-muted">Colours (changes it everywhere)</h4>
+          <div className="flex flex-wrap gap-2">
+            {colors.map((c, i) => (
+              <label key={`${i}-${c}`} className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full ring-1 ring-line" style={{ background: c }} title={i === 0 ? "Background" : c}>
+                <input
+                  type="color"
+                  value={c}
+                  onChange={(e) => props.onColor(i, c, e.target.value)}
+                  data-testid="quick-color"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </label>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function SaveTemplateForm({ onSave, shared, disabled }: { onSave: (name: string) => Promise<string | null>; shared: boolean; disabled: boolean }) {
+  const [name, setName] = useState("");
+  const [state, setState] = useState<{ busy: boolean; msg: string | null; error: boolean }>({ busy: false, msg: null, error: false });
+  return (
+    <Section title="Save as template">
+      <p className="mb-2 text-xs text-muted">
+        {shared
+          ? "Saves a copy of this design as a template for every business."
+          : "Saves a copy of this design as a template for your business, to start new frames from it."}
+      </p>
+      <form
+        className="flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!name.trim()) return;
+          setState({ busy: true, msg: null, error: false });
+          const error = await onSave(name.trim());
+          setState({ busy: false, msg: error ?? "Template saved.", error: Boolean(error) });
+          if (!error) setName("");
+        }}
+      >
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value.slice(0, 60))}
+          placeholder="Template name"
+          className={cx(inputClass, "py-1.5")}
+          data-testid="template-name"
+        />
+        <button type="submit" disabled={disabled || state.busy || !name.trim()} className={btn("secondary")} data-testid="save-template">
+          Save
+        </button>
+      </form>
+      {state.msg ? <p className={cx("mt-2 text-xs", state.error ? "text-bad" : "text-ok")}>{state.msg}</p> : null}
+    </Section>
   );
 }
 

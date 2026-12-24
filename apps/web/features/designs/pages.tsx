@@ -1,6 +1,7 @@
 import "server-only";
 import {
   blankDesign,
+  designAssetIds,
   FRAME_FORMATS,
   FRAME_SIZES,
   parseDesignDoc,
@@ -12,7 +13,7 @@ import { notFound } from "next/navigation";
 import { ButtonLink, Card, EmptyState, PageHeader, timeAgo } from "@/components/ui";
 import { designFileUrl, designOwner } from "@/lib/server/designs";
 import { formatName } from "@/lib/server/frames";
-import { archiveDesign, duplicateDesign } from "./actions";
+import { archiveDesign, duplicateDesign, type SavedTemplate } from "./actions";
 import { DesignListActions } from "./DesignListActions";
 import { DesignerLoader } from "./DesignerLoader";
 
@@ -41,7 +42,7 @@ export async function DesignsListPage({ slug }: { slug: string | null }) {
   if (!r.ok) return <NotAllowed message={r.error} />;
   const { owner } = r;
   const designs = await getPrisma().frameDesign.findMany({
-    where: { organizationId: owner.organizationId, archivedAt: null },
+    where: { organizationId: owner.organizationId, archivedAt: null, isTemplate: false },
     select: { id: true, name: true, format: true, updatedAt: true, frameId: true },
     orderBy: { updatedAt: "desc" },
     take: 200,
@@ -115,7 +116,7 @@ export async function DesignEditorPage({ slug, id, format }: { slug: string | nu
   if (id !== null) {
     if (!UUID.test(id)) notFound();
     const row = await db.frameDesign.findFirst({
-      where: { id, organizationId: owner.organizationId, archivedAt: null },
+      where: { id, organizationId: owner.organizationId, archivedAt: null, isTemplate: false },
       select: { name: true, document: true, frameId: true, frame: { select: { archivedAt: true } } },
     });
     if (!row) notFound();
@@ -127,11 +128,33 @@ export async function DesignEditorPage({ slug, id, format }: { slug: string | nu
     doc = parsed.doc;
     frameId = row.frameId && !row.frame?.archivedAt ? row.frameId : null;
   }
+  const templateRows = await db.frameDesign.findMany({
+    where: {
+      isTemplate: true,
+      archivedAt: null,
+      OR: owner.organizationId === null ? [{ organizationId: null }] : [{ organizationId: owner.organizationId }, { organizationId: null }],
+    },
+    select: { id: true, name: true, document: true, organizationId: true, updatedAt: true },
+    orderBy: { updatedAt: "desc" },
+    take: 120,
+  });
+  const templates: SavedTemplate[] = templateRows.flatMap((t) => {
+    const p = parseDesignDoc(t.document);
+    if (!p.ok) return [];
+    return [{ id: t.id, name: t.name, format: p.doc.format, doc: p.doc, mine: t.organizationId === owner.organizationId, thumbUrl: designFileUrl(t.id, "thumb.jpg", t.updatedAt) }];
+  });
+  // Staff templates may use staff pictures: offer those to the editor too (read-only, not in Uploads).
+  const sharedAssetIds = owner.organizationId === null ? [] : [...new Set(templates.filter((t) => !t.mine).flatMap((t) => designAssetIds(t.doc)))];
   const assets = await db.designAsset.findMany({
     where: { organizationId: owner.organizationId },
     select: { id: true, name: true, width: true, height: true, mimeType: true },
     orderBy: { createdAt: "desc" },
   });
+  // Pictures from staff templates, plus any already used in this design that aren't the business's own.
+  const extraIds = [...new Set([...sharedAssetIds, ...designAssetIds(doc)])].filter((x) => !assets.some((a) => a.id === x));
+  const sharedAssets = extraIds.length
+    ? await db.designAsset.findMany({ where: { id: { in: extraIds }, organizationId: null }, select: { id: true, name: true, width: true, height: true, mimeType: true } })
+    : [];
   return (
     <DesignerLoader
       slug={slug}
@@ -139,6 +162,8 @@ export async function DesignEditorPage({ slug, id, format }: { slug: string | nu
       name={name}
       doc={doc}
       assets={assets}
+      sharedAssets={sharedAssets}
+      templates={templates}
       designsPath={owner.designsPath}
       framesPath={owner.framesPath}
       frameId={frameId}

@@ -253,92 +253,28 @@ export function sheetSlots(format: FrameFormatName, slots: FrameSlot[]): FrameSl
 export const sheetSize = (format: FrameFormatName) => ({ width: FRAME_SIZES[format].width, height: FRAME_SIZES[format].height });
 
 // ---------------------------------------------------------------------------
-// Starter designs
+// New documents (templates live in frame-templates.ts)
 // ---------------------------------------------------------------------------
 
-let seq = 0;
-const nid = (p: string) => `${p}${++seq}`;
-
-/** Fresh ids so a starter can be used twice in one session. */
+/** Fresh ids so a template can be used twice in one design (a right-strip copy keeps its "_R" link). */
 export function withFreshIds(doc: DesignDoc): DesignDoc {
-  return { ...doc, elements: doc.elements.map((e) => ({ ...e, id: `${e.type[0]}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}` })) };
+  const stamp = Date.now().toString(36);
+  const fresh = new Map<string, string>();
+  const idFor = (old: string, type: string) => {
+    let v = fresh.get(old);
+    if (!v) {
+      v = `${type[0]}${stamp}${Math.random().toString(36).slice(2, 7)}`;
+      fresh.set(old, v);
+    }
+    return v;
+  };
+  return {
+    ...doc,
+    elements: doc.elements.map((e) => ({ ...e, id: e.id.endsWith("_R") ? `${idFor(e.id.slice(0, -2), e.type)}_R` : idFor(e.id, e.type) })),
+  };
 }
 
 export function blankDesign(format: FrameFormatName, layoutId = defaultLayout(format)): DesignDoc {
   const layout = layoutById(layoutId) ?? layoutById(defaultLayout(format))!;
   return { v: DESIGN_DOC_VERSION, format, layoutId: layout.id, background: { color: "#ffffff", image: null }, slots: layout.slots, elements: [] };
-}
-
-const common = { rotation: 0, opacity: 1, behindPhotos: false, locked: false, hidden: false };
-const txt = (t: Omit<DesignText, "type" | "id" | "rotation" | "opacity" | "behindPhotos" | "locked" | "hidden" | "letterSpacing" | "stroke" | "strokeWidth" | "bold" | "italic" | "align"> & Partial<DesignText>): DesignText => ({
-  ...common, letterSpacing: 0, stroke: null, strokeWidth: 0, bold: false, italic: false, align: "center", ...t, type: "text", id: nid("t"),
-});
-const ico = (i: Omit<DesignIcon, "type" | "id" | "rotation" | "opacity" | "behindPhotos" | "locked" | "hidden" | "lineWidth"> & Partial<DesignIcon>): DesignIcon => ({
-  ...common, lineWidth: 2, ...i, type: "icon", id: nid("i"),
-});
-const shp = (s: Omit<DesignShape, "type" | "id" | "rotation" | "opacity" | "behindPhotos" | "locked" | "hidden" | "strokeWidth" | "cornerRadius" | "stroke"> & Partial<DesignShape>): DesignShape => ({
-  ...common, stroke: null, strokeWidth: 0, cornerRadius: 0, ...s, type: "shape", id: nid("s"),
-});
-
-/** Text centred in the band under the photos of a strip (or the postcard), on the left strip. */
-function footer(format: FrameFormatName, slots: FrameSlot[]) {
-  const area = slotArea(format);
-  const bottom = Math.max(...slots.map((s) => s.y + s.height));
-  return { x: 30, width: area.width - 60, top: bottom + 30, height: area.height - bottom - 60 };
-}
-
-export type StarterDesign = { id: string; label: string; doc: DesignDoc };
-
-function mirrorForPair(doc: DesignDoc): DesignDoc {
-  if (doc.format !== "strip-pair") return doc;
-  const shift = slotArea("strip-pair").width;
-  const copies = doc.elements.map((e) => ({ ...e, id: `${e.id}r`, x: e.x + shift }));
-  return { ...doc, elements: [...doc.elements, ...copies] };
-}
-
-export function starterDesigns(format: FrameFormatName): StarterDesign[] {
-  const layoutId = defaultLayout(format);
-  const slots = layoutById(layoutId)!.slots;
-  const f = footer(format, slots);
-  const cx = f.x;
-  const mid = f.top + f.height / 2;
-  const make = (id: string, label: string, bg: string, elements: DesignElement[]): StarterDesign => ({
-    id,
-    label,
-    doc: mirrorForPair({ v: DESIGN_DOC_VERSION, format, layoutId, background: { color: bg, image: null }, slots, elements }),
-  });
-  const big = format === "postcard" ? 110 : 64;
-  const small = format === "postcard" ? 44 : 30;
-  const icon = format === "postcard" ? 90 : 60;
-  const photoCards = (fill: string, pad: number) =>
-    slots.map((s) => shp({ shape: "rect", x: s.x - pad, y: s.y - pad, width: s.width + pad * 2, height: s.height + pad * 2, fill, behindPhotos: true, cornerRadius: 6 }));
-
-  return [
-    make("blank", "Blank", "#ffffff", []),
-    make("classic", "Classic", "#ffffff", [
-      txt({ text: "Our Moments", font: "playfair", fontSize: big, fill: "#1f1a24", x: cx, y: mid - big, width: f.width, height: big * 1.3, italic: true }),
-      txt({ text: "12 · 12 · 2026", font: "poppins", fontSize: small, fill: "#6b6470", x: cx, y: mid + big * 0.45, width: f.width, height: small * 1.4, letterSpacing: 4 }),
-    ]),
-    make("party", "Party", "#ffd23f", [
-      ...photoCards("#ffffff", 12),
-      ico({ icon: "PartyPopper", color: "#e4572e", x: cx, y: mid - icon / 2 - big * 0.2, width: icon, height: icon }),
-      ico({ icon: "Sparkles", color: "#e4572e", x: cx + f.width - icon, y: mid - icon / 2 - big * 0.2, width: icon, height: icon }),
-      txt({ text: "LET'S PARTY", font: "bebas", fontSize: big * 1.1, fill: "#1f1a24", x: cx, y: mid - big * 0.75, width: f.width, height: big * 1.3, letterSpacing: 3 }),
-    ]),
-    make("christmas", "Christmas", "#1d4d3a", [
-      ...photoCards("#f7f3e8", 10),
-      ico({ icon: "Snowflake", color: "#f7f3e8", x: cx, y: f.top, width: icon, height: icon }),
-      ico({ icon: "TreePine", color: "#e9c46a", x: cx + f.width - icon, y: f.top, width: icon, height: icon }),
-      txt({ text: "Merry Christmas", font: "pacifico", fontSize: big * 0.9, fill: "#f7f3e8", x: cx, y: mid - big * 0.55, width: f.width, height: big * 1.4 }),
-    ]),
-    make("wedding", "Wedding", "#f6efe9", [
-      ...slots.map((s) => shp({ shape: "rect", x: s.x - 14, y: s.y - 14, width: s.width + 28, height: s.height + 28, fill: null, stroke: "#c9a66b", strokeWidth: 4, behindPhotos: true })),
-      ico({ icon: "Heart", color: "#c9a66b", x: cx + f.width / 2 - icon / 2, y: f.top, width: icon, height: icon }),
-      txt({ text: "Rina & Budi", font: "dancing", fontSize: big, fill: "#7a5a3a", x: cx, y: f.top + icon, width: f.width, height: big * 1.4 }),
-    ]),
-    make("dark", "Minimal dark", "#1f1a24", [
-      txt({ text: "PHOTOBOOTH", font: "poppins", fontSize: small * 1.2, fill: "#ffffff", bold: true, letterSpacing: 8, x: cx, y: mid - small, width: f.width, height: small * 1.6 }),
-      shp({ shape: "line", x: cx + f.width * 0.3, y: mid + small * 0.9, width: f.width * 0.4, height: 1, fill: null, stroke: "#ffffff", strokeWidth: 3 }),
-    ]),
-  ];
 }

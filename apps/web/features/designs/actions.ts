@@ -8,16 +8,19 @@ import {
   MAX_DESIGN_DOC_BYTES,
   MAX_FRAME_PNG_BYTES,
   parseDesignDoc,
+  type DesignDoc,
+  type FrameFormatName,
 } from "@snap2snap/contracts";
 import { getPrisma } from "@snap2snap/database";
 import { revalidatePath } from "next/cache";
 import { imageInfo } from "@/lib/image-info";
 import { audit } from "@/lib/server/audit";
-import { assetsBelongTo, designOwner } from "@/lib/server/designs";
+import { assetsBelongTo, designFileUrl, designOwner } from "@/lib/server/designs";
 import { formatEnum } from "@/lib/server/frames";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_THUMB_BYTES = 600 * 1024;
+const MAX_TEMPLATES_PER_OWNER = 100;
 
 export type SaveDesignResult = { ok: true; id: string; savedAt: string; warnings: string[] } | { ok: false; error: string };
 export type UploadAssetResult =
@@ -91,7 +94,7 @@ export async function saveDesign(slug: string | null, designId: string | null, f
     savedAt = row.updatedAt;
     await audit(owner.viewer, { action: "design.create", targetType: "frameDesign", targetId: id, organizationId: owner.organizationId, details: { name } });
   } else {
-    const { count } = await db.frameDesign.updateMany({ where: { id: designId, organizationId: owner.organizationId, archivedAt: null }, data });
+    const { count } = await db.frameDesign.updateMany({ where: { id: designId, organizationId: owner.organizationId, archivedAt: null, isTemplate: false }, data });
     if (!count) return { ok: false, error: "Design not found." };
     id = designId;
     savedAt = (await db.frameDesign.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } })).updatedAt;
@@ -120,7 +123,7 @@ export async function duplicateDesign(slug: string | null, designId: string): Pr
   if (!UUID.test(designId)) return { ok: false, error: "Design not found." };
   const db = getPrisma();
   const src = await db.frameDesign.findFirst({
-    where: { id: designId, organizationId: r.owner.organizationId, archivedAt: null },
+    where: { id: designId, organizationId: r.owner.organizationId, archivedAt: null, isTemplate: false },
     select: { name: true, format: true, document: true, thumbnail: true, exportPng: true },
   });
   if (!src) return { ok: false, error: "Design not found." };
@@ -176,5 +179,73 @@ export async function deleteDesignAsset(slug: string | null, assetId: string): P
   const r = await designOwner(slug);
   if (!r.ok || !UUID.test(assetId)) return { ok: false };
   const { count } = await getPrisma().designAsset.deleteMany({ where: { id: assetId, organizationId: r.owner.organizationId } });
+  return { ok: count > 0 };
+}
+
+export type SavedTemplate = {
+  id: string;
+  name: string;
+  format: FrameFormatName;
+  doc: DesignDoc;
+  /** Made by this business (can delete) or by Snap2Snap staff (shared). */
+  mine: boolean;
+  thumbUrl: string;
+};
+
+/**
+ * Save the current design as a template (a copy; the draft stays a draft). A business's templates
+ * are for that business; staff templates are offered to every business.
+ */
+export async function saveAsTemplate(slug: string | null, formData: FormData): Promise<{ ok: true; template: SavedTemplate } | { ok: false; error: string }> {
+  const r = await designOwner(slug);
+  if (!r.ok) return r;
+  const { owner } = r;
+  const name = String(formData.get("name") ?? "").trim().slice(0, 60);
+  if (!name) return { ok: false, error: "Give the template a name." };
+  const json = String(formData.get("document") ?? "");
+  if (json.length > MAX_DESIGN_DOC_BYTES) return { ok: false, error: "This design is too large to save." };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return { ok: false, error: "The design could not be read." };
+  }
+  const parsed = parseDesignDoc(raw);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  if (!(await assetsBelongTo(owner.organizationId, designAssetIds(parsed.doc)))) {
+    return { ok: false, error: "A picture in this design is missing or was deleted. Remove it and try again." };
+  }
+  const thumb = await fileBytes(formData.get("thumbnail"), MAX_THUMB_BYTES);
+  if (thumb === "too-big" || (thumb && imageInfo(thumb)?.type !== "image/jpeg")) return { ok: false, error: "The preview picture could not be saved." };
+  const db = getPrisma();
+  const count = await db.frameDesign.count({ where: { organizationId: owner.organizationId, isTemplate: true, archivedAt: null } });
+  if (count >= MAX_TEMPLATES_PER_OWNER) return { ok: false, error: `You can keep at most ${MAX_TEMPLATES_PER_OWNER} templates. Delete one first.` };
+  const row = await db.frameDesign.create({
+    data: {
+      organizationId: owner.organizationId,
+      name,
+      format: formatEnum(parsed.doc.format),
+      document: parsed.doc,
+      isTemplate: true,
+      ...(thumb ? { thumbnail: bytes(thumb) } : {}),
+      createdById: owner.viewer.id,
+      updatedById: owner.viewer.id,
+    },
+    select: { id: true, updatedAt: true },
+  });
+  await audit(owner.viewer, { action: "design.template", targetType: "frameDesign", targetId: row.id, organizationId: owner.organizationId, details: { name } });
+  return {
+    ok: true,
+    template: { id: row.id, name, format: parsed.doc.format, doc: parsed.doc, mine: true, thumbUrl: designFileUrl(row.id, "thumb.jpg", row.updatedAt) },
+  };
+}
+
+export async function deleteTemplate(slug: string | null, templateId: string): Promise<{ ok: boolean }> {
+  const r = await designOwner(slug);
+  if (!r.ok || !UUID.test(templateId)) return { ok: false };
+  const { count } = await getPrisma().frameDesign.updateMany({
+    where: { id: templateId, organizationId: r.owner.organizationId, isTemplate: true, archivedAt: null },
+    data: { archivedAt: new Date() },
+  });
   return { ok: count > 0 };
 }

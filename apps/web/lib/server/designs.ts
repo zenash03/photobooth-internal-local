@@ -42,11 +42,22 @@ export async function viewerMayOpen(organizationId: string | null): Promise<bool
 
 export const ownerWhere = (organizationId: string | null) => ({ organizationId });
 
-/** Every picture id belongs to this owner (a design may not borrow another business's uploads). */
+/**
+ * Every picture id belongs to this owner, or to the Snap2Snap staff library (staff templates use
+ * those, and a business may keep them when it customises such a template).
+ */
 export async function assetsBelongTo(organizationId: string | null, ids: string[]): Promise<boolean> {
   if (ids.length === 0) return true;
-  const count = await getPrisma().designAsset.count({ where: { id: { in: ids }, organizationId } });
+  const count = await getPrisma().designAsset.count({
+    where: { id: { in: ids }, OR: [{ organizationId }, { organizationId: null }] },
+  });
   return count === ids.length;
+}
+
+/** Staff pictures and template thumbnails are readable by anyone signed in (they're shared templates). */
+export async function viewerMayOpenShared(organizationId: string | null): Promise<boolean> {
+  if (organizationId !== null) return viewerMayOpen(organizationId);
+  return Boolean(await getViewer());
 }
 
 export const assetUrl = (id: string) => `/api/designs/assets/${id}`;
@@ -58,7 +69,7 @@ export async function designHandoff(organizationId: string | null, designId: str
   if (!designId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(designId)) return undefined;
   const { parseDesignDoc } = await import("@snap2snap/contracts");
   const row = await getPrisma().frameDesign.findFirst({
-    where: { id: designId, organizationId, archivedAt: null, exportPng: { not: null } },
+    where: { id: designId, organizationId, archivedAt: null, isTemplate: false, exportPng: { not: null } },
     select: { id: true, name: true, document: true, updatedAt: true },
   });
   if (!row) return undefined;

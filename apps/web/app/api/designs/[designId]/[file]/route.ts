@@ -1,5 +1,5 @@
 import { getPrisma } from "@snap2snap/database";
-import { viewerMayOpen } from "@/lib/server/designs";
+import { viewerMayOpen, viewerMayOpenShared } from "@/lib/server/designs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -9,9 +9,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ des
   if (!UUID.test(designId) || (file !== "thumb.jpg" && file !== "export.png")) return new Response("Not found", { status: 404 });
   const design = await getPrisma().frameDesign.findFirst({
     where: { id: designId, archivedAt: null },
-    select: { organizationId: true, thumbnail: file === "thumb.jpg", exportPng: file === "export.png" },
+    select: { organizationId: true, isTemplate: true, thumbnail: file === "thumb.jpg", exportPng: file === "export.png" },
   });
-  if (!design || !(await viewerMayOpen(design.organizationId))) return new Response("Not found", { status: 404 });
+  const allowed = design && (design.isTemplate && file === "thumb.jpg" ? await viewerMayOpenShared(design.organizationId) : await viewerMayOpen(design.organizationId));
+  if (!design || !allowed) return new Response("Not found", { status: 404 });
   const data = file === "thumb.jpg" ? design.thumbnail : design.exportPng;
   if (!data) return new Response("Not found", { status: 404 });
   return new Response(Buffer.from(data), {
