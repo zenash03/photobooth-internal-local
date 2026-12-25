@@ -12,6 +12,9 @@ import { useEffect, useMemo, useState } from "react";
 import { BoothFontFaces, BoothPreview, PREVIEW_SCREENS, type PreviewScreen } from "@/features/booth-look/BoothPreview";
 import { DesignPreview } from "@/features/designs/DesignPreview";
 import { loadDesignerFonts } from "@/features/designs/fonts";
+import type { LandingText } from "./content";
+
+type DemoText = LandingText["demo"];
 
 /**
  * Interactive pieces of the home page. They use the same booth preview and frame templates as the
@@ -19,7 +22,12 @@ import { loadDesignerFonts } from "@/features/designs/fonts";
  */
 
 const NO_ASSETS: Record<string, string> = {};
-const DEMO_BRAND = "Your Studio";
+
+/** A preset with the page's language on the booth screens (the visitor's own words win). */
+function demoTheme(look: string, t: DemoText, brand: string, title?: string): BoothThemeDoc {
+  const d = presetTheme(look, brand);
+  return { ...d, copy: { ...d.copy, ...t.booth, brandName: brand, ...(title ? { attractTitle: title } : {}) } };
+}
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -27,7 +35,7 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("
 const HERO_LOOKS = ["candy", "midnight", "ocean", "blush", "neon", "classic"];
 const HERO_SCREENS: PreviewScreen[] = ["start", "frame", "countdown", "done"];
 
-export function HeroBooth() {
+export function HeroBooth({ t }: { t: DemoText }) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (reducedMotion()) return;
@@ -35,7 +43,7 @@ export function HeroBooth() {
     return () => window.clearInterval(id);
   }, []);
   const look = HERO_LOOKS[Math.floor(tick / HERO_SCREENS.length) % HERO_LOOKS.length]!;
-  const doc = useMemo(() => presetTheme(look, DEMO_BRAND), [look]);
+  const doc = useMemo(() => demoTheme(look, t, t.brandFallback), [look, t]);
   const screen = HERO_SCREENS[tick % HERO_SCREENS.length]!;
   return (
     <>
@@ -48,22 +56,19 @@ export function HeroBooth() {
 }
 
 /** "Make it yours": pick a look, type a title, flip through the screens. */
-export function LookDemo() {
+export function LookDemo({ t }: { t: DemoText }) {
   const [preset, setPreset] = useState("candy");
   const [screen, setScreen] = useState<PreviewScreen>("start");
-  const [title, setTitle] = useState("Senyum dulu, ya!");
-  const [brand, setBrand] = useState("Rina & Budi");
-  const doc: BoothThemeDoc = useMemo(() => {
-    const d = presetTheme(preset, brand.trim() || DEMO_BRAND);
-    return { ...d, copy: { ...d.copy, brandName: brand.trim() || DEMO_BRAND, attractTitle: title.trim() || undefined } };
-  }, [preset, title, brand]);
+  const [title, setTitle] = useState(t.defaultWords);
+  const [brand, setBrand] = useState(t.defaultName);
+  const doc = useMemo(() => demoTheme(preset, t, brand.trim() || t.brandFallback, title.trim()), [preset, title, brand, t]);
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
       <div className="space-y-6">
         <div>
-          <p className="text-sm font-semibold text-ink">1. Pick a look</p>
-          <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Booth look">
+          <p className="text-sm font-semibold text-ink">{t.pickLook}</p>
+          <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t.pickLook}>
             {BOOTH_PRESETS.map((p) => {
               const on = p.id === preset;
               return (
@@ -91,7 +96,7 @@ export function LookDemo() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="text-sm font-semibold text-ink">2. Your name</span>
+            <span className="text-sm font-semibold text-ink">{t.yourName}</span>
             <input
               value={brand}
               maxLength={40}
@@ -101,7 +106,7 @@ export function LookDemo() {
             />
           </label>
           <label className="block">
-            <span className="text-sm font-semibold text-ink">3. Your words</span>
+            <span className="text-sm font-semibold text-ink">{t.yourWords}</span>
             <input
               value={title}
               maxLength={40}
@@ -112,21 +117,16 @@ export function LookDemo() {
           </label>
         </div>
         <ul className="space-y-2 text-sm text-muted">
-          {[
-            "Colours with a readability check, so guests can always read the screen",
-            "13 free fonts, your logo and a start picture",
-            "One look for every booth, or a different one for a wedding booth",
-            "Booths switch between guests, never in the middle of a session",
-          ].map((t) => (
-            <li key={t} className="flex gap-2">
-              <Check /> {t}
+          {t.points.map((p) => (
+            <li key={p} className="flex gap-2">
+              <Check /> {p}
             </li>
           ))}
         </ul>
       </div>
 
       <div>
-        <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Booth screen">
+        <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label={t.yourWords}>
           {PREVIEW_SCREENS.map((s) => (
             <button
               key={s.id}
@@ -137,21 +137,21 @@ export function LookDemo() {
               onClick={() => setScreen(s.id)}
               className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${screen === s.id ? "bg-brand text-white" : "bg-white text-muted ring-1 ring-line hover:text-ink"}`}
             >
-              {s.label}
+              {t.screens[s.id]}
             </button>
           ))}
         </div>
         <div className="rounded-[22px] bg-ink p-2.5 shadow-[var(--shadow-lift)]">
           <BoothPreview doc={doc} screen={screen} assetUrls={NO_ASSETS} className="overflow-hidden rounded-[14px]" />
         </div>
-        <p className="mt-3 text-center text-xs text-muted">This is the real booth preview from the website editor.</p>
+        <p className="mt-3 text-center text-xs text-muted">{t.note}</p>
       </div>
     </div>
   );
 }
 
 /** A filterable row of the built-in frame templates (photo strips). */
-export function FrameShowcase() {
+export function FrameShowcase({ t }: { t: DemoText }) {
   const all = useMemo(() => builtInTemplates("strip").filter((t) => t.id !== "blank"), []);
   const [cat, setCat] = useState<TemplateCategory | "all">("all");
   const [, setFontsReady] = useState(false);
@@ -167,7 +167,7 @@ export function FrameShowcase() {
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        {[{ id: "all" as const, label: "All" }, ...cats].map((c) => (
+        {[{ id: "all" as const, label: t.all }, ...cats].map((c) => (
           <button
             key={c.id}
             type="button"
@@ -176,7 +176,7 @@ export function FrameShowcase() {
             onClick={() => setCat(c.id)}
             className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${cat === c.id ? "bg-white text-ink" : "bg-white/10 text-white/80 hover:bg-white/20"}`}
           >
-            {c.label}
+            {c.id === "all" ? c.label : (t.categories[c.id] ?? c.label)}
           </button>
         ))}
       </div>
