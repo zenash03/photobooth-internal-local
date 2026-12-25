@@ -51,3 +51,35 @@ h3,
   outline: 3px solid var(--color-brand);
   outline-offset: 2px;
 }
+
+/* Home page: soft glow behind the hero and gently floating cards (off for reduced motion). */
+.landing-glow {
+  background:
+    radial-gradient(40rem 26rem at 85% 10%, color-mix(in srgb, var(--color-brand) 14%, transparent), transparent 70%),
+    radial-gradient(34rem 24rem at 5% 90%, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 70%);
+}
+@keyframes landing-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.landing-float {
+  animation: landing-float 6s ease-in-out infinite;
+}
+.landing-float-late {
+  animation: landing-float 7s ease-in-out 1.2s infinite;
+}
+.landing-float-slow {
+  animation: landing-float 9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-float,
+  .landing-float-late,
+  .landing-float-slow {
+    animation: none;
+  }
+}
