@@ -5,13 +5,16 @@ import {
   categoryCounts,
   checkSlots,
   frameLayout,
+  frameScheduledOn,
   frameTemplateId,
+  liveEventFor,
   FRAME_FORMATS,
   FRAME_SIZES,
   MAX_FRAME_NAME_LENGTH,
   MAX_FRAME_PNG_BYTES,
   MAX_FRAME_PREVIEW_BYTES,
   normalizeFrameCategories,
+  parseSchedule,
   previewSize,
   readPngInfo,
   type DeviceFrame,
@@ -39,6 +42,8 @@ export const frameMeta = {
   categories: true,
   version: true,
   audience: true,
+  availableFrom: true,
+  availableUntil: true,
   archivedAt: true,
   createdAt: true,
   updatedAt: true,
@@ -73,18 +78,55 @@ export function frameOnForPhotobox(use: UseRow, photoboxId: string): boolean {
   return use.photoboxIds.length === 0 || use.photoboxIds.includes(photoboxId);
 }
 
-/** Frames this photobox should show, newest first, without image bytes. */
-export async function framesForPhotobox(box: { id: string; organizationId: string }) {
-  const frames = await getPrisma().frame.findMany({
-    where: framesAvailableTo(box.organizationId),
+/** The event this photobox is in right now (with its frames and look), or null. */
+export async function liveEventForPhotobox(box: { id: string; organizationId: string }, now = new Date()) {
+  const events = await getPrisma().event.findMany({
+    where: { organizationId: box.organizationId, startsAt: { lte: now }, endsAt: { gt: now } },
     select: {
-      ...frameMeta,
-      uses: { where: { organizationId: box.organizationId }, select: { enabled: true, photoboxIds: true } },
+      id: true,
+      name: true,
+      startsAt: true,
+      endsAt: true,
+      photoboxIds: true,
+      createdAt: true,
+      boothThemeId: true,
+      frames: { select: { frameId: true, position: true }, orderBy: { position: "asc" } },
     },
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    take: 200,
   });
-  return frames.filter((f) => frameOnForPhotobox(f.uses[0], box.id));
+  return liveEventFor(events, box.id, now);
+}
+
+/**
+ * Frames this photobox should show, without image bytes.
+ *
+ * - During one of its events: only that event's frames (in the event's order), whatever their
+ *   schedule or on/off switch says. An event without usable frames leaves the usual frames.
+ * - Otherwise: frames that are on for this photobox, inside their schedule, and not kept for the
+ *   business's events. Newest first.
+ */
+export async function framesForPhotobox(box: { id: string; organizationId: string }, now = new Date()) {
+  const [frames, event] = await Promise.all([
+    getPrisma().frame.findMany({
+      where: framesAvailableTo(box.organizationId),
+      select: {
+        ...frameMeta,
+        uses: { where: { organizationId: box.organizationId }, select: { enabled: true, photoboxIds: true } },
+        events: { where: { event: { organizationId: box.organizationId } }, select: { eventId: true }, take: 1 },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: 300,
+    }),
+    liveEventForPhotobox(box, now),
+  ]);
+  if (event) {
+    const byId = new Map(frames.map((f) => [f.id, f]));
+    const eventFrames = event.frames.flatMap((ef) => {
+      const f = byId.get(ef.frameId);
+      return f ? [f] : [];
+    });
+    if (eventFrames.length) return eventFrames;
+  }
+  return frames.filter((f) => f.events.length === 0 && frameOnForPhotobox(f.uses[0], box.id) && frameScheduledOn(f, now)).slice(0, 200);
 }
 
 export function toDeviceFrame(frame: {
@@ -129,6 +171,8 @@ export type FrameInput = {
   format: FrameFormatName;
   slots: FrameSlot[];
   categories: string[];
+  availableFrom: Date | null;
+  availableUntil: Date | null;
   /** Absent when editing without replacing the picture. */
   overlay: Uint8Array | null;
   preview: Uint8Array | null;
@@ -168,6 +212,9 @@ export async function readFrameForm(formData: FormData, requireImage: boolean): 
     return { ok: false, error: "Categories are not valid. Try again." };
   }
 
+  const schedule = parseSchedule({ from: String(formData.get("availableFrom") ?? ""), until: String(formData.get("availableUntil") ?? "") });
+  if (!schedule.ok) return { ok: false, error: schedule.error };
+
   const overlay = await fileBytes(formData.get("overlay"));
   const preview = await fileBytes(formData.get("preview"));
   if (requireImage && !overlay) return { ok: false, error: "Upload the frame picture (PNG)." };
@@ -194,5 +241,5 @@ export async function readFrameForm(formData: FormData, requireImage: boolean): 
       return { ok: false, error: "The preview picture is not valid. Try again." };
     }
   }
-  return { ok: true, value: { name, format, slots: cleanSlots, categories, overlay, preview } };
+  return { ok: true, value: { name, format, slots: cleanSlots, categories, availableFrom: schedule.availableFrom, availableUntil: schedule.availableUntil, overlay, preview } };
 }

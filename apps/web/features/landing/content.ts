@@ -87,7 +87,7 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
       { value: "< 1 min", label: "to turn a booth on or off from anywhere" },
       { value: "3 min", label: "until a silent booth is flagged offline" },
       { value: "24 h", label: "a booth keeps working without internet" },
-      { value: "18 + 9", label: "frame templates and booth looks to start from" },
+      { value: "30+ · 16", label: "frame templates and booth looks to start from" },
     ],
     look: {
       eyebrow: "New · Booth look",
@@ -123,8 +123,8 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
     },
     frames: {
       eyebrow: "Frames",
-      title: "18 templates for every occasion. Change the words, done.",
-      body: "Wedding, birthday, Christmas, Lebaran, graduation, company events… Every template fits any collage, and booths download new frames on their own.",
+      title: "30+ templates for every occasion. Change the words, done.",
+      body: "Wedding, birthday, Christmas, Lebaran, Chinese New Year, 17 Agustus, graduation, company events… Every template fits any collage. Give a frame dates, or plan an event, and booths switch on their own.",
     },
     journey: {
       eyebrow: "For your guests",
@@ -172,7 +172,7 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         { q: "Can I turn a booth off remotely?", a: "Yes. Turning a license off stops new sessions on that booth within about a minute. A guest who already paid can finish their session." },
         {
           q: "Do I need a designer for frames?",
-          a: "No. Start from 18 templates, change the words and colours, or design your own with text, icons, shapes and pictures right in the browser. You can also upload a finished PNG.",
+          a: "No. Start from 30+ templates, change the words and colours, or design your own with text, icons, shapes and pictures right in the browser. You can also upload a finished PNG.",
         },
       ],
     },
@@ -223,7 +223,7 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
       { value: "< 1 menit", label: "untuk menyalakan atau mematikan booth dari mana saja" },
       { value: "3 menit", label: "sampai booth yang diam ditandai offline" },
       { value: "24 jam", label: "booth tetap jalan tanpa internet" },
-      { value: "18 + 9", label: "template frame dan tampilan booth siap pakai" },
+      { value: "30+ · 16", label: "template frame dan tampilan booth siap pakai" },
     ],
     look: {
       eyebrow: "Baru · Tampilan booth",
@@ -259,8 +259,8 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
     },
     frames: {
       eyebrow: "Frame",
-      title: "18 template untuk setiap acara. Ganti kata-katanya, selesai.",
-      body: "Pernikahan, ulang tahun, Natal, Lebaran, wisuda, acara kantor… Setiap template cocok untuk semua kolase, dan booth mengunduh frame baru sendiri.",
+      title: "30+ template untuk setiap acara. Ganti kata-katanya, selesai.",
+      body: "Pernikahan, ulang tahun, Natal, Lebaran, Imlek, 17 Agustus, wisuda, acara kantor… Setiap template cocok untuk semua kolase. Beri frame tanggal tampil, atau rencanakan event, dan booth berganti sendiri.",
     },
     journey: {
       eyebrow: "Untuk tamu Anda",
@@ -311,7 +311,7 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         },
         {
           q: "Apakah saya perlu desainer untuk membuat frame?",
-          a: "Tidak. Mulai dari 18 template, ganti kata-kata dan warnanya, atau desain sendiri dengan teks, ikon, bentuk, dan gambar langsung di browser. Anda juga bisa upload PNG yang sudah jadi.",
+          a: "Tidak. Mulai dari 30+ template, ganti kata-kata dan warnanya, atau desain sendiri dengan teks, ikon, bentuk, dan gambar langsung di browser. Anda juga bisa upload PNG yang sudah jadi.",
         },
       ],
     },
@@ -341,7 +341,13 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         graduation: "Wisuda",
         party: "Pesta",
         company: "Acara kantor",
-        love: "Cinta",
+        love: "Cinta & Valentine",
+        imlek: "Imlek",
+        newyear: "Tahun Baru",
+        halloween: "Halloween",
+        independence: "17 Agustus",
+        baby: "Bayi",
+        school: "Sekolah & reuni",
       },
       booth: {
         attractSubtitle: "Sentuh layar untuk mulai",

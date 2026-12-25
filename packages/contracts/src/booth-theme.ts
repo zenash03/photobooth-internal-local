@@ -243,6 +243,13 @@ export const BOOTH_PRESETS: BoothPreset[] = [
   { id: "mono", label: "Black & white", base: { background: "#FFFFFF", text: "#111111", primary: "#111111", accent: "#9A9A9A" }, fonts: { display: "bebas-neue", body: "inter" }, corners: "square" },
   { id: "neon", label: "Neon night", base: { background: "#0D0221", text: "#F1F0FF", primary: "#05D9E8", accent: "#FF2A6D" }, fonts: { display: "baloo-2", body: "quicksand" }, corners: "round" },
   { id: "coffee", label: "Coffee shop", base: { background: "#8C373E", text: "#FFF7EE", primary: "#FFF7EE", accent: "#F4C98B" }, fonts: { display: "montserrat", body: "inter" }, corners: "soft" },
+  { id: "sunset", label: "Sunset", base: { background: "#FFF1E6", text: "#3D1F2B", primary: "#E8505B", accent: "#F9A826" }, fonts: { display: "poppins", body: "dm-sans" }, corners: "round" },
+  { id: "emerald", label: "Emerald luxe", base: { background: "#0E2F25", text: "#F4EEDC", primary: "#D9B26A", accent: "#7FB89E" }, fonts: { display: "playfair-display", body: "lora" }, corners: "soft" },
+  { id: "pastel", label: "Baby pastel", base: { background: "#EAF4FB", text: "#29435C", primary: "#3F7FBF", accent: "#F7A9B8" }, fonts: { display: "quicksand", body: "nunito" }, corners: "round" },
+  { id: "lunar", label: "Lunar red", base: { background: "#B3121B", text: "#FFF4E0", primary: "#F4C95D", accent: "#FF9F1C" }, fonts: { display: "playfair-display", body: "inter" }, corners: "soft" },
+  { id: "merdeka", label: "Merah putih", base: { background: "#FFFFFF", text: "#1F1A24", primary: "#CE1126", accent: "#8A8A8A" }, fonts: { display: "montserrat", body: "inter" }, corners: "square" },
+  { id: "gala", label: "Gala night", base: { background: "#0B1736", text: "#F3F6FF", primary: "#F5D06F", accent: "#6EA8FE" }, fonts: { display: "montserrat", body: "inter" }, corners: "soft" },
+  { id: "spooky", label: "Spooky", base: { background: "#1B1325", text: "#F5EEFF", primary: "#F28C28", accent: "#9D6BFF" }, fonts: { display: "bebas-neue", body: "rubik" }, corners: "round" },
 ];
 
 export function presetTheme(id: string, brandName?: string): BoothThemeDoc {

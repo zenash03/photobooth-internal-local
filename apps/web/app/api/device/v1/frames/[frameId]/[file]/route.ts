@@ -1,7 +1,7 @@
 import { getPrisma } from "@memori-abadi/database";
 import { deviceError } from "@/lib/server/device-api";
 import { authenticateLicensedDevice } from "@/lib/server/device-frames";
-import { frameOnForPhotobox, framesAvailableTo, frameSvg } from "@/lib/server/frames";
+import { framesAvailableTo, framesForPhotobox, frameSvg } from "@/lib/server/frames";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,10 +25,10 @@ export async function GET(
       version: true,
       overlayPng: file !== "preview.png",
       previewPng: file === "preview.png",
-      uses: { where: { organizationId: box.organizationId }, select: { enabled: true, photoboxIds: true } },
     },
   });
-  if (!frame || !frameOnForPhotobox(frame.uses[0], box.id)) return deviceError(404, "NOT_FOUND", "No such frame");
+  // Same rules as the frame list: on, in schedule, and the event's frames during an event.
+  if (!frame || !(await framesForPhotobox(box)).some((f) => f.id === frameId)) return deviceError(404, "NOT_FOUND", "No such frame");
   // Only a two-strip sheet has a right-hand strip.
   if (file === "strip-b.svg" && frame.format !== "STRIP_PAIR") return deviceError(404, "NOT_FOUND", "This frame has no second strip");
 

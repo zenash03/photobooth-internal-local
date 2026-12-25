@@ -85,6 +85,7 @@ model Organization {
   frameDesigns    FrameDesign[]
   designAssets    DesignAsset[]
   boothThemes     BoothTheme[]
+  events          Event[]
 }
 
 enum OrganizationMemberRole {
@@ -454,6 +455,9 @@ model Frame {
   version        Int           @default(1)
   /// Staff frames only: every business, or only the ones in audienceOrgs.
   audience       FrameAudience @default(ALL)
+  /// Optional schedule: booths show the frame only from availableFrom (inclusive) until availableUntil (exclusive).
+  availableFrom  DateTime?
+  availableUntil DateTime?
   archivedAt     DateTime?
   createdById    String?       @db.Uuid
   createdAt      DateTime      @default(now())
@@ -463,6 +467,7 @@ model Frame {
   audienceOrgs FrameAudienceOrganization[]
   uses         FrameUse[]
   designs      FrameDesign[]
+  events       EventFrame[]
 
   @@index([organizationId])
 }
@@ -553,6 +558,8 @@ model BoothTheme {
   /// The look document (BoothThemeDoc).
   document       Json
   /// The business's default look: used by every photobox without its own. At most one per business.
+  /// (Enforced by the hand-written partial index "BoothTheme_one_default_per_org". Prisma cannot describe it,
+  /// so `prisma migrate dev` adds a DROP INDEX for it to every new migration: delete that line.)
   isDefault      Boolean  @default(false)
   createdById    String?  @db.Uuid
   updatedById    String?  @db.Uuid
@@ -561,6 +568,42 @@ model BoothTheme {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   photoboxes   Photobox[]
+  events       Event[]
 
   @@index([organizationId, isDefault])
+}
+
+/// An event (a wedding, a company party…): while it runs, its photoboxes show only its frames and its look.
+model Event {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  name           String
+  startsAt       DateTime
+  endsAt         DateTime
+  /// Photoboxes taking part; empty = every photobox of the business.
+  photoboxIds    String[] @default([]) @db.Uuid
+  /// The look booths show during the event; null = their usual look.
+  boothThemeId   String?  @db.Uuid
+  createdById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  boothTheme   BoothTheme?  @relation(fields: [boothThemeId], references: [id], onDelete: SetNull)
+  frames       EventFrame[]
+
+  @@index([organizationId, endsAt])
+}
+
+/// A frame used by an event. Such a frame is shown only during that business's events.
+model EventFrame {
+  eventId  String @db.Uuid
+  frameId  String @db.Uuid
+  position Int    @default(0)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  frame Frame @relation(fields: [frameId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, frameId])
+  @@index([frameId])
 }

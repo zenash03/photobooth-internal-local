@@ -8,12 +8,23 @@ import {
   type BoothThemeResponse,
 } from "@memori-abadi/contracts";
 import { getPrisma } from "@memori-abadi/database";
+import { liveEventForPhotobox } from "./frames";
 
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
-/** The look a photobox shows: its own, else the business's default, else none (the booth keeps its built-in look). */
+const THEME_ROW = { id: true, name: true, document: true, organizationId: true } as const;
+
+/**
+ * The look a photobox shows: its live event's look, else its own, else the business's default,
+ * else none (the booth keeps its built-in look).
+ */
 export async function themeRowForPhotobox(box: { id: string; organizationId: string }) {
   const db = getPrisma();
+  const event = await liveEventForPhotobox(box);
+  if (event?.boothThemeId) {
+    const look = await db.boothTheme.findFirst({ where: { id: event.boothThemeId, organizationId: box.organizationId }, select: THEME_ROW });
+    if (look) return look;
+  }
   const own = await db.photobox.findUnique({
     where: { id: box.id },
     select: { boothTheme: { select: { id: true, name: true, document: true, organizationId: true } } },

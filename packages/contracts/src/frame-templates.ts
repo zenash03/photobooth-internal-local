@@ -26,7 +26,13 @@ export const TEMPLATE_CATEGORIES = [
   { id: "graduation", label: "Graduation" },
   { id: "party", label: "Party" },
   { id: "company", label: "Company event" },
-  { id: "love", label: "Love" },
+  { id: "love", label: "Love & Valentine" },
+  { id: "imlek", label: "Chinese New Year" },
+  { id: "newyear", label: "New Year" },
+  { id: "halloween", label: "Halloween" },
+  { id: "independence", label: "17 Agustus" },
+  { id: "baby", label: "Baby" },
+  { id: "school", label: "School & reunion" },
 ] as const;
 export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number]["id"];
 
@@ -177,7 +183,52 @@ const confettiColors = ["#e4572e", "#ffd23f", "#2e86ab", "#2f9e6b", "#f4a6c1", "
 // The templates
 // ---------------------------------------------------------------------------
 
-type Def = { id: string; label: string; category: TemplateCategory; bg: string; build: (c: Ctx) => DesignElement[] };
+type Def = {
+  id: string;
+  label: string;
+  category: TemplateCategory;
+  bg: string;
+  build: (c: Ctx) => DesignElement[];
+  /** Only for these print types (default: every type). */
+  formats?: FrameFormatName[];
+};
+
+/** A single text element placed by hand (for layouts that don't centre everything under the photos). */
+function text(t: { text: string; font: DesignFontKey; size: number; fill: string; x: number; y: number; w: number; h?: number; align?: "left" | "center" | "right"; bold?: boolean; italic?: boolean; spacing?: number }): DesignElement {
+  const fontSize = r(t.size);
+  return {
+    ...common,
+    id: nid("t"),
+    type: "text",
+    text: t.text,
+    font: t.font,
+    fontSize,
+    bold: t.bold ?? false,
+    italic: t.italic ?? false,
+    fill: t.fill,
+    align: t.align ?? "center",
+    letterSpacing: t.spacing ?? 0,
+    stroke: null,
+    strokeWidth: 0,
+    x: r(t.x),
+    y: r(t.y),
+    width: r(t.w),
+    height: r(t.h ?? fontSize * 1.25),
+  };
+}
+
+const icon = (name: DesignIconName, color: string, x: number, y: number, size: number, lineWidth = 2): DesignElement => ({
+  ...common,
+  id: nid("i"),
+  type: "icon",
+  icon: name,
+  color,
+  lineWidth,
+  x: r(x),
+  y: r(y),
+  width: r(size),
+  height: r(size),
+});
 
 const DEFS: Def[] = [
   { id: "blank", label: "Blank", category: "basic", bg: "#ffffff", build: () => [] },
@@ -420,6 +471,267 @@ const DEFS: Def[] = [
       ]),
     ],
   },
+
+  // --- Chinese New Year -------------------------------------------------------
+  {
+    id: "imlek",
+    label: "Gong Xi Fa Cai",
+    category: "imlek",
+    bg: "#b3121b",
+    build: (c) => [
+      ...scatter(c, 21, 14, (x, y, s) => icon("Sparkle", "#f4c95d", x, y, s, 1.5), 16, 38),
+      ...cards(c, null, 12, { stroke: "#f4c95d", strokeWidth: 5, cornerRadius: 4 }),
+      ...stack(c, [
+        { kind: "icons", icons: ["Sparkles", "Gem", "Sparkles"], color: "#f4c95d", scale: 0.55 },
+        { kind: "text", text: "Gong Xi Fa Cai", font: "playfair", scale: 1, fill: "#f4c95d", bold: true },
+        { kind: "text", text: "SELAMAT TAHUN BARU IMLEK 2027", font: "poppins", scale: 0.24, fill: "#ffe7a3", spacing: 2 },
+      ]),
+    ],
+  },
+  {
+    id: "imlek-gold",
+    label: "Lunar gold",
+    category: "imlek",
+    bg: "#fff4e0",
+    build: (c) => [
+      ...cards(c, "#c8102e", 12, { cornerRadius: 6 }),
+      ...stack(c, [
+        { kind: "text", text: "Happy Lunar New Year", font: "dancing", scale: 0.9, fill: "#c8102e", bold: true },
+        { kind: "text", text: "2027", font: "bebas", scale: 0.8, fill: "#c9962b", spacing: 10 },
+      ]),
+    ],
+  },
+  // --- New Year -----------------------------------------------------------------
+  {
+    id: "newyear",
+    label: "Happy New Year",
+    category: "newyear",
+    bg: "#0b1736",
+    build: (c) => [
+      ...scatter(c, 31, 18, (x, y, s) => icon("Sparkle", "#f5d06f", x, y, s, 1.5), 14, 36),
+      ...cards(c, null, 10, { stroke: "#f5d06f", strokeWidth: 3 }),
+      ...stack(c, [
+        { kind: "icons", icons: ["Sparkles", "PartyPopper", "Sparkles"], color: "#f5d06f", scale: 0.55 },
+        { kind: "text", text: "Happy New Year", font: "dancing", scale: 1, fill: "#ffffff", bold: true },
+        { kind: "text", text: "2027", font: "bebas", scale: 0.7, fill: "#f5d06f", spacing: 10 },
+      ]),
+    ],
+  },
+  {
+    id: "countdown",
+    label: "Countdown",
+    category: "newyear",
+    bg: "#ffffff",
+    build: (c) => [
+      ...scatter(c, 37, 26, (x, y, s, i) => shape({ shape: i % 3 ? "rect" : "ellipse", x, y, width: s, height: r(s * (i % 3 ? 0.45 : 1)), fill: confettiColors[i % confettiColors.length]!, rotation: (i * 37) % 90, opacity: 0.85 }), 12, 30),
+      ...cards(c, "#1f1a24", 8),
+      ...stack(c, [
+        { kind: "text", text: "3 · 2 · 1", font: "bebas", scale: 0.55, fill: "#1f1a24", spacing: 8 },
+        { kind: "text", text: "CHEERS TO 2027", font: "poppins", scale: 0.45, fill: "#e4572e", bold: true, spacing: 2 },
+      ]),
+    ],
+  },
+  // --- Halloween ----------------------------------------------------------------
+  {
+    id: "halloween",
+    label: "Spooky night",
+    category: "halloween",
+    bg: "#1b1325",
+    build: (c) => [
+      ...scatter(c, 41, 12, (x, y, s, i) => icon(i % 2 ? "Ghost" : "Skull", "#f28c28", x, y, s, 1.5), 26, 54).map((e) => ({ ...e, opacity: 0.45 })),
+      ...cards(c, null, 10, { stroke: "#f28c28", strokeWidth: 5, cornerRadius: 12 }),
+      ...stack(c, [
+        { kind: "icons", icons: ["Ghost"], color: "#f28c28", scale: 0.65 },
+        { kind: "text", text: "SPOOKY NIGHT", font: "bebas", scale: 1.05, fill: "#f28c28", spacing: 4 },
+        { kind: "text", text: "HALLOWEEN 2026", font: "mono", scale: 0.28, fill: "#b9a7d6", spacing: 3 },
+      ]),
+    ],
+  },
+  // --- 17 Agustus ---------------------------------------------------------------
+  {
+    id: "merdeka",
+    label: "Dirgahayu RI",
+    category: "independence",
+    bg: "#ffffff",
+    build: (c) => [
+      // The flag: red behind the photos, white under them for the words.
+      shape({ shape: "rect", x: 0, y: 0, width: c.W, height: r(c.band.y - 4), fill: "#ce1126", behindPhotos: true }),
+      ...cards(c, "#ffffff", 10),
+      ...stack(c, [
+        { kind: "icons", icons: ["Flag"], color: "#ce1126", scale: 0.55 },
+        { kind: "text", text: "DIRGAHAYU RI", font: "bebas", scale: 1, fill: "#ce1126", spacing: 3 },
+        { kind: "text", text: "KE-81 · 17 AGUSTUS 2026", font: "poppins", scale: 0.27, fill: "#1f1a24", bold: true, spacing: 2 },
+      ]),
+    ],
+  },
+  {
+    id: "merdeka-red",
+    label: "Merdeka!",
+    category: "independence",
+    bg: "#ce1126",
+    build: (c) => [
+      ...scatter(c, 43, 14, (x, y, s) => shape({ shape: "star", x, y, width: s, height: s, fill: "#ffffff", opacity: 0.35 }), 16, 40),
+      ...cards(c, "#ffffff", 12),
+      ...stack(c, [
+        { kind: "text", text: "MERDEKA!", font: "bebas", scale: 1.1, fill: "#ffffff", spacing: 5 },
+        { kind: "text", text: "17 · 08 · 2026", font: "mono", scale: 0.3, fill: "#ffe3e3", spacing: 3 },
+      ]),
+    ],
+  },
+  // --- Love & Valentine -------------------------------------------------------
+  {
+    id: "valentine",
+    label: "Be mine",
+    category: "love",
+    bg: "#b5174f",
+    build: (c) => [
+      ...scatter(c, 47, 18, (x, y, s) => shape({ shape: "heart", x, y, width: s, height: s, fill: "#ff8fab", opacity: 0.5 }), 16, 42),
+      ...cards(c, "#ffffff", 10, { cornerRadius: 8 }),
+      ...stack(c, [
+        { kind: "text", text: "Be Mine", font: "pacifico", scale: 1, fill: "#ffffff" },
+        { kind: "text", text: "14 · 02 · 2027", font: "poppins", scale: 0.28, fill: "#ffd1dc", spacing: 3 },
+      ]),
+    ],
+  },
+  // --- Baby ---------------------------------------------------------------------
+  {
+    id: "baby",
+    label: "Welcome baby",
+    category: "baby",
+    bg: "#eaf4fb",
+    build: (c) => [
+      ...scatter(c, 53, 12, (x, y, s) => shape({ shape: "star", x, y, width: s, height: s, fill: "#ffd6a5", opacity: 0.8 }), 16, 36),
+      ...cards(c, "#ffffff", 10, { cornerRadius: 14 }),
+      ...stack(c, [
+        { kind: "icons", icons: ["Baby"], color: "#7fb3d5", scale: 0.65 },
+        { kind: "text", text: "Welcome, Baby!", font: "dancing", scale: 1, fill: "#4a7fa7", bold: true },
+        { kind: "text", text: "BABY SHOWER · ALYA", font: "poppins", scale: 0.25, fill: "#7f9db5", spacing: 3 },
+      ]),
+    ],
+  },
+  {
+    id: "oh-baby",
+    label: "Oh baby",
+    category: "baby",
+    bg: "#fdecef",
+    build: (c) => [
+      ...scatter(c, 59, 14, (x, y, s) => shape({ shape: "heart", x, y, width: s, height: s, fill: "#f7b6c6", opacity: 0.6 }), 14, 34),
+      ...cards(c, "#ffffff", 10, { cornerRadius: 14 }),
+      ...stack(c, [
+        { kind: "icons", icons: ["Ribbon"], color: "#d16b86", scale: 0.6 },
+        { kind: "text", text: "Oh Baby!", font: "pacifico", scale: 1, fill: "#d16b86" },
+        { kind: "text", text: "IT'S A GIRL", font: "poppins", scale: 0.3, fill: "#b0788a", bold: true, spacing: 4 },
+      ]),
+    ],
+  },
+  // --- School & reunion ---------------------------------------------------------
+  {
+    id: "reunion",
+    label: "Reuni",
+    category: "school",
+    bg: "#f7f3e8",
+    build: (c) => [
+      ...cards(c, null, 12, { stroke: "#1d3557", strokeWidth: 4 }),
+      ...stack(c, [
+        { kind: "icons", icons: ["School"], color: "#1d3557", scale: 0.6 },
+        { kind: "text", text: "Reuni Akbar", font: "playfair", scale: 1, fill: "#1d3557", bold: true },
+        { kind: "text", text: "ANGKATAN 2016 · 10 TAHUN", font: "poppins", scale: 0.25, fill: "#e63946", spacing: 2 },
+      ]),
+    ],
+  },
+  {
+    id: "class-of",
+    label: "Class of 2026",
+    category: "school",
+    bg: "#ffd23f",
+    build: (c) => [
+      ...scatter(c, 61, 12, (x, y, s, i) => icon((["BookHeart", "Lightbulb", "Star"] as const)[i % 3]!, "#1f1a24", x, y, s, 1.5), 22, 44).map((e) => ({ ...e, opacity: 0.25 })),
+      ...cards(c, "#ffffff", 10),
+      ...stack(c, [
+        { kind: "text", text: "CLASS OF 2026", font: "bebas", scale: 1, fill: "#1f1a24", spacing: 3 },
+        { kind: "text", text: "SMA NEGERI 1", font: "poppins", scale: 0.3, fill: "#e4572e", bold: true, spacing: 2 },
+      ]),
+    ],
+  },
+  // --- Made for the 4×6 postcard -------------------------------------------------
+  {
+    id: "greetings",
+    label: "Greetings from",
+    category: "basic",
+    bg: "#fdf6e3",
+    formats: ["postcard"],
+    build: (c) => {
+      const b = c.band;
+      const stamp = r(Math.min(b.h * 0.8, 200));
+      const sx = b.x + b.w - stamp;
+      const sy = b.y + (b.h - stamp) / 2;
+      const textW = b.w - stamp - 40;
+      return [
+        ...cards(c, "#ffffff", 12),
+        text({ text: "Greetings from", font: "dancing", size: Math.min(b.h * 0.3, 80), fill: "#e4572e", bold: true, x: b.x, y: b.y + b.h * 0.08, w: textW, align: "left" }),
+        text({ text: "BALI", font: "bebas", size: Math.min(b.h * 0.5, 150), fill: "#2e86ab", spacing: 12, x: b.x, y: b.y + b.h * 0.42, w: textW, align: "left" }),
+        // A stamp with a postmark over its corner.
+        shape({ shape: "rect", x: sx, y: sy, width: stamp, height: stamp, fill: "#e4572e", cornerRadius: 6 }),
+        shape({ shape: "rect", x: sx + 12, y: sy + 12, width: stamp - 24, height: stamp - 24, fill: null, stroke: "#ffffff", strokeWidth: 3 }),
+        icon("Palmtree", "#ffffff", sx + stamp * 0.25, sy + stamp * 0.22, stamp * 0.5, 1.8),
+        shape({ shape: "ellipse", x: sx - stamp * 0.45, y: sy - stamp * 0.1, width: stamp * 0.75, height: stamp * 0.75, fill: null, stroke: "#6b6472", strokeWidth: 3, opacity: 0.6 }),
+      ];
+    },
+  },
+  {
+    id: "social",
+    label: "Social post",
+    category: "party",
+    bg: "#ffffff",
+    formats: ["postcard"],
+    build: (c) => {
+      const b = c.band;
+      const row = Math.min(b.h * 0.3, 64);
+      return [
+        ...cards(c, "#f2f2f2", 2),
+        icon("Heart", "#e4572e", b.x, b.y + b.h * 0.1, row, 2.2),
+        icon("Camera", "#1f1a24", b.x + row * 1.5, b.y + b.h * 0.1, row, 2.2),
+        icon("Star", "#1f1a24", b.x + row * 3, b.y + b.h * 0.1, row, 2.2),
+        icon("Sparkles", "#ffb703", b.x + b.w - row, b.y + b.h * 0.1, row, 2.2),
+        text({ text: "@yourstudio", font: "poppins", size: Math.min(b.h * 0.22, 54), fill: "#1f1a24", bold: true, x: b.x, y: b.y + b.h * 0.1 + row * 1.35, w: b.w, align: "left" }),
+        text({ text: "Best night ever · #MomentKita", font: "poppins", size: Math.min(b.h * 0.15, 38), fill: "#6b6472", x: b.x, y: b.y + b.h * 0.1 + row * 1.35 + Math.min(b.h * 0.22, 54) * 1.3, w: b.w, align: "left" }),
+      ];
+    },
+  },
+  {
+    id: "scrapbook",
+    label: "Scrapbook",
+    category: "basic",
+    bg: "#e9dcc5",
+    formats: ["postcard"],
+    build: (c) => [
+      ...cards(c, "#ffffff", 16),
+      // Washi tape over the top corners of every photo.
+      ...c.slots.flatMap((s, i) => [
+        shape({ shape: "rect", x: s.x - 40, y: s.y - 22, width: 130, height: 40, fill: i % 2 ? "#a8d5e2" : "#f5e6a8", opacity: 0.85, rotation: -12 }),
+        shape({ shape: "rect", x: s.x + s.width - 90, y: s.y - 22, width: 130, height: 40, fill: i % 2 ? "#f5e6a8" : "#f7c6d0", opacity: 0.85, rotation: 12 }),
+      ]),
+      ...stack(c, [
+        { kind: "text", text: "our memories", font: "dancing", scale: 1, fill: "#5a4632", bold: true },
+        { kind: "text", text: "SCRAPBOOK · 2026", font: "mono", scale: 0.25, fill: "#8a7660", spacing: 4 },
+      ]),
+    ],
+  },
+  {
+    id: "magazine",
+    label: "Magazine cover",
+    category: "party",
+    bg: "#e4572e",
+    formats: ["postcard"],
+    build: (c) => [
+      text({ text: "ISSUE 01", font: "poppins", size: 26, fill: "#ffffff", bold: true, spacing: 4, x: 60, y: 14, w: 400, align: "left" }),
+      text({ text: "LIMITED EDITION", font: "poppins", size: 26, fill: "#ffffff", bold: true, spacing: 4, x: c.W - 460, y: 14, w: 400, align: "right" }),
+      ...stack(c, [
+        { kind: "text", text: "PHOTO MAG", font: "bebas", scale: 1.3, fill: "#ffffff", spacing: 8 },
+        { kind: "text", text: "THE PARTY ISSUE · DECEMBER 2026", font: "poppins", scale: 0.24, fill: "#ffe0d4", bold: true, spacing: 3 },
+      ]),
+    ],
+  },
 ];
 
 /** The right-strip copy of an element keeps the left one's id plus this, so quick edits change both. */
@@ -439,7 +751,7 @@ export function builtInTemplates(format: FrameFormatName, layoutId: string = def
   const use = slots && slots.length ? slots : (layout && layout.formats.includes(format) ? layout : layoutById(defaultLayout(format))!).slots;
   const usedLayout = slots && slots.length ? layoutId : layout && layout.formats.includes(format) ? layout.id : defaultLayout(format);
   const c = ctxFor(format, use);
-  return DEFS.map((d) => ({
+  return DEFS.filter((d) => !d.formats || d.formats.includes(format)).map((d) => ({
     id: d.id,
     label: d.label,
     category: d.category,

@@ -243,6 +243,15 @@ Only while the license is on and not expired (otherwise `403 LICENSE_DISABLED` /
 - `svgBPath` is only present for a two-strip sheet: the right strip's design (the booth's `strip-b.svg`,
   same photo boxes, filled with the same photos). Older booths ignore it and print the left strip twice.
 
+### Schedules and events
+
+The website decides which frames a booth gets; the booth needs no special handling:
+
+- A frame with a schedule (first and last day, WIB) is left out of `GET /frames` outside those days.
+- During an **event** for this photobox, `GET /frames` returns only the event's frames, in the event's order, and `GET /theme` returns the event's look (when it has one). Frames that belong to any event of the business are left out at other times.
+- The booth already removes frames that are no longer in the list and clears its look when `theme` is `null`, so it follows the change on its next sync (about 5 minutes).
+- File downloads (`strip.svg`, `strip-b.svg`, `preview.png`) answer `404` for a frame that is not in the booth's current list.
+
 ### `GET /frames/{id}/strip.svg`, `strip-b.svg` and `preview.png`
 
 Same `Authorization: Bearer <deviceToken>`. `404 NOT_FOUND` if the frame is not (or no longer) available

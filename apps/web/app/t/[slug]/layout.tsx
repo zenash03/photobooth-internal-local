@@ -49,9 +49,14 @@ async function TenantShell({ children, params }: { children: ReactNode; params: 
             Frames
           </NavLink>
           {canManage(ctx.role) ? (
-            <NavLink href={`${base}/booth-look`} icon={<Icon name="palette" />}>
-              Booth look
-            </NavLink>
+            <>
+              <NavLink href={`${base}/booth-look`} icon={<Icon name="palette" />}>
+                Booth look
+              </NavLink>
+              <NavLink href={`${base}/events`} icon={<Icon name="calendar" />}>
+                Events
+              </NavLink>
+            </>
           ) : null}
           <NavLink href={`${base}/revenue`} icon={<Icon name="wallet" />}>
             Revenue

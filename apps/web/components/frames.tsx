@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { categoryCounts, categoryKey } from "@memori-abadi/contracts";
+import { categoryCounts, categoryKey, scheduleStatus } from "@memori-abadi/contracts";
 import { Badge, cx } from "@/components/ui";
 
 export const framePreviewUrl = (f: { id: string; version: number }) => `/api/frames/${f.id}/preview.png?v=${f.version}`;
@@ -13,7 +13,7 @@ export function FrameCard({
   badges,
   children,
 }: {
-  frame: { id: string; name: string; version: number; format: string; categories?: string[] };
+  frame: { id: string; name: string; version: number; format: string; categories?: string[]; availableFrom?: Date | null; availableUntil?: Date | null };
   photos: number;
   badges?: ReactNode;
   children?: ReactNode;
@@ -31,6 +31,7 @@ export function FrameCard({
           <Badge>
             {photos} photo{photos === 1 ? "" : "s"}
           </Badge>
+          <ScheduleBadge frame={frame} />
           {badges}
         </div>
         {frame.categories?.length ? (
@@ -90,4 +91,17 @@ export function CategoryFilter({ frames, active, href }: { frames: Array<{ categ
       {none ? chip("No category", none, NO_CATEGORY, active === NO_CATEGORY) : null}
     </nav>
   );
+}
+
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+
+/** "Live · until 31 Dec 2026", "Starts 1 Dec 2026", "Ended 31 Dec 2025"; nothing without a schedule. */
+function ScheduleBadge({ frame }: { frame: { availableFrom?: Date | null; availableUntil?: Date | null } }) {
+  const s = { availableFrom: frame.availableFrom ?? null, availableUntil: frame.availableUntil ?? null };
+  const status = scheduleStatus(s, new Date());
+  if (status === "always") return null;
+  const lastDay = s.availableUntil ? DAY.format(new Date(s.availableUntil.getTime() - 86_400_000)) : null;
+  if (status === "upcoming") return <Badge tone="amber">Starts {DAY.format(s.availableFrom!)}</Badge>;
+  if (status === "ended") return <Badge tone="zinc">Schedule ended {lastDay}</Badge>;
+  return <Badge tone="green">{lastDay ? `Scheduled · until ${lastDay}` : `Scheduled · since ${DAY.format(s.availableFrom!)}`}</Badge>;
 }
