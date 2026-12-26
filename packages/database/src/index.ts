@@ -52,4 +52,5 @@ export {
   VoucherRedemptionStatus,
   VoucherRedemptionSource,
   VoucherInventoryEventKind,
+  Currency,
 } from "./generated/prisma/client";

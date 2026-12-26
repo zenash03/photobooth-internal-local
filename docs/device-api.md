@@ -272,7 +272,8 @@ return `401 UNAUTHORIZED`.
 | Field | Required | Rules |
 | --- | --- | --- |
 | `reference` | yes | 8–64 chars. Booth idempotency key for this guest attempt. Same `reference` + same amount/details returns the existing payment. Same `reference` + different amount → `409 BAD_REQUEST`. New guest attempt → new `reference`. |
-| `amount` | yes | Integer IDR, 1,000–10,000,000 |
+| `amount` | yes | Integer IDR, 1,000–10,000,000. When Cloud pricing is configured this must equal `capturePrice + printPrice * printQuantity`. |
+| `printQuantity` | when priced | Whole copies, 0–50. Required after the photobox has Cloud pricing. |
 | `description` | no | max 100 |
 | `sessionId` | no | max 64 |
 | `frameName` | no | 1–100; shown in revenue |
@@ -350,6 +351,28 @@ The guest pressed "back" or the screen timed out. Returns the final payment. **I
 | 404 | `NOT_FOUND` | Payment id is not from this booth |
 
 Payments need the booth to be online; the offline lease covers vouchers only.
+
+## `GET /pricing`
+
+Authenticated with the device Bearer token. Organization and photobox come from the token.
+
+`200` →
+
+```json
+{
+  "capturePrice": 10000,
+  "printPrice": 5000,
+  "currency": "IDR",
+  "version": 1,
+  "updatedAt": "2026-12-26T10:00:00.000Z"
+}
+```
+
+| HTTP | `code` | Meaning |
+| --- | --- | --- |
+| 401 | `UNAUTHORIZED` / `DEVICE_UNBOUND` | Same as payments |
+| 404 | `PRICING_NOT_CONFIGURED` | This photobox has no Cloud pricing yet |
+| 429 | `RATE_LIMITED` | Wait for `Retry-After` |
 
 ## Guest photo upload (private digital delivery)
 

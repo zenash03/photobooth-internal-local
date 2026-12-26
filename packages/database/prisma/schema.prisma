@@ -88,6 +88,7 @@ model Organization {
   vouchers        Voucher[]
   voucherRedemptions VoucherRedemption[]
   voucherInventoryEvents VoucherInventoryEvent[]
+  pricing         PhotoboxPricing[]
 }
 
 enum OrganizationMemberRole {
@@ -214,6 +215,7 @@ model Photobox {
   vouchers      Voucher[]
   voucherRedemptions VoucherRedemption[]
   voucherInventoryEvents VoucherInventoryEvent[]
+  pricing       PhotoboxPricing?
 
   @@index([organizationId])
   @@index([lastSeenAt])
@@ -342,6 +344,12 @@ model Payment {
   description           String?
   frameName             String?
   amount                Int
+  /// Pricing snapshot at create time. Null on payments created before booth pricing existed.
+  capturePrice          Int?
+  printPrice            Int?
+  printQuantity         Int?
+  pricingCurrency       Currency?
+  pricingVersion        Int?
   mode                  PaymentMode
   environment           MidtransEnvironment
   /// Encrypted Midtrans server key snapshot at charge time (OWN mode). Never log/decrypt for clients.
@@ -584,6 +592,12 @@ model GuestSession {
   boothSessionId  String
   /// Optional Midtrans payment for this session. Same org + photobox required at write time.
   paymentId       String?             @unique @db.Uuid
+  /// Copied from the linked payment snapshot. Unchanged if booth pricing is later edited.
+  capturePrice    Int?
+  printPrice      Int?
+  printQuantity   Int?
+  totalAmount     Int?
+  pricingCurrency Currency?
   customerEmail   String?
   status          GuestSessionStatus  @default(OPEN)
   deliveryStatus  GuestDeliveryStatus @default(PENDING)
@@ -855,4 +869,26 @@ model VoucherInventoryEvent {
 
   @@index([photoboxId, createdAt, id])
   @@index([voucherId, createdAt])
+}
+
+enum Currency {
+  IDR
+}
+
+/// One active price list per photobox. Amounts are whole rupiah.
+model PhotoboxPricing {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  photoboxId     String   @unique @db.Uuid
+  capturePrice   Int
+  printPrice     Int
+  currency       Currency @default(IDR)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox     Photobox     @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
 }

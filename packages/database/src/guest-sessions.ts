@@ -160,7 +160,16 @@ export async function attachGuestSessionPayment(input: AttachGuestSessionPayment
 
   const payment = await db.payment.findUnique({
     where: { id: input.paymentId },
-    select: { id: true, organizationId: true, photoboxId: true },
+    select: {
+      id: true,
+      organizationId: true,
+      photoboxId: true,
+      amount: true,
+      capturePrice: true,
+      printPrice: true,
+      printQuantity: true,
+      pricingCurrency: true,
+    },
   });
   if (!payment) throw new GuestSessionError("Payment not found");
   if (payment.organizationId !== session.organizationId || payment.photoboxId !== session.photoboxId) {
@@ -169,7 +178,18 @@ export async function attachGuestSessionPayment(input: AttachGuestSessionPayment
 
   return db.guestSession.update({
     where: { id: session.id },
-    data: { paymentId: payment.id },
+    data: {
+      paymentId: payment.id,
+      ...(payment.capturePrice != null
+        ? {
+            capturePrice: payment.capturePrice,
+            printPrice: payment.printPrice,
+            printQuantity: payment.printQuantity,
+            totalAmount: payment.amount,
+            pricingCurrency: payment.pricingCurrency,
+          }
+        : {}),
+    },
   });
 }
 

@@ -40,6 +40,7 @@ export const DEVICE_ERROR_CODES = [
   "VOUCHER_DISABLED",
   "VOUCHER_ALREADY_REDEEMED",
   "VOUCHER_CONFLICT", // another event already redeemed this voucher
+  "PRICING_NOT_CONFIGURED",
 ] as const;
 export type DeviceErrorCode = (typeof DEVICE_ERROR_CODES)[number];
 
@@ -213,6 +214,8 @@ export const createPaymentRequestSchema = z.object({
   reference: z.string().min(8).max(64),
   /** Whole rupiah. */
   amount: z.number().int().min(MIN_PAYMENT_IDR).max(MAX_PAYMENT_IDR),
+  /** Print copies. Required when the photobox has Cloud pricing; Cloud computes the charge. */
+  printQuantity: z.number().int().min(0).max(50).optional(),
   /** What the guest pays for, e.g. the package name. Shown in reports. */
   description: z.string().max(100).optional(),
   sessionId: z.string().max(64).optional(),
@@ -246,6 +249,27 @@ export type PaymentView = {
   qrImageUrl: string | null;
   expiresAt: string | null;
   paidAt: string | null;
+  /** Present when Cloud priced this payment from photobox configuration. */
+  pricing: {
+    capturePrice: number;
+    printPrice: number;
+    printQuantity: number;
+    totalAmount: number;
+    currency: "IDR";
+    version: number | null;
+  } | null;
+};
+
+// ---------------------------------------------------------------------------
+// GET /api/device/v1/pricing   (Authorization: Bearer <deviceToken>)
+// ---------------------------------------------------------------------------
+
+export type DevicePricingView = {
+  capturePrice: number;
+  printPrice: number;
+  currency: "IDR";
+  version: number;
+  updatedAt: string;
 };
 
 // ---------------------------------------------------------------------------

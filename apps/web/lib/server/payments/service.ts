@@ -32,6 +32,7 @@ import {
   type ChargeFailureKind,
 } from "./payment-retry";
 import { mapMidtransStatus, nextStatus, type PaymentStatusName } from "./status-rules";
+import { resolvePaymentPricing } from "@/lib/server/pricing/service";
 
 export { PaymentConflictError };
 
@@ -48,6 +49,17 @@ export function toView(p: Payment): PaymentView {
     qrImageUrl: p.qrImageUrl,
     expiresAt: p.expiresAt?.toISOString() ?? null,
     paidAt: p.paidAt?.toISOString() ?? null,
+    pricing:
+      p.capturePrice != null && p.printPrice != null && p.printQuantity != null && p.pricingCurrency
+        ? {
+            capturePrice: p.capturePrice,
+            printPrice: p.printPrice,
+            printQuantity: p.printQuantity,
+            totalAmount: p.amount,
+            currency: p.pricingCurrency,
+            version: p.pricingVersion,
+          }
+        : null,
   };
 }
 
@@ -381,11 +393,13 @@ export async function createPayment(
   port: PaymentMidtransPort = defaultPort,
 ): Promise<Payment> {
   const db = getPrisma();
-  const fingerprint = paymentRequestFingerprint(input);
+  const resolved = await resolvePaymentPricing(device, input);
+  const pricedInput = { ...input, amount: resolved.amount };
+  const fingerprint = paymentRequestFingerprint(pricedInput);
   const existing = await db.payment.findUnique({
     where: { photoboxId_clientReference: { photoboxId: device.id, clientReference: input.reference } },
   });
-  if (existing) return resolveExisting(existing, input, fingerprint, port);
+  if (existing) return resolveExisting(existing, pricedInput, fingerprint, port);
 
   const creds = port.credentialsFor(device.organization);
   const orderId = port.newOrderId();
@@ -402,7 +416,12 @@ export async function createPayment(
         sessionId: input.sessionId ?? null,
         frameName: input.frameName ?? null,
         description: input.description ?? null,
-        amount: input.amount,
+        amount: resolved.amount,
+        capturePrice: resolved.snapshot?.capturePrice ?? null,
+        printPrice: resolved.snapshot?.printPrice ?? null,
+        printQuantity: resolved.snapshot?.printQuantity ?? null,
+        pricingCurrency: resolved.snapshot?.currency ?? null,
+        pricingVersion: resolved.snapshot?.version ?? null,
         mode: device.organization.paymentMode,
         environment: creds.environment,
         midtransServerKeyEnc:
@@ -419,13 +438,13 @@ export async function createPayment(
       const winner = await db.payment.findUniqueOrThrow({
         where: { photoboxId_clientReference: { photoboxId: device.id, clientReference: input.reference } },
       });
-      return resolveExisting(winner, input, fingerprint, port);
+      return resolveExisting(winner, pricedInput, fingerprint, port);
     }
     throw err;
   }
 
   await recordOrderAttempt(payment.id, orderId, creds.environment);
-  return chargePayment(payment, input, port.credentialsForPayment(payment), port);
+  return chargePayment(payment, pricedInput, port.credentialsForPayment(payment), port);
 }
 
 /** Apply a transaction status that came from Midtrans's own API (never from an unverified body). */

@@ -6,6 +6,8 @@ import { NotificationList } from "@/components/notifications";
 import { HardwareState, PaperBar, TopFrames } from "@/components/photobox";
 import { Card, CardTitle, Stat } from "@/components/ui";
 import { PhotoboxDetailsForm } from "@/features/photoboxes/PhotoboxDetailsForm";
+import { PhotoboxPricingForm } from "@/features/photoboxes/PhotoboxPricingForm";
+import { getPhotoboxPricing } from "@/lib/server/pricing/service";
 import { formatIdr } from "@/lib/format";
 import { asHealth } from "@/lib/server/device-status";
 import { currentIssues } from "@/lib/server/monitoring/rules";
@@ -32,7 +34,7 @@ export default async function PhotoboxOverview({ params }: { params: Promise<{ s
   const todayStart = startOfTodayWib(now);
   const last30 = resolvePeriod("30d", now);
 
-  const [paidToday, paidMonth, revenue30, activity, printsToday, frames, events] = await Promise.all([
+  const [paidToday, paidMonth, revenue30, activity, printsToday, frames, events, pricing] = await Promise.all([
     paymentTotals(where, resolvePeriod("today", now)),
     paymentTotals(where, resolvePeriod("month", now)),
     dailyRevenue(where, last30),
@@ -40,6 +42,7 @@ export default async function PhotoboxOverview({ params }: { params: Promise<{ s
     printTotals(where, todayStart),
     topFrames(where, last30.from, undefined, 5),
     listNotifications(ctx, { photoboxId: box.id, take: 6 }),
+    getPhotoboxPricing(ctx.tenant.id, box.id),
   ]);
   const health = asHealth(box.lastHealth);
   const issues = currentIssues(health);
@@ -122,6 +125,30 @@ export default async function PhotoboxOverview({ params }: { params: Promise<{ s
           <NotificationList items={events} base={base} showPhotobox={false} />
         </Card>
       </div>
+
+      <Card className="mt-6">
+        <CardTitle>Pricing</CardTitle>
+        {canManage(ctx.role) ? (
+          <PhotoboxPricingForm
+            slug={slug}
+            id={box.id}
+            capturePrice={pricing?.capturePrice ?? null}
+            printPrice={pricing?.printPrice ?? null}
+          />
+        ) : (
+          <dl className="grid gap-4 md:grid-cols-2">
+            <div>
+              <dt className="text-sm text-muted">Capture fee</dt>
+              <dd className="mt-1 text-lg font-semibold text-ink">{pricing ? formatIdr(pricing.capturePrice) : "Not configured"}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted">Print fee per copy</dt>
+              <dd className="mt-1 text-lg font-semibold text-ink">{pricing ? formatIdr(pricing.printPrice) : "Not configured"}</dd>
+            </div>
+            <p className="text-sm text-muted md:col-span-2">Currency: IDR. Total = capture fee + (print fee × copies).</p>
+          </dl>
+        )}
+      </Card>
 
       {canManage(ctx.role) ? (
         <Card className="mt-6">

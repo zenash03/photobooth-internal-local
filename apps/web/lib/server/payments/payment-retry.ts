@@ -124,11 +124,15 @@ export function chargeLockUntil(now = new Date(), ttlMs = CHARGE_LOCK_MS): Date 
  * Deterministic fingerprint of immutable create-payment fields.
  * Same reference + same fingerprint → idempotent resume. Different fingerprint → conflict.
  */
-export function paymentRequestFingerprint(input: Pick<CreatePaymentRequest, "amount" | "description" | "sessionId" | "frameName">): string {
+export function paymentRequestFingerprint(
+  input: Pick<CreatePaymentRequest, "amount" | "description" | "sessionId" | "frameName" | "printQuantity">,
+): string {
   const desc = input.description ?? "";
   const session = input.sessionId ?? "";
   const frame = input.frameName ?? "";
-  return createHash("sha256").update(`v1|${input.amount}|${desc}|${session}|${frame}`).digest("hex");
+  const base = `v1|${input.amount}|${desc}|${session}|${frame}`;
+  const payload = input.printQuantity === undefined ? base : `${base}|${input.printQuantity}`;
+  return createHash("sha256").update(payload).digest("hex");
 }
 
 export type ApplyStatusDecision = {

@@ -5,6 +5,7 @@ import { licenseState } from "@/lib/server/licenses";
 import { describeMidtransFailure, MidtransError, PaymentNotConfiguredError, PaymentQrUnavailableError } from "./midtrans";
 import { PaymentConflictError } from "./payment-retry";
 import { classifyPhotoboxForPayments } from "./device-payment-auth";
+import { PricingError } from "@/lib/server/pricing/errors";
 
 /** Authenticated, bound device with its organization, or an error Response. */
 export async function deviceWithOrg(request: Request) {
@@ -25,6 +26,9 @@ export function licenseBlock(license: Parameters<typeof licenseState>[0]): Respo
 }
 
 export function paymentError(err: unknown): Response {
+  if (err instanceof PricingError) {
+    return deviceError(err.status, err.code, err.message);
+  }
   if (err instanceof PaymentConflictError) {
     return deviceError(409, "BAD_REQUEST", err.message);
   }
