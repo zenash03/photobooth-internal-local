@@ -54,6 +54,7 @@ async function PhotoboxShell({ children, params }: { children: ReactNode; params
         <TabLink href={`${base}/monitoring`}>Monitoring</TabLink>
         <TabLink href={`${base}/revenue`}>Revenue</TabLink>
         <TabLink href={`${base}/prints`}>Prints &amp; frames</TabLink>
+        <TabLink href={`${base}/vouchers`}>Vouchers</TabLink>
         <TabLink href={`${base}/logs`}>Logs</TabLink>
       </nav>
       {children}

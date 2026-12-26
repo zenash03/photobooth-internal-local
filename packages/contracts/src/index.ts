@@ -34,6 +34,12 @@ export const DEVICE_ERROR_CODES = [
   "UPLOAD_EXPIRED", // upload authorization or signed URL window elapsed
   "UPLOAD_VERIFICATION_FAILED", // object missing, size/type/checksum mismatch
   "STORAGE_UNAVAILABLE", // private object store misconfigured or unreachable
+  "VOUCHER_NOT_FOUND",
+  "VOUCHER_WRONG_PHOTOBOX", // code exists but is assigned to another booth
+  "VOUCHER_EXPIRED",
+  "VOUCHER_DISABLED",
+  "VOUCHER_ALREADY_REDEEMED",
+  "VOUCHER_CONFLICT", // another event already redeemed this voucher
 ] as const;
 export type DeviceErrorCode = (typeof DEVICE_ERROR_CODES)[number];
 
@@ -372,6 +378,74 @@ export type GuestUploadCompleteView = {
   uploadId: string;
   photo: SessionPhotoView;
   session: GuestSessionView;
+};
+
+// ---------------------------------------------------------------------------
+// Vouchers (per photobox). Organization and photobox come from the device token.
+//   GET  /api/device/v1/vouchers
+//   GET  /api/device/v1/vouchers/changes
+//   POST /api/device/v1/vouchers/redemptions
+//   GET  /api/device/v1/vouchers/redemptions/{eventId}
+// ---------------------------------------------------------------------------
+
+export const VOUCHER_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const VOUCHER_LENGTH = 6;
+export const MAX_VOUCHER_SYNC_PAGE = 200;
+
+export const voucherSyncQuerySchema = z.object({
+  cursor: z.string().min(1).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_VOUCHER_SYNC_PAGE).optional(),
+});
+export type VoucherSyncQuery = z.infer<typeof voucherSyncQuerySchema>;
+
+export const voucherRedemptionRequestSchema = z.object({
+  /** Stable UUID generated on the booth. Resending the same id is idempotent. */
+  eventId: z.string().uuid(),
+  code: z.string().min(VOUCHER_LENGTH).max(32),
+  redeemedAt: z.iso.datetime({ offset: true }),
+  /** Booth session id, if the guest session already exists locally. */
+  guestSessionId: z.string().min(1).max(64).optional(),
+  source: z.enum(["ONLINE", "OFFLINE"]).optional(),
+});
+export type VoucherRedemptionRequest = z.infer<typeof voucherRedemptionRequestSchema>;
+
+export type DeviceVoucherView = {
+  id: string;
+  code: string;
+  status: "UNUSED" | "REDEEMED" | "EXPIRED" | "DISABLED";
+  expiresAt: string;
+  updatedAt: string;
+  version: number;
+  photoboxId: string;
+  batchId: string | null;
+};
+
+export type DeviceVoucherInventoryResponse = {
+  serverTime: string;
+  vouchers: DeviceVoucherView[];
+  nextCursor: string | null;
+};
+
+export type DeviceVoucherChange = {
+  kind: "UPSERT" | "REMOVE";
+  voucherId: string;
+  voucher: DeviceVoucherView | null;
+};
+
+export type DeviceVoucherChangesResponse = {
+  serverTime: string;
+  changes: DeviceVoucherChange[];
+  nextCursor: string | null;
+};
+
+export type DeviceVoucherRedemptionView = {
+  eventId: string;
+  voucherId: string;
+  status: "PENDING_SYNC" | "CONFIRMED" | "CONFLICT" | "REJECTED";
+  source: "ONLINE" | "OFFLINE";
+  redeemedAt: string;
+  confirmedAt: string | null;
+  conflictReason: string | null;
 };
 
 export * from "./frames";

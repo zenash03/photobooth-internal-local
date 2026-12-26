@@ -531,3 +531,88 @@ Email delivery of gallery links is **not** part of this device API yet. When Clo
 delivery grant, customers open `GET /d/{token}` (no login). That public gallery and its
 `/api/d/{token}/photos/{photoId}` download redirects are documented for operators in Cloud;
 Booth does not call them.
+
+## Vouchers
+
+Cloud is the source of truth. Each voucher belongs to **one** photobox. Organization and photobox come from the device token; do not send `organizationId` or `photoboxId`. A bound license is required (`401 DEVICE_UNBOUND` otherwise).
+
+Print events stay on `POST /logs`. Redeeming a voucher is not a print.
+
+### `GET /vouchers`
+
+Assigned inventory for this booth. Query: `cursor`, `limit` (max 200).
+
+```json
+{
+  "serverTime": "2026-12-26T09:00:00.000Z",
+  "vouchers": [
+    {
+      "id": "uuid",
+      "code": "ABC234",
+      "status": "UNUSED",
+      "expiresAt": "2026-12-31T16:59:59.000Z",
+      "updatedAt": "2026-12-26T09:00:00.000Z",
+      "version": 1,
+      "photoboxId": "uuid",
+      "batchId": null
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+### `GET /vouchers/changes`
+
+Incremental inventory. First sync can use `GET /vouchers`; later polls send the last `nextCursor`.
+
+```json
+{
+  "serverTime": "2026-12-26T09:00:00.000Z",
+  "changes": [
+    { "kind": "UPSERT", "voucherId": "uuid", "voucher": { "id": "uuid", "code": "ABC234", "status": "UNUSED", "expiresAt": "2026-12-31T16:59:59.000Z", "updatedAt": "2026-12-26T09:00:00.000Z", "version": 1, "photoboxId": "uuid", "batchId": null } },
+    { "kind": "REMOVE", "voucherId": "uuid", "voucher": null }
+  ],
+  "nextCursor": null
+}
+```
+
+### `POST /vouchers/redemptions`
+
+```json
+{
+  "eventId": "booth-generated-uuid",
+  "code": "ABC234",
+  "redeemedAt": "2026-12-26T09:00:00.000Z",
+  "guestSessionId": "booth-session-id",
+  "source": "OFFLINE"
+}
+```
+
+`eventId` is stable and idempotent. `source` defaults to `ONLINE`. Offline events stay distinct until Cloud confirms or records a conflict.
+
+`201` →
+
+```json
+{
+  "eventId": "booth-generated-uuid",
+  "voucherId": "uuid",
+  "status": "CONFIRMED",
+  "source": "OFFLINE",
+  "redeemedAt": "2026-12-26T09:00:00.000Z",
+  "confirmedAt": "2026-12-26T09:00:01.000Z",
+  "conflictReason": null
+}
+```
+
+### `GET /vouchers/redemptions/{eventId}`
+
+Returns the stored synchronization result for this booth.
+
+| HTTP | `code` | Meaning |
+| --- | --- | --- |
+| 401 | `UNAUTHORIZED` / `DEVICE_UNBOUND` | Same as payments |
+| 404 | `VOUCHER_NOT_FOUND` / `NOT_FOUND` | Unknown code or event |
+| 409 | `VOUCHER_WRONG_PHOTOBOX` | Code belongs to another booth |
+| 409 | `VOUCHER_EXPIRED` / `VOUCHER_DISABLED` | Cannot redeem |
+| 409 | `VOUCHER_CONFLICT` | Another event already redeemed it |
+| 429 | `RATE_LIMITED` | Wait for `Retry-After` |

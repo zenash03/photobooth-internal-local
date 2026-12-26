@@ -85,6 +85,9 @@ model Organization {
   frameAudience   FrameAudienceOrganization[]
   frameDesigns    FrameDesign[]
   designAssets    DesignAsset[]
+  vouchers        Voucher[]
+  voucherRedemptions VoucherRedemption[]
+  voucherInventoryEvents VoucherInventoryEvent[]
 }
 
 enum OrganizationMemberRole {
@@ -208,6 +211,9 @@ model Photobox {
   logs          DeviceLog[]
   payments      Payment[]
   guestSessions GuestSession[]
+  vouchers      Voucher[]
+  voucherRedemptions VoucherRedemption[]
+  voucherInventoryEvents VoucherInventoryEvent[]
 
   @@index([organizationId])
   @@index([lastSeenAt])
@@ -601,6 +607,7 @@ model GuestSession {
   deliveryGrants       DeliveryGrant[]
   uploadAuthorizations GuestUploadAuthorization[]
   galleryEmailDelivery GalleryEmailDelivery?
+  voucherRedemptions   VoucherRedemption[]
 
   @@unique([photoboxId, boothSessionId])
   @@index([organizationId, createdAt])
@@ -734,4 +741,118 @@ model GuestUploadAuthorization {
   @@index([photoboxId, createdAt])
   @@index([status, expiresAt])
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Cloud vouchers (per photobox; Cloud is authoritative)
+// ---------------------------------------------------------------------------
+
+enum VoucherStatus {
+  UNUSED
+  REDEEMED
+  EXPIRED
+  DISABLED
+}
+
+enum VoucherRedemptionStatus {
+  /// Booth reported an offline (or in-flight) redemption; Cloud has not confirmed it yet.
+  PENDING_SYNC
+  CONFIRMED
+  CONFLICT
+  REJECTED
+}
+
+enum VoucherRedemptionSource {
+  ONLINE
+  OFFLINE
+}
+
+enum VoucherInventoryEventKind {
+  UPSERT
+  REMOVE
+}
+
+/// One prepaid code assigned to exactly one photobox. Codes are hashed and AES-GCM sealed.
+model Voucher {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  photoboxId     String        @db.Uuid
+  /// SHA-256 of the normalized voucher code. The plaintext is never stored.
+  codeHash       String        @unique
+  /// Last two characters of the code, safe to show in lists.
+  codeHint       String
+  /// AES-256-GCM sealed plaintext, used for admin display and device inventory sync.
+  codeEnc        String
+  status         VoucherStatus @default(UNUSED)
+  batchId        String?
+  metadata       Json?
+  expiresAt      DateTime
+  redeemedAt     DateTime?
+  disabledAt     DateTime?
+  /// Bumped on every Cloud-side change so booths can reason about freshness.
+  version        Int           @default(1)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox     Photobox             @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+  redemptions  VoucherRedemption[]
+  inventoryEvents VoucherInventoryEvent[]
+
+  @@index([organizationId, photoboxId, status])
+  @@index([photoboxId, updatedAt])
+  @@index([organizationId, createdAt])
+  @@index([status, expiresAt])
+  @@index([batchId])
+}
+
+/// Append-only redemption attempt. Confirmed rows are never overwritten.
+model VoucherRedemption {
+  id               String                   @id @default(uuid()) @db.Uuid
+  voucherId        String                   @db.Uuid
+  organizationId   String                   @db.Uuid
+  photoboxId       String                   @db.Uuid
+  /// Authenticated device (Photobox) that submitted the event.
+  deviceId         String                   @db.Uuid
+  guestSessionId   String?                  @db.Uuid
+  /// Booth-generated session id when the Cloud GuestSession row is not available yet.
+  boothSessionId   String?
+  /// Stable client-generated event id. Duplicate submissions are idempotent.
+  eventId          String
+  source           VoucherRedemptionSource  @default(ONLINE)
+  status           VoucherRedemptionStatus  @default(PENDING_SYNC)
+  redeemedAt       DateTime
+  receivedAt       DateTime                 @default(now())
+  confirmedAt      DateTime?
+  conflictReason   String?
+  createdAt        DateTime                 @default(now())
+
+  voucher      Voucher       @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox     Photobox      @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
+
+  @@unique([photoboxId, eventId])
+  @@unique([eventId])
+  @@index([voucherId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([photoboxId, status])
+  @@index([status, receivedAt])
+}
+
+/// Per-photobox inventory change log so booths can sync incrementally.
+model VoucherInventoryEvent {
+  id         String                     @id @default(uuid()) @db.Uuid
+  organizationId String                 @db.Uuid
+  photoboxId String                     @db.Uuid
+  voucherId  String                     @db.Uuid
+  kind       VoucherInventoryEventKind
+  createdAt  DateTime                   @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  photobox     Photobox     @relation(fields: [photoboxId], references: [id], onDelete: Cascade)
+  voucher      Voucher      @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+
+  @@index([photoboxId, createdAt, id])
+  @@index([voucherId, createdAt])
 }

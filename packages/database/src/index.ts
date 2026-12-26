@@ -48,4 +48,8 @@ export {
   FrameAudience,
   FrameFormat,
   SessionPhotoKind,
+  VoucherStatus,
+  VoucherRedemptionStatus,
+  VoucherRedemptionSource,
+  VoucherInventoryEventKind,
 } from "./generated/prisma/client";

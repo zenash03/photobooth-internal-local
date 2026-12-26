@@ -7,6 +7,7 @@ export type RateLimitBucket =
   | "device-heartbeat"
   | "device-logs"
   | "device-upload"
+  | "device-voucher"
   | "midtrans-webhook";
 
 export type RateLimitPolicy = {
@@ -30,5 +31,6 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitBucket, RateLimitPolicy> = {
   "device-logs": { limit: 120, windowSec: 60 },
   // Authorize + complete per photo; allow bursts of multi-shot sessions.
   "device-upload": { limit: 60, windowSec: 60 },
+  "device-voucher": { limit: 60, windowSec: 60 },
   "midtrans-webhook": { limit: 120, windowSec: 60 },
 };
