@@ -381,6 +381,12 @@ export type GuestSessionView = {
   photos: SessionPhotoView[];
   /** Non-expired AUTHORIZED uploads still awaiting complete. */
   pendingUploads: number;
+  /**
+   * Customer gallery URL when Cloud can form one from an active delivery grant.
+   * Returned on session completion (and rarely on recovery). Never invent on the booth.
+   * Omit or null when unavailable. Do not log.
+   */
+  galleryUrl?: string | null;
 };
 
 export type GuestUploadAuthorizationView = {

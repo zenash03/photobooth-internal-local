@@ -23,7 +23,14 @@ import type {
 import { StorageNotFoundError } from "@memori-abadi/storage";
 import { GALLERY_SIGNED_URL_TTL_SECONDS, GALLERY_UNAVAILABLE_MESSAGE } from "./constants";
 import { GalleryUnavailableError } from "./errors";
-import { assertGalleryAccess, resolveGallery, resolveGalleryPhotoDownload } from "./service";
+import {
+  assertGalleryAccess,
+  resolveGallery,
+  resolveGalleryArchive,
+  resolveGalleryPhotoDownload,
+  resolveGalleryPhotoStream,
+} from "./service";
+import { buildStoreZip, crc32 } from "./zip";
 
 const prisma = getPrisma();
 const orgIds: string[] = [];
@@ -225,8 +232,11 @@ describe("public gallery service", () => {
     assert.equal(gallery.photos.length, 2);
     assert.equal(gallery.originalCount, 1);
     assert.equal(gallery.framedCount, 1);
+    assert.ok(gallery.createdAt);
+    assert.ok(gallery.archivePath.includes("/archive"));
     assert.ok(gallery.photos.every((p) => p.viewUrl.startsWith("https://storage.test/download/")));
     assert.ok(gallery.photos.every((p) => p.downloadPath.includes("/api/d/")));
+    assert.ok(gallery.photos.every((p) => p.mediaPath.endsWith("/media")));
     assert.equal(storage.lastDownload?.expiresInSeconds, GALLERY_SIGNED_URL_TTL_SECONDS);
     // Public view fields must not surface internal identifiers as first-class data.
     assert.equal("organizationId" in gallery, false);
@@ -374,5 +384,40 @@ describe("public gallery service", () => {
         ),
       GalleryUnavailableError,
     );
+  });
+
+  it("streams a photo and builds a zip archive without exposing object keys", async () => {
+    const storage = new MemoryObjectStorage();
+    const { session } = await readySession("Zip");
+    const { rawToken } = await issueDeliveryGrant({ guestSessionId: session.id });
+    for (const photo of await prisma.sessionPhoto.findMany({ where: { guestSessionId: session.id } })) {
+      await storage.putObject({
+        key: photo.objectKey,
+        body: Buffer.from(`body-${photo.kind}-${photo.sequence}`),
+        contentType: photo.contentType,
+      });
+    }
+
+    const photos = await prisma.sessionPhoto.findMany({ where: { guestSessionId: session.id } });
+    const first = photos[0]!;
+    const stream = await resolveGalleryPhotoStream(rawToken, first.id, "inline", { storage });
+    assert.equal(stream.contentType, first.contentType);
+    assert.equal(stream.disposition, "inline");
+    assert.equal("objectKey" in stream, false);
+
+    const archive = await resolveGalleryArchive(rawToken, { storage });
+    assert.ok(archive.zip.byteLength > 64);
+    assert.equal(archive.filename, "memori-abadi-photos.zip");
+    // ZIP local file header signature
+    assert.equal(archive.zip.readUInt32LE(0), 0x04034b50);
+  });
+});
+
+describe("store zip", () => {
+  it("embeds uncompressed payloads with a valid CRC", async () => {
+    const payload = Buffer.from("hello-gallery");
+    const zip = await buildStoreZip([{ filename: "a.jpg", body: payload }]);
+    assert.equal(zip.readUInt32LE(0), 0x04034b50);
+    assert.equal(crc32(payload), zip.readUInt32LE(14));
   });
 });

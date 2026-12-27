@@ -268,10 +268,13 @@ export async function processGalleryEmailDelivery(
     galleryUrl = galleryUrlForToken(rawToken, deps?.env ?? process.env);
   } catch (err) {
     await markFailed(db, deliveryId, now, err instanceof Error ? err.message : "token decrypt failed");
-    await db.guestSession.update({
-      where: { id: session.id },
-      data: { deliveryStatus: "FAILED" },
-    });
+    // Token decrypt failure is an outbox problem; keep session READY so an active grant still works.
+    if (session.deliveryStatus === "PENDING") {
+      await db.guestSession.update({
+        where: { id: session.id },
+        data: { deliveryStatus: "READY" },
+      });
+    }
     return { outcome: "failed", deliveryId };
   }
 
@@ -311,16 +314,19 @@ export async function processGalleryEmailDelivery(
       data: {
         status: "FAILED",
         attemptCount,
-        rawTokenEnc: null,
+        // Keep encrypted token so the grant URL remains recoverable for QR / resend.
         processingUntil: null,
         lastError: redactError(result.error),
         nextAttemptAt: now,
       },
     });
-    await db.guestSession.update({
-      where: { id: session.id },
-      data: { deliveryStatus: "FAILED" },
-    });
+    // Do not mark the session FAILED — email is best-effort; gallery grant stays usable (READY).
+    if (session.deliveryStatus === "PENDING") {
+      await db.guestSession.update({
+        where: { id: session.id },
+        data: { deliveryStatus: "READY" },
+      });
+    }
     return { outcome: "failed", deliveryId };
   }
 
@@ -355,6 +361,163 @@ async function markFailed(
       nextAttemptAt: now,
     },
   });
+}
+
+export type FinalizeSessionDeliveryResult = {
+  galleryUrl: string | null;
+  email: EnqueueGalleryEmailResult;
+};
+
+/**
+ * Ensure a delivery grant exists (for gallery QR even without email), mark READY,
+ * then enqueue/send email when a customer email is present.
+ * Returns galleryUrl when PUBLIC_BASE_URL and SECRETS_KEY allow forming one. Never throws.
+ */
+export async function finalizeSessionDelivery(
+  guestSessionId: string,
+  deps?: GalleryEmailDeps,
+): Promise<FinalizeSessionDeliveryResult> {
+  const emptyEmail: EnqueueGalleryEmailResult = {
+    outcome: "skipped",
+    deliveryId: null,
+    reason: "not_attempted",
+  };
+  try {
+    const galleryUrl = await ensureGalleryGrantUrl(guestSessionId, deps);
+    const email = await scheduleGalleryEmailAfterCompletion(guestSessionId, deps);
+    // Re-resolve URL after email path (may have issued/rotated a grant with encrypted token).
+    const refreshed = galleryUrl ?? (await ensureGalleryGrantUrl(guestSessionId, deps));
+    return { galleryUrl: refreshed, email };
+  } catch (err) {
+    console.error(
+      "[gallery-email] finalize failed",
+      err instanceof Error ? err.message : "unknown",
+    );
+    return { galleryUrl: null, email: emptyEmail };
+  }
+}
+
+/**
+ * Issue or recover an active delivery grant and return the customer gallery URL.
+ * Works without customer email (booth QR). Requires PUBLIC_BASE_URL + SECRETS_KEY.
+ */
+export async function ensureGalleryGrantUrl(
+  guestSessionId: string,
+  deps?: GalleryEmailDeps,
+): Promise<string | null> {
+  const db = getPrisma();
+  const now = nowOf(deps);
+
+  const session = await db.guestSession.findUnique({
+    where: { id: guestSessionId },
+    include: {
+      photos: { select: { id: true } },
+      galleryEmailDelivery: true,
+    },
+  });
+  if (!session || session.status !== "COMPLETED") return null;
+  if (session.photos.length === 0) return null;
+  if (session.expiresAt.getTime() <= now.getTime()) return null;
+
+  let baseUrl: string;
+  try {
+    baseUrl = publicAppBaseUrl(deps?.env ?? process.env);
+  } catch {
+    console.error("[gallery-email] PUBLIC_BASE_URL missing; cannot form gallery URL");
+    return null;
+  }
+
+  let key: Buffer;
+  try {
+    key = secretsKeyOf(deps);
+  } catch {
+    console.error("[gallery-email] SECRETS_KEY missing; cannot issue gallery grant");
+    return null;
+  }
+
+  const existing = session.galleryEmailDelivery;
+  const activeGrant = await db.deliveryGrant.findFirst({
+    where: {
+      guestSessionId: session.id,
+      revokedAt: null,
+      expiresAt: { gt: now },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  let rawToken: string | null = null;
+
+  if (existing?.rawTokenEnc) {
+    try {
+      rawToken = decryptSecret(existing.rawTokenEnc, key);
+    } catch {
+      rawToken = null;
+    }
+  }
+
+  if (!rawToken) {
+    if (existing?.status === "ACCEPTED" && activeGrant) {
+      // Email already delivered; do not rotate (would invalidate the mailed link).
+      // Booth should have persisted galleryUrl from the first completion response.
+      return null;
+    }
+    const issued = await issueDeliveryGrant({
+      guestSessionId: session.id,
+      rotate: Boolean(activeGrant),
+      now,
+    });
+    rawToken = issued.rawToken;
+
+    // Persist encrypted token on a pending outbox row when email exists so completion
+    // retries and email send can reuse the same grant URL.
+    const email = normalizeEmail(session.customerEmail);
+    if (email && (!existing || existing.status === "CANCELLED" || existing.status === "FAILED")) {
+      const rawTokenEnc = encryptSecret(rawToken, key);
+      if (existing && (existing.status === "CANCELLED" || existing.status === "FAILED")) {
+        await db.galleryEmailDelivery.update({
+          where: { id: existing.id },
+          data: {
+            deliveryGrantId: issued.grant.id,
+            recipientEmail: email,
+            rawTokenEnc,
+            status: "PENDING",
+            attemptCount: 0,
+            maxAttempts: MAX_ATTEMPTS,
+            nextAttemptAt: now,
+            lastAttemptAt: null,
+            lastError: null,
+            providerMessageId: null,
+            acceptedAt: null,
+            processingUntil: null,
+          },
+        });
+      } else if (!existing) {
+        await db.galleryEmailDelivery.create({
+          data: {
+            id: randomUUID(),
+            guestSessionId: session.id,
+            organizationId: session.organizationId,
+            deliveryGrantId: issued.grant.id,
+            recipientEmail: email,
+            rawTokenEnc,
+            status: "PENDING",
+            maxAttempts: MAX_ATTEMPTS,
+            nextAttemptAt: now,
+          },
+        });
+      }
+    }
+  }
+
+  if (session.deliveryStatus === "PENDING" || session.deliveryStatus === "FAILED") {
+    await db.guestSession.update({
+      where: { id: session.id },
+      data: { deliveryStatus: "READY" },
+    });
+  }
+
+  void baseUrl;
+  return galleryUrlForToken(rawToken, deps?.env ?? process.env);
 }
 
 /**

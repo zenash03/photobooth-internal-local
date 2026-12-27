@@ -13,6 +13,7 @@ import type { MailMessage, MailResult } from "@/lib/server/mail";
 import { galleryUrlForToken, publicAppBaseUrl } from "./public-url";
 import {
   enqueueGalleryEmailDelivery,
+  finalizeSessionDelivery,
   processDueGalleryEmails,
   processGalleryEmailDelivery,
   requestGalleryEmailResend,
@@ -136,6 +137,24 @@ describe("buildGalleryDeliveryEmail", () => {
   });
 });
 
+describe("finalizeSessionDelivery", () => {
+  it("returns a gallery URL even when customer email is missing", async () => {
+    const { session } = await completedSession({ email: null });
+    const deps = {
+      secretsKey: secretsKey(),
+      env: testEnv(),
+      send: mockMail(async () => ({ ok: true, providerMessageId: "x" })).send,
+    };
+    const result = await finalizeSessionDelivery(session.id, deps);
+    assert.ok(result.galleryUrl);
+    assert.match(result.galleryUrl!, /^https:\/\/photos\.example\.test\/d\//);
+    assert.equal(
+      (await prisma.guestSession.findUniqueOrThrow({ where: { id: session.id } })).deliveryStatus,
+      "READY",
+    );
+  });
+});
+
 describe("gallery email delivery", () => {
   it("sends a gallery email on successful enqueue and clears sealed tokens", async () => {
     const { session } = await completedSession({});
@@ -237,10 +256,11 @@ describe("gallery email delivery", () => {
 
     const failed = await prisma.galleryEmailDelivery.findUniqueOrThrow({ where: { id: enqueued.deliveryId! } });
     assert.equal(failed.status, "FAILED");
-    assert.equal(failed.rawTokenEnc, null);
+    // Token kept for gallery QR / resend; session stays READY so gallery is not blocked by email failure.
+    assert.ok(failed.rawTokenEnc);
     assert.equal(
       (await prisma.guestSession.findUniqueOrThrow({ where: { id: session.id } })).deliveryStatus,
-      "FAILED",
+      "READY",
     );
 
     // Interrupted lease recovery via sweep.

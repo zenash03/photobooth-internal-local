@@ -33,7 +33,7 @@ import {
   StorageValidationError,
   type ObjectStorage,
 } from "@memori-abadi/storage";
-import { scheduleGalleryEmailAfterCompletion } from "@/lib/server/gallery-email/service";
+import { finalizeSessionDelivery } from "@/lib/server/gallery-email/service";
 import { tryGetObjectStorage } from "@/lib/server/storage";
 import { GuestPhotoError } from "./errors";
 
@@ -137,6 +137,7 @@ async function loadSessionForDevice(sessionId: string, device: DeviceContext, no
 function toSessionView(
   session: Awaited<ReturnType<typeof loadSessionForDevice>>,
   now: Date,
+  extras?: { galleryUrl?: string | null },
 ): GuestSessionView {
   const pendingUploads = session.uploadAuthorizations.filter((a) => a.expiresAt.getTime() > now.getTime()).length;
   return {
@@ -151,6 +152,7 @@ function toSessionView(
     createdAt: session.createdAt.toISOString(),
     photos: session.photos.map(toPhotoView),
     pendingUploads,
+    ...(extras?.galleryUrl !== undefined ? { galleryUrl: extras.galleryUrl } : {}),
   };
 }
 
@@ -581,10 +583,10 @@ export async function finishGuestSession(
       ...(input.required ? { required: input.required } : {}),
       now,
     });
-    // Best-effort gallery email — completion must not fail if mail/outbox has issues.
-    await scheduleGalleryEmailAfterCompletion(sessionId);
+    // Best-effort grant + email — completion must not fail if mail/outbox has issues.
+    const delivery = await finalizeSessionDelivery(sessionId);
     const refreshed = await loadSessionForDevice(sessionId, device, now);
-    return toSessionView(refreshed, now);
+    return toSessionView(refreshed, now, { galleryUrl: delivery.galleryUrl });
   } catch (err) {
     rethrowKnown(err);
   }

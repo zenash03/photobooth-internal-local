@@ -588,6 +588,57 @@ describe("guest photo upload service", () => {
     assert.equal(done.photos.length, 3);
   });
 
+  it("accepts paired ORIGINAL + FRAMED assets for every capture sequence", async () => {
+    const storage = new MemoryObjectStorage();
+    const { device } = await fixture();
+    const boothSessionId = `sess-${randomUUID().slice(0, 12)}`;
+    const session = await ensureGuestSession(device, { boothSessionId }, { storage });
+    trackSession(session.sessionId);
+
+    for (const [kind, sequence, payload] of [
+      ["ORIGINAL", 1, "o1"],
+      ["ORIGINAL", 2, "o2"],
+      ["FRAMED", 1, "f1"],
+      ["FRAMED", 2, "f2"],
+    ] as const) {
+      const bytes = Buffer.from(payload);
+      const hash = sha256Bytes(bytes);
+      const auth = await authorizeGuestUpload(
+        device,
+        session.sessionId,
+        {
+          boothSessionId,
+          kind,
+          sequence,
+          contentType: "image/jpeg",
+          byteSize: bytes.length,
+          sha256: hash,
+        },
+        { storage },
+      );
+      const key = decodeURIComponent(auth.uploadUrl.split("/upload/")[1]!);
+      await storage.putObject({ key, body: bytes, contentType: "image/jpeg" });
+      await completeGuestUpload(device, session.sessionId, auth.uploadId, undefined, { storage });
+    }
+
+    const done = await finishGuestSession(
+      device,
+      session.sessionId,
+      {
+        required: [
+          { kind: "ORIGINAL", sequence: 1 },
+          { kind: "ORIGINAL", sequence: 2 },
+          { kind: "FRAMED", sequence: 1 },
+          { kind: "FRAMED", sequence: 2 },
+        ],
+      },
+      { storage },
+    );
+    assert.equal(done.status, "COMPLETED");
+    assert.equal(done.photos.length, 4);
+    assert.equal(done.photos.filter((p) => p.kind === "FRAMED").length, 2);
+  });
+
   it("reports storage unavailable and keeps DB free of photos when verification cannot run", async () => {
     const storage = new MemoryObjectStorage();
     const { device } = await fixture();

@@ -9,7 +9,9 @@ export type RateLimitBucket =
   | "device-upload"
   | "device-voucher"
   | "device-pricing"
-  | "midtrans-webhook";
+  | "midtrans-webhook"
+  | "gallery-archive"
+  | "gallery-media";
 
 export type RateLimitPolicy = {
   /** Maximum successful increments inside the window. */
@@ -35,4 +37,8 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitBucket, RateLimitPolicy> = {
   "device-voucher": { limit: 60, windowSec: 60 },
   "device-pricing": { limit: 60, windowSec: 60 },
   "midtrans-webhook": { limit: 120, windowSec: 60 },
+  // Customer zip downloads — expensive streaming; keep tight.
+  "gallery-archive": { limit: 6, windowSec: 60 },
+  // Same-origin media proxy for lightbox / video canvas.
+  "gallery-media": { limit: 120, windowSec: 60 },
 };

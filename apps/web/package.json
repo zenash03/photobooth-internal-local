@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test \"lib/**/*.test.ts\"",
+    "test": "node --import tsx --test \"lib/**/*.test.ts\" \"components/gallery/**/*.test.ts\"",
     "keygen": "tsx scripts/license-keygen.ts"
   },
   "dependencies": {

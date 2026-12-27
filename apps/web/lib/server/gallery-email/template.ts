@@ -24,7 +24,7 @@ export function buildGalleryDeliveryEmail(input: GalleryEmailContentInput): Mail
   const text = [
     "Thank you for visiting MemoriAbadi.",
     "",
-    "Your private photo gallery is ready. Open this link to view and download your photos:",
+    "Your private photo gallery is ready. Open this link to view your collage, download photos, or save a short video:",
     input.galleryUrl,
     "",
     "This gallery is private and only available with this link.",
@@ -48,9 +48,9 @@ export function buildGalleryDeliveryEmail(input: GalleryEmailContentInput): Mail
           <tr>
             <td style="padding:28px 28px 8px 28px;">
               <div style="font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#e4572e;">MemoriAbadi</div>
-              <h1 style="margin:12px 0 0 0;font-size:24px;line-height:1.25;font-weight:800;color:#1f1a24;">Your photos are ready</h1>
+              <h1 style="margin:12px 0 0 0;font-size:24px;line-height:1.25;font-weight:800;color:#1f1a24;">Your Memories are ready</h1>
               <p style="margin:14px 0 0 0;font-size:15px;line-height:1.55;color:#6b6472;">
-                Thank you for stopping by. Open your private gallery to view and download your photos.
+                Thank you for stopping by. Open your private gallery to browse the collage, download framed and original photos, or save a short video.
               </p>
             </td>
           </tr>

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   createObjectStorage,
   describeStorageConfig,
@@ -12,14 +13,16 @@ let cached: { configKey: string; storage: ObjectStorage } | null = null;
 let testOverride: ObjectStorage | null = null;
 
 function configCacheKey(config: StorageConfig): string {
-  // Secrets intentionally omitted from the cache key fingerprint beyond presence.
+  // Fingerprint credentials without retaining the secret in the key string beyond a short hash.
+  const secretFp = createHash("sha256").update(config.secretAccessKey).digest("hex").slice(0, 12);
   return [
     config.endpoint,
     config.region,
     config.bucket,
     config.forcePathStyle ? "1" : "0",
     String(config.maxObjectBytes),
-    config.accessKeyId.slice(0, 4),
+    config.accessKeyId,
+    secretFp,
   ].join("|");
 }
 

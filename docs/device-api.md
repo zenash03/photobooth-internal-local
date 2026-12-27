@@ -550,10 +550,12 @@ Pending uploads or missing required photos → `409 SESSION_INCOMPLETE`. Empty b
 | 503 | `STORAGE_UNAVAILABLE` | Storage misconfigured or unreachable; retry later |
 | 429 | `RATE_LIMITED` | Wait for `Retry-After` |
 
-Email delivery of gallery links is **not** part of this device API yet. When Cloud issues a
-delivery grant, customers open `GET /d/{token}` (no login). That public gallery and its
-`/api/d/{token}/photos/{photoId}` download redirects are documented for operators in Cloud;
-Booth does not call them.
+On successful `POST /guest-sessions/{sessionId}/complete`, Cloud may include `galleryUrl`
+(HTTPS customer gallery link, or `http://localhost` in local deployments). The booth must
+persist that URL for the QR code and must never invent a gallery URL. Email delivery of the
+same link is best-effort on Cloud (Resend/outbox) and must not block printing or uploads.
+Customers open `GET /d/{token}` (no login); `/api/d/{token}/photos/{photoId}` issues a short-lived
+signed download redirect. Booth does not call those public routes.
 
 ## Vouchers
 
