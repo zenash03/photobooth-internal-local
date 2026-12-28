@@ -17,11 +17,11 @@ export function PageHeader({
   eyebrow?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-ink pb-4">
       <div className="min-w-0">
-        {eyebrow ? <div className="mb-1 text-sm text-muted">{eyebrow}</div> : null}
-        <h1 className="text-2xl font-bold text-ink sm:text-[1.7rem]">{title}</h1>
-        {description ? <p className="mt-1 max-w-3xl text-sm text-muted">{description}</p> : null}
+        {eyebrow ? <div className="label mb-2">{eyebrow}</div> : null}
+        <h1 className="text-[1.75rem] leading-[1.15] text-ink sm:text-[2rem]">{title}</h1>
+        {description ? <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -29,13 +29,13 @@ export function PageHeader({
 }
 
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cx("rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)]", className)} {...props} />;
+  return <section className={cx("border border-line bg-paper p-5", className)} {...props} />;
 }
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <h2 className="text-[0.95rem] font-semibold text-ink">{children}</h2>
+    <div className="-mx-5 -mt-5 mb-4 flex min-h-11 items-center justify-between gap-3 border-b border-line px-5 py-2.5">
+      <h2 className="font-sans text-[0.8125rem] font-semibold tracking-[0.02em] text-ink uppercase">{children}</h2>
       {action}
     </div>
   );
@@ -43,33 +43,33 @@ export function CardTitle({ children, action }: { children: ReactNode; action?: 
 
 export type Tone = "green" | "red" | "amber" | "zinc" | "blue" | "brand";
 const TONES: Record<Tone, string> = {
-  green: "bg-ok-50 text-ok ring-ok/25",
-  red: "bg-bad-50 text-bad ring-bad/25",
-  amber: "bg-warn-50 text-warn-700 ring-warn/30",
-  zinc: "bg-cream-200 text-muted ring-line",
-  blue: "bg-accent-50 text-accent-600 ring-accent/25",
-  brand: "bg-brand-50 text-brand-600 ring-brand/25",
+  green: "text-ok ring-ok/50",
+  red: "bg-bad text-white ring-bad",
+  amber: "bg-warn-50 text-warn-700 ring-warn/60",
+  zinc: "text-muted ring-line-strong",
+  blue: "text-accent-600 ring-accent/50",
+  brand: "text-brand-600 ring-brand/60",
 };
 
 export function Badge({ tone = "zinc", children }: { tone?: Tone; children: ReactNode }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-inset", TONES[tone])}>
+    <span className={cx("inline-flex items-center gap-1 px-1.5 py-px font-mono text-[0.6875rem] leading-[1.35rem] font-medium tracking-[0.04em] whitespace-nowrap uppercase ring-1 ring-inset", TONES[tone])}>
       {children}
     </span>
   );
 }
 
 const BUTTON = {
-  primary: "bg-brand text-white shadow-sm hover:bg-brand-600",
-  secondary: "bg-white text-ink ring-1 ring-inset ring-line hover:bg-cream",
-  danger: "bg-bad text-white hover:bg-bad/90",
-  ghost: "text-muted hover:bg-cream-200 hover:text-ink",
+  primary: "bg-ink text-paper ring-1 ring-inset ring-ink hover:bg-brand hover:ring-brand",
+  secondary: "bg-paper text-ink ring-1 ring-inset ring-ink hover:bg-ink hover:text-paper",
+  danger: "bg-paper text-bad ring-1 ring-inset ring-bad hover:bg-bad hover:text-white",
+  ghost: "text-muted underline-offset-4 hover:text-ink hover:underline",
 } as const;
 export type ButtonVariant = keyof typeof BUTTON;
 
 export function buttonClass(variant: ButtonVariant = "primary", className?: string): string {
   return cx(
-    "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex min-h-9 items-center justify-center gap-2 px-3.5 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
     BUTTON[variant],
     className,
   );
@@ -84,12 +84,12 @@ export function ButtonLink({ variant = "primary", className, ...props }: Compone
 }
 
 export const inputClass =
-  "block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-sm text-ink ring-1 ring-inset ring-line placeholder:text-muted/70 focus:ring-2 focus:ring-inset focus:ring-brand focus:outline-none";
+  "block w-full border-0 bg-paper px-3 py-2 text-sm text-ink ring-1 ring-inset ring-line-strong placeholder:text-muted/60 focus:ring-2 focus:ring-inset focus:ring-ink focus:outline-none";
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
+      <span className="label mb-1.5 block text-ink">{label}</span>
       {children}
       {hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
     </label>
@@ -99,7 +99,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 export function FormError({ message }: { message: string | null | undefined }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-xl bg-bad-50 px-3.5 py-2.5 text-sm text-bad">
+    <p role="alert" className="border-l-2 border-bad bg-bad-50 px-3 py-2 text-sm text-bad">
       {message}
     </p>
   );
@@ -107,33 +107,37 @@ export function FormError({ message }: { message: string | null | undefined }) {
 
 export function FormSuccess({ message }: { message: string | null | undefined }) {
   if (!message) return null;
-  return <p className="rounded-xl bg-ok-50 px-3.5 py-2.5 text-sm text-ok">{message}</p>;
+  return <p className="border-l-2 border-ok bg-ok-50 px-3 py-2 text-sm text-ok">{message}</p>;
 }
 
 export function EmptyState({ children, title }: { children?: ReactNode; title?: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 py-12 text-center">
       <EmptyIllustration />
-      {title ? <p className="font-display text-base font-semibold text-ink">{title}</p> : null}
+      {title ? <p className="font-display text-lg text-ink">{title}</p> : null}
       {children ? <div className="max-w-md text-sm text-muted">{children}</div> : null}
     </div>
   );
 }
 
-/** Three tilted photo strips: the product's visual motif. */
+/** An unexposed contact sheet: three empty, numbered frames on a film strip. */
 export function EmptyIllustration({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 120 72" className={cx("h-16 w-28", className)} aria-hidden>
-      {[
-        { x: 22, r: -10, fill: "#fdece5" },
-        { x: 50, r: 0, fill: "#ffffff" },
-        { x: 78, r: 10, fill: "#e3f1f7" },
-      ].map((s) => (
-        <g key={s.x} transform={`rotate(${s.r} ${s.x + 10} 36)`}>
-          <rect x={s.x} y={6} width={20} height={60} rx={3} fill={s.fill} stroke="#e9dfd3" />
-          {[10, 26, 42].map((y) => (
-            <rect key={y} x={s.x + 3} y={y} width={14} height={13} rx={2} fill="#f6ebdd" />
+    <svg viewBox="0 0 132 56" className={cx("h-14 w-32 text-line-strong", className)} aria-hidden fill="none" stroke="currentColor">
+      <rect x="0.5" y="0.5" width="131" height="55" />
+      {[6, 49].map((y) => (
+        <g key={y}>
+          {Array.from({ length: 11 }, (_, i) => (
+            <rect key={i} x={5 + i * 12} y={y - 2} width="5" height="3" fill="currentColor" stroke="none" />
           ))}
+        </g>
+      ))}
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          <rect x={8.5 + i * 40} y="11.5" width="35" height="33" />
+          <text x={10 + i * 40} y="42" fontSize="6" fontFamily="monospace" fill="currentColor" stroke="none">
+            {`${i + 12}A`}
+          </text>
         </g>
       ))}
     </svg>
@@ -145,26 +149,26 @@ export function Table({ head, children }: { head: Array<string | { label: string
     <div className="-mx-5 overflow-x-auto px-5">
       <table className="min-w-full text-sm">
         <thead>
-          <tr className="border-b border-line">
+          <tr className="border-b border-ink">
             {head.map((h) => {
               const label = typeof h === "string" ? h : h.label;
               const right = typeof h !== "string" && h.align === "right";
               return (
-                <th key={label} className={cx("px-3 py-2 text-xs font-semibold tracking-wide text-muted uppercase", right ? "text-right" : "text-left")}>
+                <th key={label} className={cx("label px-3 py-2 font-medium", right ? "text-right" : "text-left")}>
                   {label}
                 </th>
               );
             })}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line/70">{children}</tbody>
+        <tbody className="divide-y divide-line">{children}</tbody>
       </table>
     </div>
   );
 }
 
 export function Td({ className, ...props }: ComponentProps<"td">) {
-  return <td className={cx("px-3 py-2.5 align-middle text-ink/90", className)} {...props} />;
+  return <td className={cx("px-3 py-2.5 align-middle text-ink", className)} {...props} />;
 }
 
 /** A number with a label: the dashboards' building block. */
@@ -182,11 +186,11 @@ export function Stat({
   href?: string | undefined;
 }) {
   const body = (
-    <Card className={cx("h-full", href && "transition-shadow hover:shadow-[var(--shadow-lift)]")}>
-      <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1.5 font-display text-[1.75rem] leading-tight font-bold text-ink tabular-nums">{value}</p>
+    <Card className={cx("h-full", href && "transition-colors hover:border-ink")}>
+      <p className="label">{label}</p>
+      <p className="num mt-2 text-[1.75rem] leading-none font-medium text-ink">{value}</p>
       {note ? (
-        <p className={cx("mt-1 text-xs", tone === "bad" ? "font-semibold text-bad" : tone === "warn" ? "font-semibold text-warn-700" : tone === "ok" ? "text-ok" : "text-muted")}>
+        <p className={cx("mt-2 text-xs", tone === "bad" ? "font-semibold text-bad" : tone === "warn" ? "font-semibold text-warn-700" : tone === "ok" ? "text-ok" : "text-muted")}>
           {note}
         </p>
       ) : null}
