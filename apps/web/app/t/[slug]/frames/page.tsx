@@ -18,7 +18,11 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
   const [frames, photoboxes] = await Promise.all([
     db.frame.findMany({
       where: framesAvailableTo(ctx.tenant.id),
-      select: { ...frameMeta, uses: { where: { organizationId: ctx.tenant.id }, select: { enabled: true, photoboxIds: true } } },
+      select: {
+        ...frameMeta,
+        uses: { where: { organizationId: ctx.tenant.id }, select: { enabled: true, photoboxIds: true } },
+        events: { where: { event: { organizationId: ctx.tenant.id } }, select: { event: { select: { id: true, name: true } } }, take: 3 },
+      },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     }),
     db.photobox.findMany({ where: { organizationId: ctx.tenant.id }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -31,14 +35,15 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
   const boxName = new Map(photoboxes.map((b) => [b.id, b.name]));
   const saved = frames.find((f) => f.id === sp.saved);
 
-  const where = (use: { enabled: boolean; photoboxIds: string[] } | undefined) => {
+  const where = (use: { enabled: boolean; photoboxIds: string[] } | undefined, events: Array<{ event: { id: string; name: string } }>) => {
+    if (events.length) return <Badge tone="brand">Event only · {events.map((e) => e.event.name).join(", ")}</Badge>;
     if (use && !use.enabled) return <Badge tone="zinc">Off</Badge>;
     const ids = (use?.photoboxIds ?? []).filter((id) => boxName.has(id));
     return <Badge tone="green">{ids.length ? `On · ${ids.map((id) => boxName.get(id)).join(", ")}` : "On · all photoboxes"}</Badge>;
   };
 
   const card = (f: (typeof frames)[number], ownFrame: boolean) => (
-    <FrameCard key={f.id} frame={f} photos={slotsOf(f.slots).length} badges={where(f.uses[0])}>
+    <FrameCard key={f.id} frame={f} photos={slotsOf(f.slots).length} badges={where(f.uses[0], f.events)}>
       {manage ? (
         <div className="mt-auto flex flex-wrap items-center gap-3">
           {ownFrame ? (

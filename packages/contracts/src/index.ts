@@ -481,3 +481,5 @@ export type DeviceVoucherRedemptionView = {
 export * from "./frames";
 export * from "./frame-design";
 export * from "./frame-templates";
+export * from "./booth-theme";
+export * from "./schedule";

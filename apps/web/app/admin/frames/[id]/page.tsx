@@ -1,3 +1,4 @@
+import { scheduleToInput } from "@memori-abadi/contracts";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPrisma } from "@memori-abadi/database";
@@ -43,6 +44,7 @@ export default async function EditPlatformFramePage({ params, searchParams }: { 
           slots: slotsOf(frame.slots),
           categories: frame.categories,
           overlayUrl: frameOverlayUrl(frame),
+          schedule: scheduleToInput(frame),
         }}
       />
     </>

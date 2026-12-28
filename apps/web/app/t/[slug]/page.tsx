@@ -10,7 +10,8 @@ import { resolvePeriod } from "@/lib/server/payments/periods";
 import { dailyRevenue, paymentTotals } from "@/lib/server/payments/reports";
 import { photoboxSummaries } from "@/lib/server/photoboxes";
 import { activityStats, printTotals, startOfTodayWib, topFrames } from "@/lib/server/stats";
-import { requireTenant } from "@/lib/server/tenant";
+import { canManage, requireTenant } from "@/lib/server/tenant";
+import { getPrisma } from "@memori-abadi/database";
 
 export const metadata: Metadata = { title: "Dashboard" };
 export const instant = false;
@@ -27,6 +28,7 @@ export default async function TenantDashboard({ params }: { params: Promise<{ sl
   const month = resolvePeriod("month", now);
   const last30 = resolvePeriod("30d", now);
 
+  const needsLook = canManage(ctx.role) && (await getPrisma().boothTheme.count({ where: { organizationId: ctx.tenant.id } })) === 0;
   const [boxes, paidToday, paidMonth, revenue30, activity, printsToday, frames, alerts] = await Promise.all([
     photoboxSummaries(ctx.tenant.id, now),
     paymentTotals(org, today),
@@ -52,6 +54,15 @@ export default async function TenantDashboard({ params }: { params: Promise<{ sl
         description="Today across all your photoboxes. Refreshes every 30 seconds."
         actions={<ButtonLink href={`${base}/monitoring`} variant="secondary">Open live monitoring</ButtonLink>}
       />
+      {needsLook ? (
+        <Card className="mb-6 flex flex-wrap items-center gap-4 bg-brand-50 ring-brand/20" data-testid="setup-look-card">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold">Make the booth yours</h2>
+            <p className="text-sm text-muted">Give your photobox screens your colours, fonts, logo and words. It takes about two minutes.</p>
+          </div>
+          <ButtonLink href={`${base}/booth-look/setup`}>Set up booth look</ButtonLink>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Revenue today" value={formatIdr(paidToday.paidAmount)} note={`${paidToday.paidCount} paid · ${paidToday.pendingCount} waiting`} href={`${base}/revenue?period=today`} />

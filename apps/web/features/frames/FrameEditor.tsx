@@ -18,6 +18,7 @@ import {
   STRIP_SIZE,
   type FrameFormatName,
   type FrameSlot,
+  type ScheduleInput,
 } from "@memori-abadi/contracts";
 import { Button, buttonClass, Card, CardTitle, cx, Field, FormError, inputClass } from "@/components/ui";
 import type { SaveFrameResult } from "./actions";
@@ -33,7 +34,7 @@ type Props = {
   target: Target;
   /** Categories already used by frames this person can see, for suggestions. */
   categorySuggestions: string[];
-  initial?: { name: string; format: FrameFormatName; slots: FrameSlot[]; categories: string[]; overlayUrl: string };
+  initial?: { name: string; format: FrameFormatName; slots: FrameSlot[]; categories: string[]; overlayUrl: string; schedule?: ScheduleInput };
   /** Made in the frame designer: load its rendered PNG and photo boxes instead of an upload. */
   fromDesign?: { id: string; url: string; name: string; format: FrameFormatName; slots: FrameSlot[] };
 };
@@ -208,6 +209,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), h
 export function FrameEditor({ save, cancelHref, target, categorySuggestions, initial, fromDesign }: Props) {
   const [name, setName] = useState(initial?.name ?? "");
   const [categories, setCategories] = useState<string[]>(initial?.categories ?? []);
+  const [schedule, setSchedule] = useState<ScheduleInput>(initial?.schedule ?? { from: "", until: "" });
   const [format, setFormat] = useState<FrameFormatName>(initial?.format ?? "strip");
   // Print types the current picture's shape allows (1:3 → strip; 2:3 → postcard or two strips).
   const [allowed, setAllowed] = useState<FrameFormatName[]>(
@@ -464,6 +466,8 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
         fd.set("format", format);
         fd.set("slots", JSON.stringify(slots));
         fd.set("categories", JSON.stringify(categories));
+        fd.set("availableFrom", schedule.from);
+        fd.set("availableUntil", schedule.until);
         if (file) fd.set("overlay", file);
         if (fromDesign) fd.set("designId", fromDesign.id);
         fd.set("preview", new File([await renderPreview(image, format, slots)], "preview.png", { type: "image/png" }));
@@ -665,6 +669,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
               </span>
             </fieldset>
             <CategoryInput value={categories} onChange={setCategories} suggestions={categorySuggestions} />
+            <ScheduleFields value={schedule} onChange={setSchedule} />
           </div>
         </Card>
 
@@ -789,5 +794,50 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
         </div>
       </div>
     </div>
+  );
+}
+
+/** Optional dates (WIB, both days included) when booths show this frame, e.g. Christmas frames only in December. */
+function ScheduleFields({ value, onChange }: { value: ScheduleInput; onChange: (v: ScheduleInput) => void }) {
+  const on = Boolean(value.from || value.until);
+  return (
+    <fieldset className="space-y-2" data-testid="frame-schedule">
+      <legend className="text-sm font-medium text-ink">Schedule (optional)</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-xs text-muted">
+          Show from
+          <input
+            type="date"
+            value={value.from}
+            onChange={(e) => onChange({ ...value, from: e.target.value })}
+            data-testid="schedule-from"
+            className="mt-1 block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink"
+          />
+        </label>
+        <label className="block text-xs text-muted">
+          Until (last day)
+          <input
+            type="date"
+            value={value.until}
+            min={value.from || undefined}
+            onChange={(e) => onChange({ ...value, until: e.target.value })}
+            data-testid="schedule-until"
+            className="mt-1 block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink"
+          />
+        </label>
+      </div>
+      <p className="text-xs text-muted">
+        {on ? (
+          <>
+            Booths show this frame only on these days (WIB) and hide it on their own outside them.{" "}
+            <button type="button" className="font-medium text-brand-600 underline" onClick={() => onChange({ from: "", until: "" })}>
+              Clear dates
+            </button>
+          </>
+        ) : (
+          "Leave empty to show it all the time. Example: a Christmas frame from 1 to 31 December."
+        )}
+      </p>
+    </fieldset>
   );
 }
