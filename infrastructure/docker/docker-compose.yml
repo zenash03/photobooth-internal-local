@@ -66,7 +66,7 @@ services:
     ports:
       - "${WEB_PORT:-3000}:3000"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-snap2snap}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-snap2snap}
+      DATABASE_URL: ${DATABASE_URL:-}
       NEXT_PUBLIC_APP_URL: ${AUTH_URL:-http://localhost:3000}
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET (run gen-secrets.mjs)}
       # The address people open in the browser. https:// here also makes sign-in cookies secure.
