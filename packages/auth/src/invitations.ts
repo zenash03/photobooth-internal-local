@@ -210,7 +210,7 @@ export async function regenerateOrganizationInvitation(input: {
     email: inv.email,
     role: inv.role,
     publicBaseUrl: input.publicBaseUrl,
-    now: input.now,
+    ...(input.now !== undefined ? { now: input.now } : {}),
   });
 }
 

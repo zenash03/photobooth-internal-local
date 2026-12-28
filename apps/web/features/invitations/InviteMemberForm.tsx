@@ -43,7 +43,10 @@ export function InviteMemberForm({ slug, canInviteOwner }: { slug: string; canIn
         </div>
       </form>
       {state.invitationUrl ? (
-        <CopyInviteLink invitationUrl={state.invitationUrl} expiresAt={state.expiresAt} />
+        <CopyInviteLink
+          invitationUrl={state.invitationUrl}
+          {...(state.expiresAt !== undefined ? { expiresAt: state.expiresAt } : {})}
+        />
       ) : null}
     </div>
   );

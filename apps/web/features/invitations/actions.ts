@@ -226,12 +226,12 @@ export async function acceptInvitationAction(
   }
 
   const session = await auth();
+  const sessionUserId = session?.user?.id ?? null;
   try {
     const result = await acceptOrganizationInvitation({
       rawToken: token,
-      sessionUserId: session?.user?.id ?? null,
-      password: session?.user?.id ? undefined : password,
-      name: session?.user?.id ? undefined : name,
+      sessionUserId,
+      ...(sessionUserId ? {} : { password, ...(name ? { name } : {}) }),
     });
 
     if (result.createdUser) {

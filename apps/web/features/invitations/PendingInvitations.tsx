@@ -34,7 +34,10 @@ export function PendingInvitations({ slug, invitations }: { slug: string; invita
     <div className="mt-5 space-y-3">
       <h4 className="text-sm font-semibold text-ink">Pending invitations</h4>
       {flash?.invitationUrl ? (
-        <CopyInviteLink invitationUrl={flash.invitationUrl} expiresAt={flash.expiresAt} />
+        <CopyInviteLink
+          invitationUrl={flash.invitationUrl}
+          {...(flash.expiresAt !== undefined ? { expiresAt: flash.expiresAt } : {})}
+        />
       ) : null}
       {flash?.ok && !flash.invitationUrl ? <p className="text-xs text-ok">{flash.ok}</p> : null}
       {flash?.error ? <p className="text-xs text-bad">{flash.error}</p> : null}
