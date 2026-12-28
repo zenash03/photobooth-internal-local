@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState } from "react";
+import type { InvitationPublicView } from "@memori-abadi/auth";
+import { Button, Field, FormError, inputClass } from "@/components/ui";
+import { acceptInvitationAction, signOutToInvitation, type AcceptFormState } from "./actions";
+
+const initial: AcceptFormState = { error: null, ok: null, values: {} };
+
+const ROLE_LABEL: Record<InvitationPublicView["role"], string> = {
+  OWNER: "Owner",
+  ADMIN: "Admin",
+  OPERATOR: "Operator",
+  VIEWER: "Viewer",
+};
+
+export function AcceptInvitationForm({
+  token,
+  invitation,
+  signedIn,
+  sessionMatches,
+  sessionEmail,
+}: {
+  token: string;
+  invitation: InvitationPublicView;
+  signedIn: boolean;
+  sessionMatches: boolean;
+  sessionEmail: string | null;
+}) {
+  const [state, action, pending] = useActionState(acceptInvitationAction, initial);
+  const acceptPath = `/invitations/accept?token=${encodeURIComponent(token)}`;
+  const loginHref = `/login?callbackUrl=${encodeURIComponent(acceptPath)}`;
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-[var(--radius-card)] border border-line bg-cream-200/50 px-4 py-3 text-sm">
+        <p className="font-semibold text-ink">{invitation.organizationName}</p>
+        <p className="mt-1 text-muted">
+          Invited as <span className="font-medium text-ink">{ROLE_LABEL[invitation.role]}</span> ·{" "}
+          {invitation.email}
+        </p>
+        <p className="mt-1 text-xs text-muted">
+          Expires {new Date(invitation.expiresAt).toLocaleString()}
+        </p>
+      </div>
+
+      <FormError message={state.error} />
+
+      {signedIn && !sessionMatches ? (
+        <div className="space-y-3 text-sm text-muted">
+          <p>
+            You are signed in as <span className="font-medium text-ink">{sessionEmail}</span>, but this
+            invitation is for <span className="font-medium text-ink">{invitation.email}</span>.
+          </p>
+          <p>Sign out, then sign in with the invited email, or open the link in a private window.</p>
+          <form action={signOutToInvitation}>
+            <input type="hidden" name="token" value={token} />
+            <Button type="submit" variant="secondary" className="w-full py-2.5">
+              Sign out and continue
+            </Button>
+          </form>
+        </div>
+      ) : null}
+
+      {signedIn && sessionMatches ? (
+        <form action={action} className="space-y-4">
+          <input type="hidden" name="token" value={token} />
+          <p className="text-sm text-muted">
+            Signed in as {sessionEmail}. Accept to join {invitation.organizationName}.
+          </p>
+          <Button type="submit" disabled={pending} className="w-full py-2.5">
+            {pending ? "Joining…" : "Accept invitation"}
+          </Button>
+        </form>
+      ) : null}
+
+      {!signedIn ? (
+        <form action={action} className="space-y-4">
+          <input type="hidden" name="token" value={token} />
+          <p className="text-sm text-muted">
+            Create a password for <span className="font-medium text-ink">{invitation.email}</span> to
+            activate your account. If you already have an account,{" "}
+            <Link href={loginHref} className="font-semibold text-brand-600 hover:underline">
+              sign in first
+            </Link>
+            .
+          </p>
+          <Field label="Display name (optional)">
+            <input name="name" className={inputClass} defaultValue={state.values["name"]} autoComplete="name" />
+          </Field>
+          <Field label="Password">
+            <input
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              className={inputClass}
+              autoComplete="new-password"
+            />
+          </Field>
+          <Button type="submit" disabled={pending} className="w-full py-2.5">
+            {pending ? "Creating account…" : "Create account & join"}
+          </Button>
+        </form>
+      ) : null}
+    </div>
+  );
+}

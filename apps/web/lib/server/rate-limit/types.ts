@@ -11,7 +11,9 @@ export type RateLimitBucket =
   | "device-pricing"
   | "midtrans-webhook"
   | "gallery-archive"
-  | "gallery-media";
+  | "gallery-media"
+  | "org-invite"
+  | "org-invite-accept";
 
 export type RateLimitPolicy = {
   /** Maximum successful increments inside the window. */
@@ -41,4 +43,6 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitBucket, RateLimitPolicy> = {
   "gallery-archive": { limit: 6, windowSec: 60 },
   // Same-origin media proxy for lightbox / video canvas.
   "gallery-media": { limit: 120, windowSec: 60 },
+  "org-invite": { limit: 20, windowSec: 60 },
+  "org-invite-accept": { limit: 20, windowSec: 60 },
 };

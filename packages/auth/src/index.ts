@@ -59,3 +59,22 @@ export type {
 export { registerUser } from "./register";
 export type { PublicUser, RegisterInput, RegisterResult } from "./register";
 export { createCredentialsUser } from "./users";
+export {
+  INVITATION_TTL_MS,
+  InvitationError,
+  acceptOrganizationInvitation,
+  actorCanInviteAs,
+  buildInvitationUrl,
+  createOrganizationInvitation,
+  invitationStatus,
+  listPendingInvitations,
+  previewInvitationByRawToken,
+  regenerateOrganizationInvitation,
+  revokeOrganizationInvitation,
+} from "./invitations";
+export type {
+  AcceptInvitationResult,
+  CreatedInvitation,
+  InvitationErrorCode,
+  InvitationPublicView,
+} from "./invitations";

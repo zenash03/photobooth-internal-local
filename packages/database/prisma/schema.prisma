@@ -19,8 +19,10 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  memberships OrganizationMember[]
-  accounts    Account[]
+  memberships           OrganizationMember[]
+  accounts              Account[]
+  invitationsSent       OrganizationInvitation[] @relation("OrganizationInvitationInviter")
+  invitationsAccepted   OrganizationInvitation[] @relation("OrganizationInvitationAccepter")
 }
 
 model Account {
@@ -73,6 +75,7 @@ model Organization {
   updatedAt             DateTime            @updatedAt
 
   members         OrganizationMember[]
+  invitations     OrganizationInvitation[]
   licenses        License[]
   photoboxes      Photobox[]
   notifications   Notification[]
@@ -113,6 +116,32 @@ model OrganizationMember {
   @@unique([userId, organizationId])
   @@index([userId])
   @@index([organizationId])
+}
+
+/// One-time employee invite. Only the SHA-256 of the raw token is stored.
+model OrganizationInvitation {
+  id             String                 @id @default(uuid()) @db.Uuid
+  organizationId String                 @db.Uuid
+  /// Normalized lowercase email the invite is bound to.
+  email          String
+  role           OrganizationMemberRole
+  /// SHA-256 hex of the raw invitation token. Never store the raw token.
+  tokenHash      String                 @unique
+  invitedById    String                 @db.Uuid
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  acceptedById   String?                @db.Uuid
+  revokedAt      DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User         @relation("OrganizationInvitationInviter", fields: [invitedById], references: [id], onDelete: Restrict)
+  acceptedBy   User?        @relation("OrganizationInvitationAccepter", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, email])
+  @@index([email])
 }
 
 // ---------------------------------------------------------------------------

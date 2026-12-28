@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { getPrisma } from "@memori-abadi/database";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, Table, Td } from "@/components/ui";
+import { InviteMemberForm } from "@/features/invitations/InviteMemberForm";
+import { loadPendingInvitations } from "@/features/invitations/actions";
+import { PendingInvitations } from "@/features/invitations/PendingInvitations";
 import {
   AddMemberForm,
   BusinessForm,
@@ -34,13 +37,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
     );
   }
   const db = getPrisma();
-  const [org, members] = await Promise.all([
+  const [org, members, pendingInvites] = await Promise.all([
     db.organization.findUniqueOrThrow({ where: { id: ctx.tenant.id } }),
     db.organizationMember.findMany({
       where: { organizationId: ctx.tenant.id },
       include: { user: { select: { id: true, email: true, name: true } } },
       orderBy: { createdAt: "asc" },
     }),
+    loadPendingInvitations(slug),
   ]);
   const ownerPowers = ctx.role === "OWNER" || ctx.role === "PLATFORM";
   const owners = members.filter((m) => m.role === "OWNER").length;
@@ -104,8 +108,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           })}
         </Table>
         <div className="mt-6 border-t border-line pt-5">
-          <h3 className="mb-3 text-sm font-semibold text-ink">Add a person</h3>
-          <AddMemberForm slug={slug} canAddOwner={ownerPowers} />
+          <h3 className="mb-3 text-sm font-semibold text-ink">Invite a member</h3>
+          <p className="mb-3 text-xs text-muted">
+            Creates a secure link you can copy and share (WhatsApp, chat, email). Email delivery is not
+            required.
+          </p>
+          <InviteMemberForm slug={slug} canInviteOwner={ownerPowers} />
+          <PendingInvitations slug={slug} invitations={pendingInvites} />
           <dl className="mt-4 grid gap-x-6 gap-y-1 text-xs text-muted sm:grid-cols-2">
             {ROLE_HELP.map(([r, d]) => (
               <div key={r}>
@@ -114,6 +123,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
               </div>
             ))}
           </dl>
+        </div>
+        <div className="mt-6 border-t border-line pt-5">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Add an existing account</h3>
+          <p className="mb-3 text-xs text-muted">
+            For someone who already has a MemoriAbadi login. Prefer invite links for new employees.
+          </p>
+          <AddMemberForm slug={slug} canAddOwner={ownerPowers} />
         </div>
       </Card>
     </>

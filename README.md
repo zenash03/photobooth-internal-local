@@ -76,7 +76,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 If you see `Can't resolve './generated/prisma/client'`, run `pnpm db:generate` (the generated client is not in git). Run it again after pulling schema changes; Prisma 7's `migrate` no longer does it for you.
 
-`DATABASE_URL` can be a Neon URL (uses the Neon driver) or any other Postgres URL such as a local one (uses `pg`).
+`DATABASE_URL` can be Neon or any other Postgres URL. Docker and `next start` use the `pg` driver over Neon’s **pooled** URL; optional `DATABASE_DRIVER=neon` forces Neon's WebSocket driver (for serverless hosts).
 
 ### Demo accounts
 

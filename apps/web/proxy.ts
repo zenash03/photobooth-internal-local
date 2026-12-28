@@ -7,7 +7,11 @@ import type { NextRequest } from "next/server";
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname.startsWith("/d/") || pathname.startsWith("/api/d/")) {
+  if (
+    pathname.startsWith("/d/") ||
+    pathname.startsWith("/api/d/") ||
+    pathname.startsWith("/invitations/")
+  ) {
     const response = NextResponse.next();
     response.headers.set("Cache-Control", "private, no-store, max-age=0, must-revalidate");
     response.headers.set("Pragma", "no-cache");
@@ -18,5 +22,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/d/:path*", "/api/d/:path*"],
+  matcher: ["/d/:path*", "/api/d/:path*", "/invitations/:path*"],
 };

@@ -5,6 +5,7 @@ import { signIn, signOut } from "@/auth";
 import { AuthError } from "next-auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { safeAuthCallbackUrl } from "@/lib/auth-callback";
 import { enforceRateLimit, rateLimitFormError } from "@/lib/server/rate-limit";
 
 export type AuthFormState = {
@@ -39,6 +40,7 @@ export async function loginAction(
 ): Promise<AuthFormState> {
   const email = formValue(formData, "email");
   const password = formValue(formData, "password");
+  const redirectTo = safeAuthCallbackUrl(formValue(formData, "callbackUrl"));
 
   const hdrs = await headers();
   const ip = (hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() || hdrs.get("x-real-ip") || "unknown").slice(0, 128);
@@ -55,7 +57,7 @@ export async function loginAction(
     await signIn("credentials", {
       email,
       password,
-      redirectTo: "/dashboard",
+      redirectTo,
     });
   } catch (error) {
     if (error instanceof AuthError) {
@@ -67,8 +69,9 @@ export async function loginAction(
   return {};
 }
 
-export async function googleSignInAction(): Promise<void> {
-  await signIn("google", { redirectTo: "/dashboard" });
+export async function googleSignInAction(formData: FormData): Promise<void> {
+  const redirectTo = safeAuthCallbackUrl(formValue(formData, "callbackUrl"));
+  await signIn("google", { redirectTo });
 }
 
 export async function logoutAction(): Promise<void> {

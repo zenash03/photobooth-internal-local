@@ -1,5 +1,5 @@
 export { checkDatabaseConnection } from "./check-connection";
-export { getPrisma, isNeonUrl } from "./client";
+export { getPrisma, isNeonUrl, shouldUseNeonServerlessAdapter } from "./client";
 export {
   ALLOWED_SESSION_PHOTO_CONTENT_TYPES,
   attachGuestSessionPayment,
