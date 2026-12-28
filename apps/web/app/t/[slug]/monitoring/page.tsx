@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PhotoboxCard } from "@/components/photobox";
+import { PhotoboxCard, Signal } from "@/components/photobox";
 import { Card, EmptyState, PageHeader, cx } from "@/components/ui";
 import { photoboxSummaries } from "@/lib/server/photoboxes";
 import { requireTenant } from "@/lib/server/tenant";
@@ -37,33 +37,44 @@ export default async function MonitoringPage({
   return (
     <>
       <PageHeader
+        eyebrow="Monitoring · refreshes every 30 s"
         title="Live monitoring"
         description="Camera, printer, paper and connection for every photobox. A booth that stops checking in for 3 minutes turns offline and sends a notification."
       />
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Filter photoboxes" className="inline-flex rounded-full bg-white p-1 ring-1 ring-line">
-          {FILTERS.map((f) => (
-            <Link
-              key={f.value}
-              href={f.value === "all" ? `${base}/monitoring` : `${base}/monitoring?show=${f.value}`}
-              aria-current={show === f.value ? "page" : undefined}
-              className={cx(
-                "rounded-full px-4 py-1.5 text-sm font-semibold transition-colors",
-                show === f.value ? "bg-ink text-white" : "text-muted hover:text-ink",
-              )}
-            >
-              {f.label}
-              {f.value === "problems" && counts.problems ? ` (${counts.problems})` : f.value === "offline" && counts.offline ? ` (${counts.offline})` : ""}
-            </Link>
-          ))}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <nav aria-label="Filter photoboxes" className="inline-flex border border-ink bg-paper">
+          {FILTERS.map((f) => {
+            const n = f.value === "problems" ? counts.problems : f.value === "offline" ? counts.offline : all.length;
+            return (
+              <Link
+                key={f.value}
+                href={f.value === "all" ? `${base}/monitoring` : `${base}/monitoring?show=${f.value}`}
+                aria-current={show === f.value ? "page" : undefined}
+                className={cx(
+                  "flex items-center gap-2 border-r border-ink px-3.5 py-1.5 text-sm transition-colors last:border-r-0",
+                  show === f.value ? "bg-ink text-paper" : "text-ink hover:bg-cream",
+                )}
+              >
+                {f.label}
+                <span className={cx("num text-xs", show === f.value ? "text-paper/70" : "text-muted")}>{n}</span>
+              </Link>
+            );
+          })}
         </nav>
-        <p className="text-sm text-muted">
-          <span className="font-semibold text-ok">● {counts.online} online</span>
-          {" · "}
-          <span className={counts.offline ? "font-semibold text-bad" : undefined}>● {counts.offline} offline</span>
-          {" · "}
-          {all.length} total
-        </p>
+        <dl className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <div className="flex items-center gap-2">
+            <dt><Signal tone="ok">Online</Signal></dt>
+            <dd className="num text-sm text-ink">{counts.online}</dd>
+          </div>
+          <div className="flex items-center gap-2">
+            <dt><Signal tone={counts.offline ? "bad" : "off"}>Offline</Signal></dt>
+            <dd className={cx("num text-sm", counts.offline ? "font-semibold text-bad" : "text-ink")}>{counts.offline}</dd>
+          </div>
+          <div className="flex items-center gap-2">
+            <dt className="label">Total</dt>
+            <dd className="num text-sm text-ink">{all.length}</dd>
+          </div>
+        </dl>
       </div>
       {boxes.length ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -73,8 +84,8 @@ export default async function MonitoringPage({
         </div>
       ) : (
         <Card>
-          <EmptyState title={all.length ? "Nothing here" : "No photoboxes yet"}>
-            {all.length ? "No photobox matches this filter. Good news." : "Photoboxes appear here once the desktop app activates with one of your license keys."}
+          <EmptyState title={all.length ? "Nothing in this filter" : "No photoboxes yet"}>
+            {all.length ? "No photobox matches this filter right now." : "Photoboxes appear here once the desktop app activates with one of your license keys."}
           </EmptyState>
         </Card>
       )}

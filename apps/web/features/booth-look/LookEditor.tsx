@@ -20,7 +20,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cx, inputClass } from "@/components/ui";
+import { Badge, cx, inputClass } from "@/components/ui";
 import { uploadDesignAsset } from "@/features/designs/actions";
 import { createLook, saveLook } from "./actions";
 import { BoothFontFaces, BoothPreview, PREVIEW_SCREENS, type PreviewScreen } from "./BoothPreview";
@@ -32,10 +32,10 @@ export type LookPhotobox = { id: string; name: string; location: string | null; 
 const assetUrl = (id: string) => `/api/designs/assets/${id}`;
 const btn = (kind: "primary" | "secondary" | "ghost" = "secondary") =>
   cx(
-    "inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
-    kind === "primary" && "bg-brand text-white shadow-sm hover:bg-brand-600",
-    kind === "secondary" && "bg-white text-ink ring-1 ring-line hover:bg-cream",
-    kind === "ghost" && "text-muted hover:bg-cream hover:text-ink",
+    "inline-flex min-h-9 items-center justify-center gap-1.5 px-3.5 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+    kind === "primary" && "bg-ink text-paper ring-1 ring-ink ring-inset hover:bg-brand hover:ring-brand",
+    kind === "secondary" && "bg-paper text-ink ring-1 ring-ink ring-inset hover:bg-ink hover:text-paper",
+    kind === "ghost" && "text-muted underline-offset-4 hover:text-ink hover:underline",
   );
 
 // ---------------------------------------------------------------------------
@@ -45,7 +45,7 @@ const btn = (kind: "primary" | "secondary" | "ghost" = "secondary") =>
 export function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <section className="border-b border-line py-5 last:border-0">
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <h3 className="label font-sans text-ink">{title}</h3>
       {hint ? <p className="mt-0.5 text-xs text-muted">{hint}</p> : null}
       <div className="mt-3">{children}</div>
     </section>
@@ -63,10 +63,10 @@ export function PresetGrid({ doc, onPick, compact }: { doc: BoothThemeDoc; onPic
             type="button"
             onClick={() => onPick(p.id)}
             data-testid={`preset-${p.id}`}
-            className={cx("overflow-hidden rounded-xl text-left ring-1 transition hover:ring-2 hover:ring-brand", doc.preset === p.id ? "ring-2 ring-brand" : "ring-line")}
+            className={cx("overflow-hidden bg-paper text-left ring-1 transition-shadow hover:ring-2 hover:ring-ink", doc.preset === p.id ? "ring-2 ring-ink" : "ring-line")}
           >
             <BoothPreview doc={look} screen="start" assetUrls={{}} className="pointer-events-none w-full" />
-            <span className="block truncate bg-white px-2 py-1.5 text-xs font-medium">{p.label}</span>
+            <span className="block truncate border-t border-line bg-paper px-2 py-1.5 text-xs font-medium">{p.label}</span>
           </button>
         );
       })}
@@ -90,8 +90,8 @@ const MORE_COLORS: Array<{ key: keyof BoothColors; label: string }> = [
 
 function Swatch({ label, value, onChange, testId }: { label: string; value: string; onChange: (v: string) => void; testId: string }) {
   return (
-    <label className="flex items-center gap-2 rounded-xl px-2 py-1.5 ring-1 ring-line">
-      <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg ring-1 ring-line" style={{ background: value }}>
+    <label className="flex items-center gap-2 bg-paper px-2 py-1.5 ring-1 ring-line-strong ring-inset">
+      <span className="relative h-8 w-8 shrink-0 overflow-hidden ring-1 ring-ink/20" style={{ background: value }}>
         <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-testid={testId} />
       </span>
       <span className="min-w-0">
@@ -118,7 +118,7 @@ export function ColorControls({ doc, onChange }: { doc: BoothThemeDoc; onChange:
           <Swatch key={m.key} label={m.label} value={c[m.key]} onChange={(v) => setMain(m.key, v)} testId={`color-${m.key}`} />
         ))}
       </div>
-      <button type="button" className="mt-2 text-xs font-medium text-brand-600 hover:underline" onClick={() => setMore((x) => !x)}>
+      <button type="button" className="mt-2 text-xs font-medium text-accent-600 underline-offset-4 hover:underline" onClick={() => setMore((x) => !x)}>
         {more ? "Hide other colours" : "More colours"}
       </button>
       {more ? (
@@ -129,7 +129,7 @@ export function ColorControls({ doc, onChange }: { doc: BoothThemeDoc; onChange:
         </div>
       ) : null}
       {problems.length ? (
-        <div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200" data-testid="contrast-warning">
+        <div className="mt-3 border-l-2 border-warn bg-warn-50 p-3 text-xs text-warn-700" data-testid="contrast-warning">
           <ul className="list-disc space-y-0.5 pl-4">
             {problems.map((p) => (
               <li key={p.message}>{p.message}</li>
@@ -140,7 +140,7 @@ export function ColorControls({ doc, onChange }: { doc: BoothThemeDoc; onChange:
           </button>
         </div>
       ) : (
-        <p className="mt-3 text-xs text-ok">Easy to read on the booth screen.</p>
+        <p className="mt-3 text-xs text-ok">Contrast check passed: easy to read on the booth screen.</p>
       )}
     </>
   );
@@ -150,7 +150,7 @@ function FontSelect({ label, value, onChange, bodyOnly, testId }: { label: strin
   const ids = (Object.keys(BOOTH_FONTS) as BoothFontId[]).filter((id) => !bodyOnly || BOOTH_FONTS[id].body);
   return (
     <div>
-      <span className="mb-1.5 block text-xs font-medium text-muted">{label}</span>
+      <span className="label mb-1.5 block">{label}</span>
       <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={label} data-testid={testId}>
         {ids.map((id) => (
           <button
@@ -160,7 +160,7 @@ function FontSelect({ label, value, onChange, bodyOnly, testId }: { label: strin
             aria-checked={value === id}
             onClick={() => onChange(id)}
             data-font={id}
-            className={cx("truncate rounded-lg px-2.5 py-2 text-left text-[15px] ring-1", value === id ? "bg-brand-50 ring-2 ring-brand" : "ring-line hover:bg-cream")}
+            className={cx("truncate px-2.5 py-2 text-left text-[15px] ring-1 ring-inset", value === id ? "bg-cream ring-2 ring-ink" : "ring-line hover:bg-cream")}
             style={{ fontFamily: `'${BOOTH_FONTS[id].family}', ${BOOTH_FONTS[id].fallback}`, fontWeight: bodyOnly ? 400 : BOOTH_FONTS[id].display }}
           >
             {BOOTH_FONTS[id].label}
@@ -189,7 +189,7 @@ function CornerControls({ value, onChange }: { value: BoothCorners; onChange: (v
           type="button"
           onClick={() => onChange(k)}
           data-testid={`corners-${k}`}
-          className={cx("flex flex-1 flex-col items-center gap-1.5 rounded-xl py-2.5 text-xs font-medium ring-1", value === k ? "bg-brand-50 ring-2 ring-brand" : "ring-line hover:bg-cream")}
+          className={cx("flex flex-1 flex-col items-center gap-1.5 py-2.5 text-xs font-medium ring-1 ring-inset", value === k ? "bg-cream ring-2 ring-ink" : "ring-line hover:bg-cream")}
         >
           <span className="h-6 w-12 bg-ink/80" style={{ borderRadius: k === "square" ? 2 : k === "soft" ? 8 : 999 }} />
           {BOOTH_CORNERS[k]}
@@ -233,7 +233,7 @@ export function PictureControl({
   return (
     <div>
       <div className="flex items-center gap-3">
-        <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[repeating-conic-gradient(#eee_0_25%,#fff_0_50%)] bg-[length:12px_12px] ring-1 ring-line">
+        <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden bg-[repeating-conic-gradient(#ebe6da_0_25%,#fbfaf6_0_50%)] bg-[length:12px_12px] ring-1 ring-line-strong">
           {value ? <img src={assetUrl(value.assetId)} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-[11px] text-muted">None</span>}
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -266,7 +266,7 @@ export function PictureControl({
       </div>
       {state.error ? <p className="mt-1.5 text-xs text-bad">{state.error}</p> : null}
       {picking ? (
-        <div className="mt-2 grid max-h-40 grid-cols-4 gap-1.5 overflow-y-auto rounded-lg p-1 ring-1 ring-line">
+        <div className="mt-2 grid max-h-40 grid-cols-4 gap-1.5 overflow-y-auto p-1 ring-1 ring-line">
           {assets.map((a) => (
             <button
               key={a.id}
@@ -276,7 +276,7 @@ export function PictureControl({
                 onChange({ assetId: a.id });
                 setPicking(false);
               }}
-              className="flex aspect-square items-center justify-center overflow-hidden rounded bg-cream hover:ring-2 hover:ring-brand"
+              className="flex aspect-square items-center justify-center overflow-hidden bg-cream hover:ring-2 hover:ring-ink"
             >
               <img src={assetUrl(a.id)} alt={a.name} className="max-h-full max-w-full object-contain" loading="lazy" />
             </button>
@@ -293,7 +293,7 @@ export function WordsControls({ doc, onChange, keys }: { doc: BoothThemeDoc; onC
     <div className="space-y-2.5">
       {list.map((k) => (
         <label key={k} className="block">
-          <span className="mb-1 block text-xs font-medium text-muted">{BOOTH_COPY[k].label}</span>
+          <span className="label mb-1 block">{BOOTH_COPY[k].label}</span>
           <input
             value={doc.copy[k] ?? ""}
             placeholder={BOOTH_COPY[k].default}
@@ -311,7 +311,8 @@ export function WordsControls({ doc, onChange, keys }: { doc: BoothThemeDoc; onC
 export function PreviewPanel({ doc, assetUrls, screen, onScreen }: { doc: BoothThemeDoc; assetUrls: Record<string, string>; screen: PreviewScreen; onScreen: (s: PreviewScreen) => void }) {
   return (
     <div>
-      <div className="mb-3 flex flex-wrap gap-1.5" role="tablist">
+      <div className="mb-3 flex flex-wrap items-center gap-y-2" role="tablist">
+        <span className="label mr-3">Screen</span>
         {PREVIEW_SCREENS.map((s) => (
           <button
             key={s.id}
@@ -320,23 +321,24 @@ export function PreviewPanel({ doc, assetUrls, screen, onScreen }: { doc: BoothT
             aria-selected={screen === s.id}
             onClick={() => onScreen(s.id)}
             data-testid={`screen-${s.id}`}
-            className={cx("rounded-full px-3 py-1 text-xs font-medium ring-1", screen === s.id ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-cream")}
+            className={cx("-mr-px px-3 py-1 text-xs font-medium ring-1 ring-inset", screen === s.id ? "z-10 bg-ink text-paper ring-ink" : "bg-paper ring-line-strong hover:bg-cream-200")}
           >
             {s.label}
           </button>
         ))}
       </div>
-      <div className="rounded-[22px] bg-ink p-3 shadow-xl">
-        <BoothPreview doc={doc} screen={screen} assetUrls={assetUrls} className="w-full rounded-xl" />
+      {/* The booth's tablet: a plain bezel. Inside it is the business's own look, as the booth shows it. */}
+      <div className="crop bg-ink p-3">
+        <BoothPreview doc={doc} screen={screen} assetUrls={assetUrls} className="w-full" />
       </div>
-      <div className="mt-3 grid grid-cols-4 gap-2">
+      <div className="mt-4 grid grid-cols-4 gap-2">
         {PREVIEW_SCREENS.map((s) => (
-          <button key={s.id} type="button" onClick={() => onScreen(s.id)} className={cx("overflow-hidden rounded-lg ring-1", screen === s.id ? "ring-2 ring-brand" : "ring-line")}>
+          <button key={s.id} type="button" onClick={() => onScreen(s.id)} className={cx("overflow-hidden ring-1", screen === s.id ? "ring-2 ring-ink ring-offset-2 ring-offset-cream" : "ring-line hover:ring-ink")}>
             <BoothPreview doc={doc} screen={s.id} assetUrls={assetUrls} className="pointer-events-none w-full" />
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[11px] text-muted">Preview of the booth screens. The booth gets the new look within about 5 minutes (or with Sync now).</p>
+      <p className="mt-3 text-[11px] text-muted">Preview of the booth screens. The booth gets the new look within about 5 minutes (or with Sync now).</p>
     </div>
   );
 }
@@ -410,10 +412,10 @@ export function LookEditor(props: {
   };
 
   return (
-    <div className="-mx-4 -my-6 flex min-h-[calc(100vh-4rem)] flex-col bg-cream/40 sm:-mx-6 lg:-mx-8">
+    <div className="-mx-4 -my-6 flex min-h-[calc(100vh-4rem)] flex-col sm:-mx-6 lg:-mx-10 lg:-my-9">
       <BoothFontFaces />
-      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-white px-4 py-3 sm:px-6">
-        <Link href={base} className="text-sm text-muted hover:text-ink">
+      <header className="flex flex-wrap items-center gap-3 border-b border-ink bg-paper px-4 py-3 sm:px-6">
+        <Link href={base} className="label hover:text-ink">
           ← Booth look
         </Link>
         <input
@@ -423,11 +425,11 @@ export function LookEditor(props: {
             setDirty(true);
           }}
           aria-label="Look name"
-          className="min-w-0 flex-1 rounded-lg px-2 py-1 text-base font-semibold hover:ring-1 hover:ring-line focus:outline-none focus:ring-2 focus:ring-brand"
+          className="min-w-0 flex-1 border-l border-line bg-transparent px-3 py-1 font-display text-lg ring-inset hover:ring-1 hover:ring-line-strong focus:ring-2 focus:ring-ink focus:outline-none"
           data-testid="look-name"
         />
-        {props.look.isDefault ? <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-600">Default look</span> : null}
-        <span className={cx("text-xs", status.error ? "text-bad" : "text-muted")} data-testid="look-status">
+        {props.look.isDefault ? <Badge tone="brand">Default look</Badge> : null}
+        <span className={cx("num text-xs", status.error ? "text-bad" : "text-muted")} data-testid="look-status">
           {status.msg ?? (dirty ? "Unsaved changes" : "Saved")}
         </span>
         <button type="button" className={btn("primary")} onClick={save} disabled={status.busy || !name.trim() || blocking} data-testid="look-save" title={blocking ? "Fix the colours first" : undefined}>
@@ -436,8 +438,8 @@ export function LookEditor(props: {
       </header>
 
       <div className="grid flex-1 lg:grid-cols-[minmax(340px,420px)_1fr]">
-        <aside className="border-b border-line bg-white lg:border-b-0 lg:border-r">
-          <nav className="flex flex-wrap gap-1 border-b border-line px-3 py-2" role="tablist">
+        <aside className="border-b border-line bg-paper lg:border-r lg:border-b-0">
+          <nav className="flex flex-wrap border-b border-line" role="tablist">
             {TABS.filter((t) => t.id !== "photoboxes" || id).map((t) => (
               <button
                 key={t.id}
@@ -446,7 +448,7 @@ export function LookEditor(props: {
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
                 data-testid={`look-tab-${t.id}`}
-                className={cx("shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold", tab === t.id ? "bg-ink text-white" : "text-muted hover:bg-cream hover:text-ink")}
+                className={cx("shrink-0 border-r border-b border-line px-3 py-2 text-xs font-medium -mb-px", tab === t.id ? "bg-ink text-paper" : "text-muted hover:bg-cream hover:text-ink")}
               >
                 {t.label}
               </button>
@@ -502,7 +504,7 @@ export function LookEditor(props: {
                     {props.photoboxes.map((p) => {
                       const other = p.boothThemeId && p.boothThemeId !== id;
                       return (
-                        <label key={p.id} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 ring-1 ring-line">
+                        <label key={p.id} className="flex items-center gap-2.5 border-b border-line px-1 py-2 first:border-t">
                           <input
                             type="checkbox"
                             checked={picked.includes(p.id)}

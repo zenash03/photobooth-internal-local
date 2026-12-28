@@ -18,7 +18,7 @@ function niceMax(v: number): number {
   return Math.ceil(v / step) * step;
 }
 
-/** Prints left on the loaded media over time: one series, so no legend; crosshair + tooltip on hover/keys. */
+/** Prints left on the loaded media over time: one series, so no legend; crosshair and readout on hover or arrow keys. */
 export function PrintsLeftChart({ points, from, to }: { points: PrintsPoint[]; from: string; to: string }) {
   const [active, setActive] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -94,7 +94,7 @@ export function PrintsLeftChart({ points, from, to }: { points: PrintsPoint[]; f
         viewBox={`0 0 ${W} ${H}`}
         width={W}
         height={H}
-        className="block touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="block h-auto w-full touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         role="img"
         aria-label={`Prints left over the last 24 hours. Now ${last.value}.`}
         tabIndex={0}
@@ -106,36 +106,36 @@ export function PrintsLeftChart({ points, from, to }: { points: PrintsPoint[]; f
         {geo.yTicks.map((v) => (
           <g key={v}>
             <line x1={M.left} x2={W - M.right} y1={geo.y(v)} y2={geo.y(v)} stroke={v === 0 ? "var(--axis)" : "var(--gridline)"} strokeWidth={1} />
-            <text x={M.left - 8} y={geo.y(v)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--text-secondary)">
+            <text x={M.left - 8} y={geo.y(v)} dy="0.32em" textAnchor="end" fontSize={10.5} fill="var(--text-secondary)">
               {num.format(v)}
             </text>
           </g>
         ))}
         {geo.xTicks.map((t, i) => (
-          <text key={t} x={geo.x(t)} y={H - 8} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"} fontSize={11} fill="var(--text-secondary)">
+          <text key={t} x={geo.x(t)} y={H - 8} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"} fontSize={10.5} fill="var(--text-secondary)">
             {i === 4 ? "now" : time.format(new Date(t))}
           </text>
         ))}
-        <path d={geo.area} fill="var(--series-1)" opacity={0.1} />
-        <path d={geo.line} fill="none" stroke="var(--series-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={last.x} cy={last.y} r={4} fill="var(--series-1)" stroke="var(--surface-1)" strokeWidth={2} />
-        <text x={last.x + 8} y={last.y} dy="0.32em" fontSize={12} fontWeight={600} fill="var(--text-primary)">
+        <path d={geo.area} fill="var(--series-1)" opacity={0.05} />
+        <path d={geo.line} fill="none" stroke="var(--series-1)" strokeWidth={1.5} strokeLinejoin="miter" strokeLinecap="square" />
+        <rect x={last.x - 3.5} y={last.y - 3.5} width={7} height={7} fill="var(--series-2)" />
+        <text x={last.x + 8} y={last.y} dy="0.32em" fontSize={12} fontWeight={500} fill="var(--series-2)">
           {num.format(last.value)}
         </text>
         {hovered ? (
           <g pointerEvents="none">
-            <line x1={hovered.x} x2={hovered.x} y1={M.top} y2={H - M.bottom} stroke="var(--axis)" strokeWidth={1} />
-            <circle cx={hovered.x} cy={hovered.y} r={4} fill="var(--series-1)" stroke="var(--surface-1)" strokeWidth={2} />
+            <line x1={hovered.x} x2={hovered.x} y1={M.top} y2={H - M.bottom} stroke="var(--axis)" strokeWidth={1} strokeDasharray="2 3" />
+            <rect x={hovered.x - 3.5} y={hovered.y - 3.5} width={7} height={7} fill="var(--surface-1)" stroke="var(--series-1)" strokeWidth={1.5} />
           </g>
         ) : null}
       </svg>
       {hovered ? (
         <div
-          className="pointer-events-none absolute top-0 rounded-md border border-line bg-white px-2.5 py-1.5 text-xs shadow-sm"
+          className="pointer-events-none absolute top-0 border border-ink bg-paper px-2.5 py-1.5 text-xs"
           style={{ left: `${(hovered.x / W) * 100}%`, transform: hovered.x > W * 0.7 ? "translateX(calc(-100% - 8px))" : "translateX(8px)" }}
         >
-          <p className="text-sm font-semibold text-[color:var(--text-primary)]">{num.format(hovered.value)} prints left</p>
-          <p className="text-[color:var(--text-secondary)]">{dayTime.format(new Date(hovered.at))} WIB</p>
+          <p className="num text-sm text-[color:var(--text-primary)]">{num.format(hovered.value)} prints left</p>
+          <p className="font-mono text-[0.6875rem] text-[color:var(--text-secondary)]">{dayTime.format(new Date(hovered.at))} WIB</p>
         </div>
       ) : null}
     </div>

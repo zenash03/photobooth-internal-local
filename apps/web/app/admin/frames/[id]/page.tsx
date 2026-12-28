@@ -10,7 +10,7 @@ import { designHandoff } from "@/lib/server/designs";
 import { categorySuggestions, formatName, frameMeta, slotsOf } from "@/lib/server/frames";
 import { requirePlatformAdmin } from "@/lib/server/tenant";
 
-export const metadata: Metadata = { title: "Edit Snap2Snap frame" };
+export const metadata: Metadata = { title: "Edit MemoriAbadi frame" };
 
 /** Auth + uncached Prisma; cannot be an instant segment. */
 export const instant = false;
@@ -31,7 +31,7 @@ export default async function EditPlatformFramePage({ params, searchParams }: { 
   const fromDesign = await designHandoff(null, typeof sp.design === "string" ? sp.design : undefined);
   return (
     <>
-      <PageHeader eyebrow="Snap2Snap frames" title={`Edit “${frame.name}”`} description="Changes reach the photoboxes within about 5 minutes." />
+      <PageHeader eyebrow="MemoriAbadi frames" title={`Edit “${frame.name}”`} description="Changes reach the photoboxes within about 5 minutes." />
       <FrameEditor
         save={savePlatformFrame.bind(null, frame.id)}
         cancelHref="/admin/frames"

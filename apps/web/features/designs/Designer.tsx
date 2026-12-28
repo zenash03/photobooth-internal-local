@@ -54,7 +54,7 @@ import { UiIcon, type UiIconName } from "./ui-icons";
 export type DesignAssetInfo = { id: string; name: string; width: number; height: number; mimeType: string };
 
 export type DesignerProps = {
-  /** Tenant slug, or null for Snap2Snap staff. */
+  /** Tenant slug, or null for MemoriAbadi staff. */
   slug: string | null;
   designId: string | null;
   name: string;
@@ -62,7 +62,7 @@ export type DesignerProps = {
   assets: DesignAssetInfo[];
   /** Staff pictures used by shared templates (not shown in Uploads). */
   sharedAssets: DesignAssetInfo[];
-  /** Saved templates: this business's own and Snap2Snap's. */
+  /** Saved templates: this business's own and MemoriAbadi's. */
   templates: SavedTemplate[];
   designsPath: string;
   framesPath: string;
@@ -317,8 +317,8 @@ export default function Designer(props: DesignerProps) {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-cream-200 text-ink">
       {/* Top bar */}
-      <header className="flex flex-wrap items-center gap-2 border-b border-line bg-white px-3 py-2">
-        <a href={props.designsPath} className="flex items-center gap-1 rounded-full px-2 py-1.5 text-sm font-medium text-muted hover:bg-cream" title="Back to designs">
+      <header className="flex flex-wrap items-center gap-2 border-b border-ink bg-paper px-3 py-2">
+        <a href={props.designsPath} className="label flex items-center gap-1 px-2 py-1.5 hover:text-ink" title="Back to designs">
           <UiIcon name="back" />
           Designs
         </a>
@@ -326,19 +326,19 @@ export default function Designer(props: DesignerProps) {
           value={name}
           onChange={(e) => setName(e.target.value.slice(0, 80))}
           aria-label="Design name"
-          className="w-56 rounded-lg border-0 px-2 py-1.5 text-sm font-semibold ring-1 ring-transparent hover:ring-line focus:ring-2 focus:ring-brand focus:outline-none"
+          className="w-56 border-0 bg-transparent px-2 py-1.5 font-display text-base ring-1 ring-transparent ring-inset hover:ring-line-strong focus:ring-2 focus:ring-ink focus:outline-none"
         />
-        <span className="hidden text-xs text-muted sm:inline">
-          {FORMAT_LABEL[doc.format]} · {sheet.width}×{sheet.height}
+        <span className="num hidden border-l border-line pl-3 text-xs text-muted sm:inline">
+          {FORMAT_LABEL[doc.format]} · {sheet.width}×{sheet.height} px
         </span>
-        <div className="ml-2 flex items-center gap-1">
+        <div className="ml-1 flex items-center border-l border-line pl-2">
           <ToolButton icon="undo" label="Undo (Ctrl+Z)" disabled={!history.canUndo} onClick={history.undo} testId="undo" />
           <ToolButton icon="redo" label="Redo (Ctrl+Y)" disabled={!history.canRedo} onClick={history.redo} testId="redo" />
         </div>
         <div className="ml-auto flex items-center gap-2">
           <span
             data-testid="save-status"
-            className={cx("max-w-[22rem] truncate text-xs", status.kind === "error" ? "text-bad" : "text-muted")}
+            className={cx("num max-w-[22rem] truncate text-xs", status.kind === "error" ? "text-bad" : "text-muted")}
             title={status.text}
           >
             {status.kind === "saving" || status.kind === "error"
@@ -366,7 +366,7 @@ export default function Designer(props: DesignerProps) {
 
       <div className="flex min-h-0 flex-1">
         {/* Tab rail */}
-        <nav className="flex w-[4.5rem] shrink-0 flex-col items-stretch gap-1 border-r border-line bg-white py-2">
+        <nav className="flex w-[4.5rem] shrink-0 flex-col items-stretch border-r border-ink bg-paper">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -374,8 +374,8 @@ export default function Designer(props: DesignerProps) {
               data-testid={`tab-${t.id}`}
               onClick={() => setTab(t.id)}
               className={cx(
-                "mx-1 flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-medium",
-                tab === t.id ? "bg-brand-50 text-brand-600" : "text-muted hover:bg-cream",
+                "flex flex-col items-center gap-1 border-b border-line px-1 py-2.5 text-[11px] font-medium",
+                tab === t.id ? "bg-ink text-paper" : "text-muted hover:bg-cream hover:text-ink",
               )}
             >
               <UiIcon name={t.icon} className="h-5 w-5" />
@@ -385,7 +385,7 @@ export default function Designer(props: DesignerProps) {
         </nav>
 
         {/* Tab panel */}
-        <aside className="w-72 shrink-0 overflow-y-auto border-r border-line bg-white p-4">
+        <aside className="w-72 shrink-0 overflow-y-auto border-r border-line bg-paper p-4">
           {tab === "templates" ? (
             <TemplatesPanel
               doc={doc}
@@ -493,7 +493,7 @@ export default function Designer(props: DesignerProps) {
         <main className="relative flex min-w-0 flex-1 flex-col">
           <div ref={areaRef} className="relative flex-1 overflow-auto" data-testid="work-area">
             <div className="flex min-h-full min-w-full items-center justify-center p-8" style={{ width: "max-content", height: "max-content" }}>
-              <div className="bg-white shadow-lg ring-1 ring-line" data-testid="sheet">
+              <div className="crop bg-white ring-1 ring-line-strong" data-testid="sheet">
                 {fontsReady ? (
                   <DesignCanvas
                     ref={canvasRef}
@@ -514,16 +514,16 @@ export default function Designer(props: DesignerProps) {
               </div>
             </div>
           </div>
-          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white px-2 py-1 text-xs shadow ring-1 ring-line">
+          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-0.5 bg-paper px-1 py-0.5 text-xs ring-1 ring-ink">
             <ToolButton icon="zoomOut" label="Zoom out" onClick={() => setZoom((z) => Math.max(0.25, +(z / 1.25).toFixed(2)))} />
-            <span className="w-12 text-center tabular-nums">{Math.round(scale * 100)}%</span>
+            <span className="num w-12 text-center">{Math.round(scale * 100)}%</span>
             <ToolButton icon="zoomIn" label="Zoom in" onClick={() => setZoom((z) => Math.min(6, +(z * 1.25).toFixed(2)))} />
             <ToolButton icon="fit" label="Fit to screen" onClick={() => setZoom(1)} />
           </div>
         </main>
 
         {/* Properties */}
-        <aside className="w-72 shrink-0 overflow-y-auto border-l border-line bg-white p-4" data-testid="properties">
+        <aside className="w-72 shrink-0 overflow-y-auto border-l border-line bg-paper p-4" data-testid="properties">
           {selectedEl ? (
             <ElementProperties
               key={selectedEl.id}
@@ -569,8 +569,8 @@ export default function Designer(props: DesignerProps) {
 
 const btn = (variant: "primary" | "secondary") =>
   cx(
-    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-    variant === "primary" ? "bg-brand text-white hover:bg-brand-600" : "bg-white text-ink ring-1 ring-inset ring-line hover:bg-cream",
+    "inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+    variant === "primary" ? "bg-ink text-paper ring-1 ring-ink ring-inset hover:bg-brand hover:ring-brand" : "bg-paper text-ink ring-1 ring-ink ring-inset hover:bg-ink hover:text-paper",
   );
 
 function ToolButton(props: { icon: UiIconName; label: string; onClick: () => void; disabled?: boolean; active?: boolean; testId?: string }) {
@@ -584,8 +584,8 @@ function ToolButton(props: { icon: UiIconName; label: string; onClick: () => voi
       onClick={props.onClick}
       data-testid={props.testId}
       className={cx(
-        "grid h-8 w-8 place-items-center rounded-lg text-ink hover:bg-cream disabled:opacity-30 disabled:hover:bg-transparent",
-        props.active && "bg-brand-50 text-brand-600",
+        "grid h-8 w-8 place-items-center text-ink hover:bg-cream-200 disabled:opacity-30 disabled:hover:bg-transparent",
+        props.active && "bg-ink text-paper hover:bg-ink",
       )}
     >
       <UiIcon name={props.icon} />
@@ -596,8 +596,8 @@ function ToolButton(props: { icon: UiIconName; label: string; onClick: () => voi
 function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <section className="mb-5">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h3>
+      <div className="mb-2.5 flex items-center justify-between border-b border-line pb-1.5">
+        <h3 className="label font-sans">{title}</h3>
         {action}
       </div>
       {children}
@@ -610,7 +610,7 @@ function Slider(props: { label: string; value: number; min: number; max: number;
     <label className="mb-2 block">
       <span className="flex justify-between text-xs text-muted">
         <span>{props.label}</span>
-        <span className="tabular-nums text-ink">
+        <span className="num text-ink">
           {props.value}
           {props.unit ?? ""}
         </span>
@@ -623,7 +623,7 @@ function Slider(props: { label: string; value: number; min: number; max: number;
         value={props.value}
         onChange={(e) => props.onChange(Number(e.target.value))}
         data-testid={props.testId}
-        className="w-full accent-brand"
+        className="w-full accent-ink"
       />
     </label>
   );
@@ -637,7 +637,7 @@ function ColorPicker(props: { value: string | null; onChange: (v: string | null)
           type="button"
           title="None"
           onClick={() => props.onChange(null)}
-          className={cx("h-7 w-7 rounded-full bg-white ring-1 ring-line", props.value === null && "ring-2 ring-brand")}
+          className={cx("h-7 w-7 bg-white ring-1 ring-line-strong", props.value === null && "ring-2 ring-ink ring-offset-1")}
           style={{ backgroundImage: "linear-gradient(135deg, transparent 45%, #c8323c 45%, #c8323c 55%, transparent 55%)" }}
         />
       ) : null}
@@ -647,7 +647,7 @@ function ColorPicker(props: { value: string | null; onChange: (v: string | null)
           type="button"
           title={c}
           onClick={() => props.onChange(c)}
-          className={cx("h-7 w-7 rounded-full ring-1 ring-line", props.value?.toLowerCase() === c && "ring-2 ring-brand ring-offset-1")}
+          className={cx("h-7 w-7 ring-1 ring-line-strong", props.value?.toLowerCase() === c && "ring-2 ring-ink ring-offset-1")}
           style={{ background: c }}
         />
       ))}
@@ -657,7 +657,7 @@ function ColorPicker(props: { value: string | null; onChange: (v: string | null)
         onChange={(e) => props.onChange(e.target.value)}
         title="Any colour"
         data-testid={props.testId}
-        className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0"
+        className="h-7 w-9 cursor-pointer border-0 bg-transparent p-0"
       />
     </div>
   );
@@ -666,7 +666,7 @@ function ColorPicker(props: { value: string | null; onChange: (v: string | null)
 function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string; testId?: string }) {
   return (
     <label className="mb-2 flex cursor-pointer items-start gap-2 text-sm">
-      <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} data-testid={props.testId} className="mt-0.5 accent-brand" />
+      <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} data-testid={props.testId} className="mt-0.5 accent-ink" />
       <span>
         {props.label}
         {props.hint ? <span className="block text-xs text-muted">{props.hint}</span> : null}
@@ -685,7 +685,7 @@ function Num(props: { label: string; value: number; onChange: (v: number) => voi
         min={props.min}
         max={props.max}
         onChange={(e) => Number.isFinite(e.target.valueAsNumber) && props.onChange(e.target.valueAsNumber)}
-        className={cx(inputClass, "mt-1 px-2 py-1.5 tabular-nums")}
+        className={cx(inputClass, "num mt-1 px-2 py-1.5")}
       />
     </label>
   );
@@ -696,7 +696,7 @@ function SlotDiagram({ format, slots, color = "#ffffff", className = "h-24" }: {
   const { width, height } = sheetSize(format);
   const all = format === "strip-pair" ? [...slots, ...slots.map((s) => ({ ...s, x: s.x + 600 }))] : slots;
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className={cx("rounded ring-1 ring-line", className)} style={{ background: color }}>
+    <svg viewBox={`0 0 ${width} ${height}`} className={cx("ring-1 ring-line-strong", className)} style={{ background: color }}>
       {all.map((s, i) => (
         <rect key={i} x={s.x} y={s.y} width={s.width} height={s.height} fill="#cfc6bc" />
       ))}
@@ -756,7 +756,7 @@ function TemplatesPanel(props: {
               type="button"
               data-testid={`template-cat-${c.id}`}
               onClick={() => setCategory(c.id as typeof category)}
-              className={cx("rounded-full px-2.5 py-1 text-xs font-medium ring-1", category === c.id ? "bg-ink text-white ring-ink" : "ring-line hover:bg-cream")}
+              className={cx("px-2 py-0.5 text-xs font-medium ring-1 ring-inset", category === c.id ? "bg-ink text-paper ring-ink" : "ring-line-strong hover:bg-cream")}
             >
               {c.label}
             </button>
@@ -764,23 +764,23 @@ function TemplatesPanel(props: {
         </div>
         {shownSaved.length ? (
           <>
-            <h4 className="mb-2 text-xs font-semibold text-muted">Saved templates</h4>
+            <h4 className="label mb-2">Saved templates</h4>
             <div className="mb-4 grid grid-cols-2 gap-3">
               {shownSaved.map((t) => (
                 <div key={t.id} className="group relative">
                   <button type="button" onClick={() => props.onPick(t.doc)} data-testid="saved-template" className="block w-full text-left">
-                    <div className="flex justify-center rounded-xl bg-cream p-2 ring-1 ring-line group-hover:ring-2 group-hover:ring-brand">
+                    <div className="flex justify-center bg-cream-200 p-2 ring-1 ring-line group-hover:ring-2 group-hover:ring-ink">
                       <DesignPreview doc={t.doc} assetUrls={props.assetUrls} className="h-36" />
                     </div>
                     <span className="mt-1 block truncate text-xs font-medium">{t.name}</span>
-                    <span className="block text-[10px] text-muted">{t.mine ? (props.shared ? "Shared with all businesses" : "Yours") : "From Snap2Snap"}</span>
+                    <span className="block text-[10px] text-muted">{t.mine ? (props.shared ? "Shared with all businesses" : "Yours") : "From MemoriAbadi"}</span>
                   </button>
                   {t.mine ? (
                     <button
                       type="button"
                       title="Delete template"
                       onClick={() => props.onDeleteTemplate(t.id)}
-                      className="absolute right-1 top-1 hidden rounded bg-white/90 p-1 text-bad shadow group-hover:block"
+                      className="absolute top-1 right-1 hidden bg-paper p-1 text-bad ring-1 ring-bad group-hover:block"
                     >
                       <UiIcon name="trash" className="h-3.5 w-3.5" />
                     </button>
@@ -794,7 +794,7 @@ function TemplatesPanel(props: {
           <div className="grid grid-cols-2 gap-3">
             {shownBuiltIn.map((t) => (
               <button key={t.id} type="button" onClick={() => props.onPick(t.doc)} data-testid={`starter-${t.id}`} className="group text-left">
-                <div className="flex justify-center rounded-xl bg-cream p-2 ring-1 ring-line group-hover:ring-2 group-hover:ring-brand">
+                <div className="flex justify-center bg-cream-200 p-2 ring-1 ring-line group-hover:ring-2 group-hover:ring-ink">
                   <DesignPreview doc={t.doc} assetUrls={props.assetUrls} className="h-36" />
                 </div>
                 <span className="mt-1 block text-xs font-medium">{t.label}</span>
@@ -821,8 +821,8 @@ function QuickEdit(props: { doc: DesignDoc; onText: (id: string, text: string) =
   const texts = templateTexts(props.doc);
   const colors = designColors(props.doc);
   return (
-    <section className="mb-5 rounded-xl bg-brand-50 p-3 ring-1 ring-brand/20" data-testid="quick-edit">
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-brand-600">Make it yours</h3>
+    <section className="mb-5 border border-ink bg-cream p-3" data-testid="quick-edit">
+      <h3 className="label mb-2 font-sans text-ink">Make it yours</h3>
       {texts.length ? (
         <div className="mb-3 space-y-2">
           {texts.map((t, i) => (
@@ -839,10 +839,10 @@ function QuickEdit(props: { doc: DesignDoc; onText: (id: string, text: string) =
       ) : null}
       {colors.length ? (
         <>
-          <h4 className="mb-1.5 text-xs text-muted">Colours (changes it everywhere)</h4>
+          <h4 className="label mb-1.5">Colours (changes it everywhere)</h4>
           <div className="flex flex-wrap gap-2">
             {colors.map((c, i) => (
-              <label key={`${i}-${c}`} className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full ring-1 ring-line" style={{ background: c }} title={i === 0 ? "Background" : c}>
+              <label key={`${i}-${c}`} className="relative h-8 w-8 cursor-pointer overflow-hidden ring-1 ring-line-strong" style={{ background: c }} title={i === 0 ? "Background" : c}>
                 <input
                   type="color"
                   value={c}
@@ -909,8 +909,8 @@ function LayoutPanel(props: { doc: DesignDoc; onFormat: (f: FrameFormatName) => 
               data-testid={`format-${f}`}
               onClick={() => props.onFormat(f)}
               className={cx(
-                "flex w-full items-center gap-3 rounded-xl p-2 text-left ring-1",
-                doc.format === f ? "bg-brand-50 ring-2 ring-brand" : "ring-line hover:bg-cream",
+                "flex w-full items-center gap-3 p-2 text-left ring-1 ring-inset",
+                doc.format === f ? "bg-cream ring-2 ring-ink" : "ring-line hover:bg-cream",
               )}
             >
               <SlotDiagram format={f} slots={layoutsFor(f).find((l) => l.id === defaultLayout(f))!.slots} className="h-14" />
@@ -930,7 +930,7 @@ function LayoutPanel(props: { doc: DesignDoc; onFormat: (f: FrameFormatName) => 
               type="button"
               data-testid={`layout-${l.id}`}
               onClick={() => props.onLayout(l.id)}
-              className={cx("flex flex-col items-center gap-1 rounded-xl p-1.5 ring-1", doc.layoutId === l.id ? "bg-brand-50 ring-2 ring-brand" : "ring-line hover:bg-cream")}
+              className={cx("flex flex-col items-center gap-1 p-1.5 ring-1 ring-inset", doc.layoutId === l.id ? "bg-cream ring-2 ring-ink" : "ring-line hover:bg-cream")}
             >
               <SlotDiagram format={doc.format} slots={l.slots} className="h-16" />
               <span className="text-[11px] font-medium">{l.label}</span>
@@ -986,7 +986,7 @@ function ElementsPanel({ onAdd }: { onAdd: (make: (d: DesignDoc) => DesignElemen
               title={s.label}
               data-testid={`shape-${s.id}`}
               onClick={() => onAdd(s.make)}
-              className="grid aspect-square place-items-center rounded-xl bg-cream ring-1 ring-line hover:ring-brand"
+              className="grid aspect-square place-items-center bg-cream ring-1 ring-line ring-inset hover:ring-ink"
             >
               <svg viewBox="0 0 40 40" className="h-8 w-8 fill-ink/80">
                 {s.draw}
@@ -1005,7 +1005,7 @@ function ElementsPanel({ onAdd }: { onAdd: (make: (d: DesignDoc) => DesignElemen
               title={i.label}
               data-testid={`icon-${i.name}`}
               onClick={() => onAdd((d) => makeIcon(d, i.name))}
-              className="grid aspect-square place-items-center rounded-lg hover:bg-cream"
+              className="grid aspect-square place-items-center hover:bg-cream-200"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- inline SVG data URL */}
               <img src={iconDataUrl(i.name, "#1f1a24", 2)} alt="" className="h-7 w-7" />
@@ -1024,13 +1024,13 @@ function TextPanel({ onAdd }: { onAdd: (kind: "heading" | "subheading" | "body",
     <>
       <Section title="Add text">
         <div className="space-y-2">
-          <button type="button" onClick={() => onAdd("heading")} data-testid="add-heading" className="w-full rounded-xl bg-cream px-3 py-3 text-left text-xl font-bold ring-1 ring-line hover:ring-brand">
+          <button type="button" onClick={() => onAdd("heading")} data-testid="add-heading" className="w-full bg-cream px-3 py-3 text-left text-xl font-bold ring-1 ring-line ring-inset hover:ring-ink">
             Add a heading
           </button>
-          <button type="button" onClick={() => onAdd("subheading")} className="w-full rounded-xl bg-cream px-3 py-2.5 text-left text-base ring-1 ring-line hover:ring-brand">
+          <button type="button" onClick={() => onAdd("subheading")} className="w-full bg-cream px-3 py-2.5 text-left text-base ring-1 ring-line ring-inset hover:ring-ink">
             Add a subheading
           </button>
-          <button type="button" onClick={() => onAdd("body")} className="w-full rounded-xl bg-cream px-3 py-2 text-left text-sm ring-1 ring-line hover:ring-brand">
+          <button type="button" onClick={() => onAdd("body")} className="w-full bg-cream px-3 py-2 text-left text-sm ring-1 ring-line ring-inset hover:ring-ink">
             Add a little text
           </button>
         </div>
@@ -1042,7 +1042,7 @@ function TextPanel({ onAdd }: { onAdd: (kind: "heading" | "subheading" | "body",
               key={k}
               type="button"
               onClick={() => onAdd("subheading", k)}
-              className="w-full rounded-xl px-3 py-2 text-left text-lg ring-1 ring-line hover:bg-cream"
+              className="w-full px-3 py-2 text-left text-lg ring-1 ring-line ring-inset hover:bg-cream"
               style={{ fontFamily: DESIGN_FONTS[k].family }}
             >
               {DESIGN_FONTS[k].label}
@@ -1145,14 +1145,14 @@ function UploadsPanel(props: {
                 type="button"
                 onClick={() => props.onUse(a)}
                 title={`Add ${a.name}`}
-                className="block w-full overflow-hidden rounded-lg ring-1 ring-line hover:ring-2 hover:ring-brand"
+                className="block w-full overflow-hidden bg-cream-200 ring-1 ring-line hover:ring-2 hover:ring-ink"
                 style={{ backgroundImage: "repeating-conic-gradient(#eee 0 25%, #fff 0 50%)", backgroundSize: "16px 16px" }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- private picture route */}
                 <img src={assetUrl(a.id)} alt={a.name} className="aspect-square w-full object-contain" loading="lazy" />
               </button>
               <div className="absolute inset-x-1 bottom-1 hidden justify-between gap-1 group-hover:flex">
-                <button type="button" onClick={() => props.onBackground(a)} className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium shadow">
+                <button type="button" onClick={() => props.onBackground(a)} className="bg-paper px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-ink">
                   Background
                 </button>
                 <button
@@ -1163,7 +1163,7 @@ function UploadsPanel(props: {
                     const r = await deleteDesignAsset(props.slug, a.id);
                     if (r.ok) props.onDeleted(a.id);
                   }}
-                  className="rounded bg-white/90 px-1 py-0.5 text-bad shadow"
+                  className="bg-paper px-1 py-0.5 text-bad ring-1 ring-bad"
                 >
                   <UiIcon name="trash" className="h-3.5 w-3.5" />
                 </button>
@@ -1210,17 +1210,17 @@ function BackgroundPanel(props: {
         {bg.image ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- private picture route */}
-            <img src={assetUrl(bg.image.assetId)} alt="" className="mb-2 h-28 w-full rounded-lg object-cover ring-1 ring-line" />
+            <img src={assetUrl(bg.image.assetId)} alt="" className="mb-2 h-28 w-full object-cover ring-1 ring-line" />
             <button type="button" onClick={() => props.onImage(null)} className="mb-4 text-xs font-medium text-bad hover:underline">
               Remove background picture
             </button>
-            <h4 className="mb-2 text-xs font-semibold text-muted">Adjust</h4>
+            <h4 className="label mb-2">Adjust</h4>
             <FilterSliders value={bg.image.filters} onChange={props.onFilters} />
           </>
         ) : props.assets.length ? (
           <div className="grid grid-cols-3 gap-1.5">
             {props.assets.map((a) => (
-              <button key={a.id} type="button" onClick={() => props.onImage(a.id)} className="overflow-hidden rounded ring-1 ring-line hover:ring-2 hover:ring-brand">
+              <button key={a.id} type="button" onClick={() => props.onImage(a.id)} className="overflow-hidden ring-1 ring-line hover:ring-2 hover:ring-ink">
                 {/* eslint-disable-next-line @next/next/no-img-element -- private picture route */}
                 <img src={assetUrl(a.id)} alt={a.name} className="aspect-square w-full object-cover" loading="lazy" />
               </button>
@@ -1256,7 +1256,7 @@ function LayersPanel(props: {
     <li
       key={e.id}
       data-testid="layer-row"
-      className={cx("flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm", props.selected === e.id ? "bg-brand-50" : "hover:bg-cream")}
+      className={cx("flex items-center gap-1 px-2 py-1.5 text-sm", props.selected === e.id ? "bg-cream-200 ring-1 ring-ink ring-inset" : "hover:bg-cream")}
     >
       <button type="button" onClick={() => props.onSelect(e.id)} className={cx("min-w-0 flex-1 truncate text-left", e.hidden && "text-muted line-through")}>
         {elementLabel(e)}
@@ -1273,13 +1273,13 @@ function LayersPanel(props: {
       <Section title="Layers (top first)">
         {props.doc.elements.length === 0 ? <p className="text-xs text-muted">Nothing added yet.</p> : null}
         <ul className="space-y-0.5">{over.map(row)}</ul>
-        <div className="my-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-accent-600">
-          <span className="h-px flex-1 bg-accent/40" />
+        <div className="label my-2 flex items-center gap-2 text-ink">
+          <span className="h-px flex-1 border-t border-dashed border-ink" />
           Guest photos ({props.doc.slots.length})
-          <span className="h-px flex-1 bg-accent/40" />
+          <span className="h-px flex-1 border-t border-dashed border-ink" />
         </div>
         <ul className="space-y-0.5">{under.map(row)}</ul>
-        <div className="mt-1 rounded-lg px-2 py-1.5 text-sm text-muted">Background</div>
+        <div className="mt-1 border-t border-line px-2 py-1.5 text-sm text-muted">Background</div>
       </Section>
       <p className="text-xs text-muted">Things above “Guest photos” can cover the photos (stickers on a corner). Things below only show around them, like a border.</p>
     </>
@@ -1307,7 +1307,7 @@ function ElementProperties({
   return (
     <>
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">{elementLabel(el)}</h2>
+        <h2 className="font-display text-base">{elementLabel(el)}</h2>
         <div className="flex">
           <ToolButton icon="copy" label="Duplicate (Ctrl+D)" onClick={props.onDuplicate} testId="duplicate" />
           <ToolButton icon="trash" label="Delete (Del)" onClick={props.onDelete} testId="delete" />
@@ -1345,11 +1345,11 @@ function ElementProperties({
             <ToolButton icon="alignCenter" label="Align centre" active={el.align === "center"} onClick={() => onPatch({ align: "center" })} />
             <ToolButton icon="alignRight" label="Align right" active={el.align === "right"} onClick={() => onPatch({ align: "right" })} />
           </div>
-          <h4 className="mb-1.5 text-xs text-muted">Colour</h4>
+          <h4 className="label mb-1.5">Colour</h4>
           <ColorPicker value={el.fill} onChange={(c) => c && onPatch({ fill: c }, key("fill"))} />
           <div className="mt-3">
             <Slider label="Letter spacing" value={el.letterSpacing} min={-10} max={60} onChange={(v) => onPatch({ letterSpacing: v }, key("ls"))} />
-            <h4 className="mb-1.5 text-xs text-muted">Outline</h4>
+            <h4 className="label mb-1.5">Outline</h4>
             <ColorPicker value={el.stroke} allowNone onChange={(c) => onPatch({ stroke: c, strokeWidth: c ? Math.max(el.strokeWidth, 3) : 0 }, key("stroke"))} />
             {el.stroke ? <Slider label="Outline width" value={el.strokeWidth} min={0} max={30} onChange={(v) => onPatch({ strokeWidth: v }, key("sw"))} /> : null}
           </div>
@@ -1360,11 +1360,11 @@ function ElementProperties({
         <Section title="Shape">
           {el.shape !== "line" ? (
             <>
-              <h4 className="mb-1.5 text-xs text-muted">Fill</h4>
+              <h4 className="label mb-1.5">Fill</h4>
               <ColorPicker value={el.fill} allowNone onChange={(c) => onPatch({ fill: c }, key("fill"))} testId="shape-fill" />
             </>
           ) : null}
-          <h4 className="mb-1.5 mt-3 text-xs text-muted">{el.shape === "line" ? "Colour" : "Border"}</h4>
+          <h4 className="label mt-3 mb-1.5">{el.shape === "line" ? "Colour" : "Border"}</h4>
           <ColorPicker
             value={el.stroke}
             allowNone={el.shape !== "line"}
@@ -1377,7 +1377,7 @@ function ElementProperties({
 
       {el.type === "icon" ? (
         <Section title="Icon">
-          <h4 className="mb-1.5 text-xs text-muted">Colour</h4>
+          <h4 className="label mb-1.5">Colour</h4>
           <ColorPicker value={el.color} onChange={(c) => c && onPatch({ color: c }, key("color"))} testId="icon-color" />
           <div className="mt-3">
             <Slider label="Line width" value={el.lineWidth} min={0.5} max={4} step={0.25} onChange={(v) => onPatch({ lineWidth: v }, key("lw"))} />
@@ -1432,7 +1432,9 @@ function SlotProperties(props: {
   return (
     <>
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Photo {props.index + 1}</h2>
+        <h2 className="font-display text-base">
+          Photo <span className="num">{String(props.index + 1).padStart(2, "0")}</span>
+        </h2>
         <ToolButton icon="trash" label="Remove photo box" onClick={props.onDelete} disabled={props.count <= 1} testId="delete-slot" />
       </div>
       <p className="mb-3 text-xs text-muted">
@@ -1451,8 +1453,8 @@ function SlotProperties(props: {
 function NothingSelected({ doc }: { doc: DesignDoc }) {
   return (
     <div className="text-sm text-muted">
-      <h2 className="mb-2 text-sm font-semibold text-ink">Tips</h2>
-      <ul className="list-disc space-y-1.5 pl-4 text-xs">
+      <h2 className="label mb-2 border-b border-line pb-1.5 font-sans">How to work the sheet</h2>
+      <ul className="divide-y divide-dashed divide-line text-xs [&>li]:py-2">
         <li>Click something on the frame to change it. Drag the corners to resize, the round handle to rotate.</li>
         <li>Grey boxes are where the {doc.slots.length} guest photo{doc.slots.length === 1 ? "" : "s"} go. Click one to move or resize it.</li>
         <li>Double-click text to type.</li>

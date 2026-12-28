@@ -2,8 +2,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPrisma } from "@memori-abadi/database";
+import { MoreLink, Signal } from "@/components/photobox";
 import { LicenseStatusBadge, LicenseTerm } from "@/components/status";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, formatDate, formatDateTime, timeAgo } from "@/components/ui";
+import { Card, CardTitle, EmptyState, PageHeader, formatDate, formatDateTime, timeAgo } from "@/components/ui";
 import { declineRequest } from "@/features/licenses/actions";
 import { CreateLicenseForm, ExpiryForm, RequestLicenseForm, ResetBindingForm, ToggleLicenseForm } from "@/features/licenses/LicenseForms";
 import { licenseState } from "@/lib/server/licenses";
@@ -22,7 +23,7 @@ export default function LicensesPage({
   searchParams: Promise<{ request?: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading licenses…</p>}>
+    <Suspense fallback={<p className="label">Loading licenses…</p>}>
       <LicensesBody params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -57,6 +58,7 @@ async function LicensesBody({
   return (
     <>
       <PageHeader
+        eyebrow="Licenses · one key per photobox"
         title="Licenses"
         description={
           staff
@@ -84,26 +86,28 @@ async function LicensesBody({
       {pending.length ? (
         <Card className="mb-6">
           <CardTitle>Open requests</CardTitle>
-          <ul className="divide-y divide-line">
+          <ul className="-mt-4 divide-y divide-line">
             {pending.map((r) => (
               <li key={r.id} className="py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-sm text-ink">
-                    <span className="font-semibold">{r.quantity}× {r.photoboxName}</span>
+                    <span className="num mr-2 text-muted">{r.quantity}×</span>
+                    <span className="font-medium">{r.photoboxName}</span>
                     {r.note ? <span className="text-muted"> · “{r.note}”</span> : null}
                   </p>
-                  <p className="text-xs text-muted">
-                    {r.requestedBy} · {timeAgo(r.createdAt)} <Badge tone="amber">Waiting for MemoriAbadi</Badge>
+                  <p className="flex flex-wrap items-center gap-x-3 font-mono text-xs text-muted">
+                    <span>
+                      {r.requestedBy} · {timeAgo(r.createdAt)}
+                    </span>
+                    <Signal tone="warn">Waiting for MemoriAbadi</Signal>
                   </p>
                 </div>
                 {staff ? (
                   <div className="mt-2 flex items-center gap-4">
-                    <Link href={`${base}/licenses?request=${r.id}#issue`} className="text-sm font-semibold text-brand-600 hover:underline">
-                      Issue key →
-                    </Link>
+                    <MoreLink href={`${base}/licenses?request=${r.id}#issue`}>Issue key</MoreLink>
                     <form action={declineRequest.bind(null, slug)}>
                       <input type="hidden" name="requestId" value={r.id} />
-                      <button type="submit" className="text-xs font-semibold text-bad hover:underline">Decline</button>
+                      <button type="submit" className="font-mono text-[0.6875rem] tracking-[0.06em] text-bad uppercase underline-offset-4 hover:underline">Decline</button>
                     </form>
                   </div>
                 ) : null}
@@ -114,13 +118,13 @@ async function LicensesBody({
       ) : null}
 
       <Card>
-        <CardTitle>Your licenses ({licenses.length})</CardTitle>
+        <CardTitle action={<span className="num text-xs text-muted">{licenses.length} keys</span>}>Your licenses</CardTitle>
         {licenses.length === 0 ? (
           <EmptyState title="No licenses yet">
             {staff ? "Generate the first key above." : "Request one above. Once our team sends you the key, enter it in the photobox desktop app."}
           </EmptyState>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="-mt-4 divide-y divide-line">
             {licenses.map((l) => {
               const state = licenseState(l, now);
               const soon = state.status === "active" && l.type === "EXPIRING" && l.expiresAt && l.expiresAt <= in30;
@@ -128,31 +132,36 @@ async function LicensesBody({
                 <li key={l.id} id={l.id} className="scroll-mt-24 py-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-                        {l.label} <LicenseStatusBadge license={l} />
-                        {soon ? <Badge tone="amber">▲ Ends {formatDate(l.expiresAt)}</Badge> : null}
+                      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink">
+                        <span className="font-medium">{l.label}</span>
+                        <LicenseStatusBadge license={l} />
+                        {soon ? <Signal tone="warn">Ends {formatDate(l.expiresAt)}</Signal> : null}
                       </p>
-                      <p className="mt-1 text-sm text-muted">
-                        <span className="font-mono">S2S-…-{l.keyHint}</span> · <LicenseTerm license={l} /> · created {formatDate(l.createdAt)}
+                      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                        <span className="border border-line-strong bg-cream px-1.5 font-mono text-[0.75rem] tracking-[0.04em] text-ink">S2S-…-{l.keyHint}</span>
+                        <span className="font-mono">
+                          <LicenseTerm license={l} /> · created {formatDate(l.createdAt)}
+                        </span>
                       </p>
                       {state.status === "disabled" && l.disabledReason ? <p className="mt-1 text-sm text-bad">Off: {l.disabledReason}</p> : null}
                     </div>
                     <div className="text-right text-sm">
                       {l.photobox ? (
                         <>
-                          <Link href={`${base}/photoboxes/${l.photobox.id}`} className="font-semibold text-ink hover:text-brand-600">
+                          <p className="label">Bound to</p>
+                          <Link href={`${base}/photoboxes/${l.photobox.id}`} className="text-ink underline-offset-4 hover:underline">
                             {l.photobox.name} →
                           </Link>
-                          <p className="text-xs text-muted">seen {timeAgo(l.photobox.lastSeenAt)}</p>
+                          <p className="font-mono text-xs text-muted">seen {timeAgo(l.photobox.lastSeenAt)}</p>
                         </>
                       ) : (
-                        <span className="text-muted">Not activated on a PC yet</span>
+                        <Signal tone="off">Not activated on a PC yet</Signal>
                       )}
                     </div>
                   </div>
                   {staff ? (
-                    <details className="mt-3 rounded-2xl bg-cream p-4">
-                      <summary className="cursor-pointer text-sm font-semibold text-ink">Manage license</summary>
+                    <details className="mt-3 border border-line bg-cream p-4">
+                      <summary className="label cursor-pointer text-ink">Manage license</summary>
                       <div className="mt-4 grid gap-6 md:grid-cols-3">
                         <ToggleLicenseForm slug={slug} licenseId={l.id} enabled={l.enabled} />
                         <ExpiryForm slug={slug} licenseId={l.id} type={l.type} expiresAt={l.expiresAt ? wibDate.format(l.expiresAt) : null} />
@@ -181,15 +190,17 @@ async function LicensesBody({
       {decided.length ? (
         <Card className="mt-6">
           <CardTitle>Past requests</CardTitle>
-          <ul className="space-y-2 text-sm">
+          <ul className="-mt-4 divide-y divide-line text-sm">
             {decided.map((r) => (
-              <li key={r.id} className="flex flex-wrap justify-between gap-2">
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
                 <span>
-                  {r.quantity}× {r.photoboxName}
+                  <span className="num mr-2 text-muted">{r.quantity}×</span>
+                  {r.photoboxName}
                   {r.decisionNote ? <span className="text-muted"> · {r.decisionNote}</span> : null}
                 </span>
-                <span className="text-muted">
-                  {r.status === "FULFILLED" ? <Badge tone="green">✓ Key issued</Badge> : <Badge>Declined</Badge>} {formatDateTime(r.decidedAt)}
+                <span className="flex items-center gap-3">
+                  {r.status === "FULFILLED" ? <Signal tone="ok">Key issued</Signal> : <Signal tone="off">Declined</Signal>}
+                  <span className="font-mono text-xs text-muted">{formatDateTime(r.decidedAt)}</span>
                 </span>
               </li>
             ))}

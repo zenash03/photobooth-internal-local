@@ -17,9 +17,9 @@ export function LookListActions({ slug, id, isDefault, canDelete }: { slug: stri
     if (then) then(r);
     else router.refresh();
   };
-  const cls = "rounded-lg px-2 py-1 text-xs font-medium ring-1 ring-line hover:bg-cream disabled:opacity-50";
+  const cls = "text-xs font-medium text-ink underline-offset-4 hover:underline disabled:opacity-40";
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-dashed border-line pt-3">
       {!isDefault ? (
         <button type="button" disabled={busy} className={cls} onClick={() => run(() => setDefaultLook(slug, id))} data-testid="look-make-default">
           Make default

@@ -20,16 +20,18 @@ type PageProps = { params: Promise<{ token: string }> };
 
 function GalleryChrome({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-[radial-gradient(1200px_600px_at_10%_-10%,#fdece5_0%,transparent_55%),radial-gradient(900px_500px_at_90%_0%,#e3f1f7_0%,transparent_50%),var(--color-cream)]">
-      <header className="border-b border-line/60 bg-cream/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
+    <div className="flex min-h-full flex-1 flex-col bg-cream">
+      <div className="film-edge" aria-hidden />
+      <header className="border-b border-ink bg-paper">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <span className="inline-flex items-center gap-2.5" aria-label="MemoriAbadi">
-            <LogoMark />
-            <span className="font-display text-lg leading-none font-bold text-ink">
-              MemoriAbadi <span className="text-brand">Cloud</span>
+            <LogoMark className="h-7 w-3.5" />
+            <span className="flex flex-col leading-none">
+              <span className="font-display text-[1.0625rem] font-semibold text-ink">MemoriAbadi</span>
+              <span className="mt-1 font-mono text-[0.625rem] tracking-[0.16em] text-muted uppercase">Photo pick-up</span>
             </span>
           </span>
-          <p className="text-sm text-muted">Private gallery</p>
+          <p className="label">Private gallery</p>
         </div>
       </header>
       {children}
@@ -55,14 +57,14 @@ async function GalleryBody({ token }: { token: string }) {
 
   if (!result.ok) {
     return (
-      <main className="mx-auto flex w-full max-w-lg flex-1 items-center px-5 py-16">
+      <main className="mx-auto flex w-full max-w-lg flex-1 items-start px-4 py-12 sm:items-center sm:px-6 sm:py-16">
         <GalleryUnavailable message={GALLERY_UNAVAILABLE_MESSAGE} />
       </main>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:py-10">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
       <GuestGallery gallery={result.gallery} />
     </main>
   );
@@ -76,8 +78,8 @@ export default async function PublicGalleryPage({ params }: PageProps) {
     <GalleryChrome>
       <Suspense
         fallback={
-          <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-16">
-            <p className="text-sm text-muted">Loading your photos…</p>
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-16 sm:px-6">
+            <p className="label">Loading your photos…</p>
           </main>
         }
       >

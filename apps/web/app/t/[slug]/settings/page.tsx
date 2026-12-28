@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getPrisma } from "@memori-abadi/database";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, Table, Td } from "@/components/ui";
+import { Signal, SpecRow } from "@/components/photobox";
+import { Card, CardTitle, EmptyState, PageHeader, Table, Td } from "@/components/ui";
 import { InviteMemberForm } from "@/features/invitations/InviteMemberForm";
 import { loadPendingInvitations } from "@/features/invitations/actions";
 import { PendingInvitations } from "@/features/invitations/PendingInvitations";
@@ -51,14 +52,16 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
 
   return (
     <>
-      <PageHeader title="Settings" description={`Business details, Midtrans payments and who can access ${org.name}.`} />
+      <PageHeader eyebrow="Settings · owners and admins" title="Settings" description={`Business details, Midtrans payments and who can access ${org.name}.`} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle>Business</CardTitle>
           <BusinessForm slug={slug} name={org.name} contactPhone={org.contactPhone} />
-          <p className="mt-4 text-xs text-muted">
-            Web address: <span className="font-mono">/t/{org.slug}</span>
-          </p>
+          <dl className="mt-5 border-t border-line pt-3">
+            <SpecRow label="Web address">
+              <span className="font-mono text-xs">/t/{org.slug}</span>
+            </SpecRow>
+          </dl>
         </Card>
         <Card>
           <CardTitle>Midtrans payments (QRIS)</CardTitle>
@@ -77,7 +80,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
       </div>
 
       <Card className="mt-6">
-        <CardTitle>People ({members.length})</CardTitle>
+        <CardTitle action={<span className="num text-xs text-muted">{members.length} with access</span>}>People</CardTitle>
         <Table head={["Name", "Email", "Role", ""]}>
           {members.map((m) => {
             const isLastOwner = m.role === "OWNER" && owners <= 1;
@@ -86,19 +89,19 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
               <tr key={m.id}>
                 <Td className="font-medium">
                   {m.user.name ?? "—"}
-                  {m.user.id === ctx.viewer.id ? <span className="ml-2 text-xs text-muted">(you)</span> : null}
+                  {m.user.id === ctx.viewer.id ? <span className="label ml-2">you</span> : null}
                 </Td>
-                <Td>{m.user.email}</Td>
+                <Td className="font-mono text-xs">{m.user.email}</Td>
                 <Td>
                   {locked ? (
-                    <Badge tone={m.role === "OWNER" ? "brand" : "zinc"}>{roleLabel(m.role)}</Badge>
+                    <Signal tone={m.role === "OWNER" ? "ink" : "off"}>{roleLabel(m.role)}</Signal>
                   ) : (
                     <MemberRoleForm slug={slug} userId={m.user.id} email={m.user.email} role={m.role} canGrantOwner={ownerPowers} />
                   )}
                 </Td>
                 <Td className="text-right">
                   {locked ? (
-                    isLastOwner ? <span className="text-xs text-muted">Last owner</span> : null
+                    isLastOwner ? <span className="label">Last owner</span> : null
                   ) : (
                     <RemoveMemberForm slug={slug} userId={m.user.id} email={m.user.email} />
                   )}
@@ -108,24 +111,23 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           })}
         </Table>
         <div className="mt-6 border-t border-line pt-5">
-          <h3 className="mb-3 text-sm font-semibold text-ink">Invite a member</h3>
+          <h3 className="label mb-2 text-ink">Invite a member</h3>
           <p className="mb-3 text-xs text-muted">
-            Creates a secure link you can copy and share (WhatsApp, chat, email). Email delivery is not
-            required.
+            Makes a private link you copy and send yourself (WhatsApp, chat or email). No email is sent for you.
           </p>
           <InviteMemberForm slug={slug} canInviteOwner={ownerPowers} />
           <PendingInvitations slug={slug} invitations={pendingInvites} />
-          <dl className="mt-4 grid gap-x-6 gap-y-1 text-xs text-muted sm:grid-cols-2">
+          <dl className="mt-5 grid border-t border-line text-xs sm:grid-cols-2 sm:gap-x-8">
             {ROLE_HELP.map(([r, d]) => (
-              <div key={r}>
-                <dt className="inline font-semibold text-ink">{r}: </dt>
-                <dd className="inline">{d}</dd>
+              <div key={r} className="flex gap-3 border-b border-line py-2">
+                <dt className="label w-20 shrink-0 text-ink">{r}</dt>
+                <dd className="text-muted">{d}</dd>
               </div>
             ))}
           </dl>
         </div>
         <div className="mt-6 border-t border-line pt-5">
-          <h3 className="mb-3 text-sm font-semibold text-ink">Add an existing account</h3>
+          <h3 className="label mb-2 text-ink">Add an existing account</h3>
           <p className="mb-3 text-xs text-muted">
             For someone who already has a MemoriAbadi login. Prefer invite links for new employees.
           </p>

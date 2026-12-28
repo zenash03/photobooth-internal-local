@@ -35,13 +35,13 @@ export function LoginForm({
         <Field label="Password">
           <input autoComplete="current-password" className={inputClass} name="password" required type="password" />
         </Field>
-        <Button disabled={pending} type="submit" className="mt-1 py-2.5">
+        <Button disabled={pending} type="submit" className="mt-2 w-full py-2.5">
           {pending ? "Signing in…" : "Sign in"}
         </Button>
       </form>
       {googleEnabled ? (
         <>
-          <div className="flex items-center gap-3 text-xs text-muted">
+          <div className="label flex items-center gap-3">
             <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
           </div>
           <form action={googleSignInAction}>
@@ -52,7 +52,9 @@ export function LoginForm({
           </form>
         </>
       ) : null}
-      <p className="text-sm text-muted">Accounts are provisioned by an administrator.</p>
+      <p className="border-t border-dashed border-line-strong pt-4 text-xs leading-relaxed text-muted">
+        No account yet? Accounts are set up by an administrator, or through an invitation link from your team.
+      </p>
     </div>
   );
 }

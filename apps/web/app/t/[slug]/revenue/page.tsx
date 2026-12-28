@@ -13,7 +13,7 @@ export default async function RevenuePage({ params, searchParams }: { params: Pr
   const base = `/t/${slug}`;
   return (
     <>
-      <PageHeader title="Revenue" description="QRIS payments from your photoboxes through Midtrans, by the time the QR code was shown (WIB)." />
+      <PageHeader eyebrow="Revenue · QRIS via Midtrans · WIB" title="Revenue" description="QRIS payments from your photoboxes, dated by the time the QR code was shown on the booth." />
       <RevenueView organizationId={ctx.tenant.id} tenantBase={base} path={`${base}/revenue`} sp={sp} />
     </>
   );

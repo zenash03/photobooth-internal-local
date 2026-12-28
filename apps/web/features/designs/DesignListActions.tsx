@@ -13,10 +13,10 @@ export function DesignListActions(props: {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const link = "text-xs font-medium hover:underline disabled:opacity-50";
+  const link = "text-xs font-medium underline-offset-4 hover:underline disabled:opacity-50";
   return (
-    <div className="mt-2 flex flex-wrap gap-3">
-      <a href={props.editHref} className={`${link} text-accent-600`}>
+    <div className="mt-auto flex flex-wrap gap-3 pt-2">
+      <a href={props.editHref} className={`${link} text-ink`}>
         Edit
       </a>
       <button

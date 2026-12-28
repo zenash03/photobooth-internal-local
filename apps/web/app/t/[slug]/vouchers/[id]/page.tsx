@@ -31,7 +31,7 @@ export default async function VoucherDetailPage({ params }: { params: Promise<{ 
     <>
       <PageHeader
         eyebrow={
-          <Link href={`/t/${slug}/vouchers`} className="text-sm text-muted hover:text-ink">
+          <Link href={`/t/${slug}/vouchers`} className="hover:text-ink">
             ← Vouchers
           </Link>
         }
@@ -42,44 +42,44 @@ export default async function VoucherDetailPage({ params }: { params: Promise<{ 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardTitle>Details</CardTitle>
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-muted">Photobox</dt>
+          <dl className="-mx-5 -mt-4 -mb-5 grid text-sm sm:grid-cols-2">
+            <div className="border-b border-line px-5 py-2.5 sm:odd:border-r">
+              <dt className="label">Photobox</dt>
               <dd>
                 <Link href={`/t/${slug}/photoboxes/${voucher.photobox.id}/vouchers`} className="font-medium text-ink hover:underline">
                   {voucher.photobox.name}
                 </Link>
               </dd>
             </div>
-            <div>
-              <dt className="text-muted">Status</dt>
+            <div className="border-b border-line px-5 py-2.5 sm:odd:border-r">
+              <dt className="label">Status</dt>
               <dd>
                 <Badge>{voucher.status}</Badge>
               </dd>
             </div>
-            <div>
-              <dt className="text-muted">Created</dt>
-              <dd>{formatDateTime(voucher.createdAt)}</dd>
+            <div className="border-b border-line px-5 py-2.5 sm:odd:border-r">
+              <dt className="label">Created</dt>
+              <dd className="num mt-0.5">{formatDateTime(voucher.createdAt)}</dd>
             </div>
-            <div>
-              <dt className="text-muted">Expires</dt>
-              <dd>{formatDateTime(voucher.expiresAt)}</dd>
+            <div className="border-b border-line px-5 py-2.5 sm:odd:border-r">
+              <dt className="label">Expires</dt>
+              <dd className="num mt-0.5">{formatDateTime(voucher.expiresAt)}</dd>
             </div>
-            <div>
-              <dt className="text-muted">Redeemed</dt>
-              <dd>{formatDateTime(voucher.redeemedAt)}</dd>
+            <div className="border-b border-line px-5 py-2.5 sm:odd:border-r">
+              <dt className="label">Redeemed</dt>
+              <dd className="num mt-0.5">{formatDateTime(voucher.redeemedAt)}</dd>
             </div>
-            <div>
-              <dt className="text-muted">Batch</dt>
-              <dd>{voucher.batchId ?? "—"}</dd>
+            <div className="border-b border-line px-5 py-2.5 sm:odd:border-r">
+              <dt className="label">Batch</dt>
+              <dd className="num mt-0.5 break-all">{voucher.batchId ?? "—"}</dd>
             </div>
-            <div>
-              <dt className="text-muted">Session</dt>
-              <dd>{boothSessionId ?? "—"}</dd>
+            <div className="border-b border-line px-5 py-2.5 sm:odd:border-r">
+              <dt className="label">Session</dt>
+              <dd className="num mt-0.5 break-all">{boothSessionId ?? "—"}</dd>
             </div>
-            <div>
-              <dt className="text-muted">Version</dt>
-              <dd>{voucher.version}</dd>
+            <div className="border-b border-line px-5 py-2.5 sm:odd:border-r">
+              <dt className="label">Version</dt>
+              <dd className="num mt-0.5">{voucher.version}</dd>
             </div>
           </dl>
         </Card>

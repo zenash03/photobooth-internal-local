@@ -1,6 +1,7 @@
 /**
  * Words of the public home page in English (/) and Indonesian (/id).
  * The two must have the same shape; TypeScript checks that through `LandingText`.
+ * Numbers in the "example" blocks are made up for illustration and are labelled as such on the page.
  */
 
 export type Lang = "en" | "id";
@@ -8,53 +9,67 @@ export type Lang = "en" | "id";
 export const LANG_PATH: Record<Lang, string> = { en: "/", id: "/id" };
 
 type Item = { title: string; body: string };
+type Tone = "ok" | "warn" | "bad";
+/** The head of every numbered section ("Sheet 03 · …"). */
+type Sheet = { sheet: string; title: string; body?: string };
 
 export type LandingText = {
   meta: { title: string; description: string };
   nav: { look: string; features: string; frames: string; faq: string; signIn: string; language: string };
   hero: {
-    badge: string;
+    sheet: string;
     title: string;
-    highlight: string;
     body: string;
-    ctaPrimary: string;
+    cta: string;
     ctaSecondary: string;
-    trust: string[];
-    online: string;
-    revenueToday: string;
-    prints: string;
-    alertTitle: string;
-    alertBody: string;
+    specs: string[];
+    sheetLabel: string;
+    example: string;
+    boothCaption: string;
+    stripCaptions: [string, string];
   };
-  facts: Array<{ value: string; label: string }>;
-  look: { eyebrow: string; title: string; body: string };
-  features: {
-    eyebrow: string;
-    title: string;
-    body: string;
-    monitoring: Item & { rows: Array<[string, string, "ok" | "warn" | "bad", string]> };
-    alerts: Item & { rows: Array<["ok" | "warn" | "bad", string]> };
-    licenses: Item & { lifetime: string };
-    revenue: Item;
-    designer: Item;
-    teams: Item;
+  facts: { title: string; rows: Array<{ value: string; label: string }> };
+  look: Sheet;
+  features: Sheet & {
+    colItem: string;
+    colWhat: string;
+    items: Item[];
+    example: string;
+    board: { title: string; rows: Array<[string, string, Tone, string]> };
+    log: { title: string; rows: Array<[string, Tone, string]> };
+    licence: { title: string; key: string; state: string; until: string };
+    receipt: {
+      title: string;
+      colBooth: string;
+      colPaid: string;
+      colAmount: string;
+      rows: Array<[string, string, string]>;
+      expired: string;
+      refunded: string;
+      total: string;
+      totalPaid: string;
+      totalAmount: string;
+      foot: string;
+    };
   };
-  frames: { eyebrow: string; title: string; body: string };
-  journey: { eyebrow: string; title: string; body: string; step: string; steps: Item[] };
-  how: { eyebrow: string; title: string; steps: Item[] };
-  faq: { eyebrow: string; title: string; items: Array<{ q: string; a: string }> };
-  cta: { title: string; body: string; button: string };
+  frames: Sheet;
+  journey: Sheet & { steps: Item[] };
+  how: Sheet & { formTitle: string; formNote: string; steps: Item[] };
+  faq: Sheet & { items: Array<{ q: string; a: string }> };
+  cta: { title: string; body: string; button: string; note: string };
   footer: string;
   demo: {
     pickLook: string;
     yourName: string;
     yourWords: string;
+    screensLabel: string;
     defaultName: string;
     defaultWords: string;
     points: string[];
     screens: Record<"start" | "frame" | "countdown" | "done", string>;
     note: string;
     all: string;
+    shown: string;
     categories: Record<string, string>;
     /** Words on the booth screens in the demo (the booth's own text when empty). */
     booth: Partial<Record<"brandName" | "attractTitle" | "attractSubtitle" | "attractCta" | "frameTitle" | "smile" | "printing" | "thankYou" | "thankYouSubtitle" | "backToHome", string>>;
@@ -65,245 +80,302 @@ export type LandingText = {
 export const LANDING_TEXT: Record<Lang, LandingText> = {
   en: {
     meta: {
-      title: "MemoriAbadi Cloud · run every photobox from one place",
-      description: "Licenses, live monitoring, alerts, QRIS revenue, frames and a booth look in your brand, for every Photobox you run.",
+      title: "MemoriAbadi Cloud · the back office for your photobox booths",
+      description: "Licences, live booth status, notifications, QRIS revenue, frames and booth looks for every Photobox you run.",
     },
-    nav: { look: "Booth look", features: "Features", frames: "Frames", faq: "FAQ", signIn: "Sign in", language: "Language" },
+    nav: { look: "Booth look", features: "What it does", frames: "Frames", faq: "Questions", signIn: "Sign in", language: "Language" },
     hero: {
-      badge: "For photobox businesses",
-      title: "Your photobox business,",
-      highlight: "on autopilot",
-      body: "License every booth, watch cameras and printers live, get told the moment a print fails, collect QRIS payments, and make every screen and frame look like your brand. All from one website.",
-      ctaPrimary: "Sign in to your dashboard",
-      ctaSecondary: "Try the booth look →",
-      trust: ["Windows booth app", "Canon + DNP", "QRIS by Midtrans", "Works offline"],
-      online: "● Online",
-      revenueToday: "Revenue today",
-      prints: "Prints",
-      alertTitle: "Print failed ×2",
-      alertBody: "Paper jam · Booth Kota Tua · now",
+      sheet: "Sheet 01 · For photobox businesses",
+      title: "The back office behind your photobox booths.",
+      body: "License each booth, see whether its camera and printer are working, hear about a failed print straight away, check QRIS payments, and set the frames and screens your guests see. It works with the Photobox app for Windows.",
+      cta: "Sign in",
+      ctaSecondary: "Try the booth look below",
+      specs: ["Photobox app for Windows", "Canon camera, DNP printer", "QRIS through Midtrans", "Keeps working 24 h offline"],
+      sheetLabel: "Contact sheet",
+      example: "Example",
+      boothCaption: "Start screen. The look changes every few seconds.",
+      stripCaptions: ["Christmas strip", "Wedding gold strip"],
     },
-    facts: [
-      { value: "< 1 min", label: "to turn a booth on or off from anywhere" },
-      { value: "3 min", label: "until a silent booth is flagged offline" },
-      { value: "24 h", label: "a booth keeps working without internet" },
-      { value: "30+ · 16", label: "frame templates and booth looks to start from" },
-    ],
+    facts: {
+      title: "Numbers worth knowing",
+      rows: [
+        { value: "< 1 min", label: "to switch a booth off from anywhere" },
+        { value: "3 min", label: "of silence before a booth is marked offline" },
+        { value: "24 h", label: "a booth keeps working without internet" },
+        { value: "30+ / 16", label: "frame templates / booth looks to start from" },
+      ],
+    },
     look: {
-      eyebrow: "New · Booth look",
-      title: "Every booth screen, in your brand.",
-      body: "Try it right here: pick a look, type your name and words, and flip through the booth screens. Partners do exactly this on their website.",
+      sheet: "Sheet 02 · Booth look",
+      title: "Change what the booth screens look like.",
+      body: "Pick one of 16 looks, type a name and a line of text, and click through the four screens a guest sees. This is the same preview partners use in the editor.",
     },
     features: {
-      eyebrow: "Everything in one place",
-      title: "Built for running booths, not spreadsheets.",
-      body: "Everything the booth knows reaches you here: its license, its health, its problems and its money.",
-      monitoring: {
-        title: "Live monitoring",
-        body: "Camera, printer, paper left, disk and app version for every booth, with a 24-hour availability strip and history.",
+      sheet: "Sheet 03 · What it does",
+      title: "What the website handles for you.",
+      body: "Whatever a booth reports ends up here: its licence, its health, its problems and its money.",
+      colItem: "Item",
+      colWhat: "What you get",
+      items: [
+        { title: "Live monitoring", body: "Camera, printer, paper left, disk space and app version for each booth, with a 24-hour availability strip and a history." },
+        { title: "Notifications", body: "Failed photos and prints, app crashes, low paper and full disks. A problem that repeats is grouped into one message." },
+        { title: "Licence keys", body: "Lifetime or valid until a date. Switch a booth off from anywhere, or move its key to a new PC." },
+        { title: "QRIS revenue", body: "Every Midtrans payment per booth and per day: paid, expired and refunded. Export a CSV for your accountant." },
+        { title: "Frame designer", body: "Text, icons, shapes, your own pictures, filters and undo, right in the browser. Drafts are saved online; download a PNG when done." },
+        { title: "Team and businesses", body: "Owner, Admin, Operator and Viewer roles. One account can run several businesses, each with its own booths." },
+      ],
+      example: "Example",
+      board: {
+        title: "Booth board",
         rows: [
-          ["Booth Grand Mall", "Online", "ok", "212 prints left"],
-          ["Booth Campus", "Paper low", "warn", "18 prints left"],
-          ["Booth Kota Tua", "Offline", "bad", "since 14:02"],
+          ["Grand Mall", "Online", "ok", "212 prints left"],
+          ["Campus", "Paper low", "warn", "18 prints left"],
+          ["Kota Tua", "Offline", "bad", "since 14:02"],
         ],
       },
-      alerts: {
-        title: "Alerts that matter",
-        body: "Failed captures and prints, crashes, paper and disk. Repeats are grouped, not spammed.",
+      log: {
+        title: "Notification log",
         rows: [
-          ["bad", "Print failed ×3"],
-          ["warn", "Paper low · 18 left"],
-          ["ok", "Printer working again"],
+          ["14:02", "bad", "Print failed ×3 · Kota Tua"],
+          ["13:47", "warn", "Paper low, 18 left · Campus"],
+          ["13:10", "ok", "Printer working again · Grand Mall"],
         ],
       },
-      licenses: { title: "License keys", body: "Lifetime or until a date. Turn a booth off from anywhere, move a key to a new PC.", lifetime: "Lifetime" },
-      revenue: { title: "QRIS revenue", body: "Every Midtrans payment per booth and per day: paid, expired and refunded, with a CSV export for your accountant." },
-      designer: { title: "Frame designer", body: "Like a simple Canva: text, icons, shapes, your pictures, filters, undo, drafts in the cloud and PNG download." },
-      teams: { title: "Team and many businesses", body: "Owners, Admins, Operators and Viewers. One account can run several businesses, each with its own booths." },
+      licence: { title: "Licence", key: "S2S-TT44J-Q8V9A-····", state: "Active", until: "Lifetime" },
+      receipt: {
+        title: "QRIS · day total",
+        colBooth: "Booth",
+        colPaid: "Paid",
+        colAmount: "Amount",
+        rows: [
+          ["Grand Mall", "38", "Rp 1.330.000"],
+          ["Campus", "22", "Rp 770.000"],
+          ["Kota Tua", "9", "Rp 315.000"],
+        ],
+        expired: "Expired QR codes",
+        refunded: "Refunded",
+        total: "Total paid",
+        totalPaid: "69",
+        totalAmount: "Rp 2.415.000",
+        foot: "Export as CSV",
+      },
     },
     frames: {
-      eyebrow: "Frames",
-      title: "30+ templates for every occasion. Change the words, done.",
-      body: "Wedding, birthday, Christmas, Lebaran, Chinese New Year, 17 Agustus, graduation, company events… Every template fits any collage. Give a frame dates, or plan an event, and booths switch on their own.",
+      sheet: "Sheet 04 · Frames",
+      title: "30+ frame templates. Change the words and print.",
+      body: "Wedding, birthday, Christmas, Lebaran, Imlek, 17 Agustus, graduation, office events and more. Each template fits every collage layout. Give a frame start and end dates, or attach it to an event, and the booths switch to it on their own.",
     },
     journey: {
-      eyebrow: "For your guests",
-      title: "A booth guests love to use.",
-      body: "Fast, clear and in your brand, from the first tap to the printed strip.",
-      step: "Step",
+      sheet: "Sheet 05 · At the booth",
+      title: "What a guest does at the booth.",
+      body: "Five steps, from the first tap to a printed strip.",
       steps: [
-        { title: "Tap to start", body: "Your logo, colours and words greet every guest." },
-        { title: "Pick a frame", body: "Strips or postcards, grouped by theme like Wedding or Christmas." },
-        { title: "Pay with QRIS", body: "A Midtrans QR code for the package. Vouchers still work too." },
-        { title: "Smile!", body: "Countdown, capture, retake if needed. Problems alert you at once." },
-        { title: "Print & take home", body: "Printed in seconds, plus a soft copy by email." },
+        { title: "Tap to start", body: "Your logo, colours and words are on the first screen." },
+        { title: "Pick a frame", body: "Strips or postcards, grouped by theme such as Wedding or Christmas." },
+        { title: "Pay with QRIS", body: "A Midtrans QR code for the chosen package. Vouchers also work." },
+        { title: "Take the photos", body: "Countdown, photo, retake if needed. If the camera fails, you get a notification." },
+        { title: "Print", body: "The print comes out in seconds, and a copy goes to the guest by email." },
       ],
     },
     how: {
-      eyebrow: "Getting started",
-      title: "Up and running in an afternoon.",
+      sheet: "Sheet 06 · Getting started",
+      title: "How to start.",
+      formTitle: "Start-up order",
+      formNote: "Four steps, done once per business.",
       steps: [
-        { title: "Get your account", body: "MemoriAbadi sets up your business. Invite your team as Admin, Operator or Viewer." },
-        { title: "Activate each photobox", body: "Type the license key into the Photobox app once. The booth appears on your monitoring page." },
-        { title: "Make it yours", body: "Choose a booth look, upload or design your frames, and connect your Midtrans account." },
-        { title: "Watch, fix, get paid", body: "Follow every booth live, react to alerts, and see revenue, prints and favourite frames." },
+        { title: "Get an account", body: "MemoriAbadi sets up your business. You invite your team as Admin, Operator or Viewer." },
+        { title: "Activate each booth", body: "Type the licence key into the Photobox app once. The booth then shows on your monitoring page." },
+        { title: "Set it up", body: "Choose a booth look, upload or design your frames, and connect your Midtrans account." },
+        { title: "Run it", body: "Watch the booths, act on notifications, and check revenue, prints and the most used frames." },
       ],
     },
     faq: {
-      eyebrow: "FAQ",
+      sheet: "Sheet 07 · Questions",
       title: "Questions partners ask.",
       items: [
         {
           q: "What happens when the internet drops at the venue?",
-          a: "The booth keeps taking photos and printing for 24 hours with its signed offline lease. Logs, frames and the booth look are stored on the PC and catch up when the connection is back.",
+          a: "The booth keeps taking photos and printing for 24 hours on its signed offline lease. Logs, frames and the booth look are stored on the PC and are sent once the connection is back.",
         },
         {
           q: "Which hardware does it work with?",
-          a: "The Photobox desktop app runs on Windows with a Canon camera (through digiCamControl) and a DNP photo printer, for 2×6 strips and 4×6 postcards, cut or not cut.",
+          a: "The Photobox app runs on Windows with a Canon camera (through digiCamControl) and a DNP photo printer, for 2×6 strips and 4×6 postcards, cut or uncut.",
         },
         {
           q: "How do guests pay, and where does the money go?",
-          a: "Guests scan a QRIS code made by Midtrans. Each business can use its own Midtrans account, so payments go straight to you, or the central MemoriAbadi account. Every payment shows up per booth and per day.",
+          a: "Guests scan a QRIS code made by Midtrans. Each business can use its own Midtrans account, so the money goes straight to you, or the central MemoriAbadi account. Every payment is listed per booth and per day.",
         },
         {
           q: "Can each booth look different?",
-          a: "Yes. Set one look for the whole business and give a booth its own look when it needs one, like a wedding booth. Frames can be shown on all booths or only on chosen ones.",
+          a: "Yes. Set one look for the whole business, then give a single booth its own look when needed, for example a wedding booth. Frames can be shown on all booths or only on chosen ones.",
         },
-        { q: "Can I turn a booth off remotely?", a: "Yes. Turning a license off stops new sessions on that booth within about a minute. A guest who already paid can finish their session." },
+        { q: "Can I switch a booth off remotely?", a: "Yes. Switching a licence off stops new sessions on that booth within about a minute. A guest who has already paid can finish their session." },
         {
           q: "Do I need a designer for frames?",
-          a: "No. Start from 30+ templates, change the words and colours, or design your own with text, icons, shapes and pictures right in the browser. You can also upload a finished PNG.",
+          a: "No. Start from one of 30+ templates and change the words and colours, or build your own with text, icons, shapes and pictures in the browser. You can also upload a finished PNG.",
         },
       ],
     },
-    cta: { title: "Ready when your booths are.", body: "Sign in to activate your photoboxes, set up your booth look and start collecting payments.", button: "Sign in" },
-    footer: "MemoriAbadi Cloud · the control room for the Photobox app",
+    cta: {
+      title: "Already a partner?",
+      body: "Sign in to activate booths, change the booth look and check today's payments.",
+      button: "Sign in",
+      note: "New partners get their account from the MemoriAbadi team.",
+    },
+    footer: "MemoriAbadi Cloud · back office for the Photobox app",
     demo: {
-      pickLook: "1. Pick a look",
-      yourName: "2. Your name",
-      yourWords: "3. Your words",
+      pickLook: "Look",
+      yourName: "Name on screen",
+      yourWords: "Line of text",
+      screensLabel: "Screen",
       defaultName: "Rina & Budi",
-      defaultWords: "Smile, it's your day!",
+      defaultWords: "Smile, it's your day",
       points: [
-        "Colours with a readability check, so guests can always read the screen",
-        "13 free fonts, your logo and a start picture",
+        "Colours are checked for contrast, so guests can always read the screen",
+        "13 free fonts, your logo and a background picture",
         "One look for every booth, or a different one for a wedding booth",
-        "Booths switch between guests, never in the middle of a session",
+        "Booths change look between guests, never in the middle of a session",
       ],
       screens: { start: "Start", frame: "Choose frame", countdown: "Countdown", done: "Thank you" },
-      note: "This is the real booth preview from the website editor.",
+      note: "Live preview from the editor. Nothing here is saved.",
       all: "All",
+      shown: "shown",
       categories: {},
-      booth: {},
+      booth: { thankYou: "Thank you!", thankYouSubtitle: "Please take your photos", backToHome: "Back to start" },
       brandFallback: "Your Studio",
     },
   },
 
   id: {
     meta: {
-      title: "MemoriAbadi Cloud · kelola semua photobox dari satu tempat",
-      description: "Lisensi, pemantauan langsung, notifikasi, pendapatan QRIS, frame, dan tampilan booth sesuai brand Anda, untuk setiap Photobox.",
+      title: "MemoriAbadi Cloud · dapur di balik booth photobox Anda",
+      description: "Lisensi, status booth langsung, notifikasi, pendapatan QRIS, frame, dan tampilan booth untuk setiap Photobox yang Anda jalankan.",
     },
-    nav: { look: "Tampilan booth", features: "Fitur", frames: "Frame", faq: "FAQ", signIn: "Masuk", language: "Bahasa" },
+    nav: { look: "Tampilan booth", features: "Fungsinya", frames: "Frame", faq: "Pertanyaan", signIn: "Masuk", language: "Bahasa" },
     hero: {
-      badge: "Untuk bisnis photobox",
-      title: "Bisnis photobox Anda,",
-      highlight: "jalan otomatis",
-      body: "Beri lisensi setiap booth, pantau kamera dan printer secara langsung, dapat notifikasi saat cetak gagal, terima pembayaran QRIS, dan buat setiap layar dan frame sesuai brand Anda. Semua dari satu website.",
-      ctaPrimary: "Masuk ke dashboard",
-      ctaSecondary: "Coba tampilan booth →",
-      trust: ["Aplikasi booth Windows", "Canon + DNP", "QRIS lewat Midtrans", "Tetap jalan offline"],
-      online: "● Online",
-      revenueToday: "Pendapatan hari ini",
-      prints: "Cetak",
-      alertTitle: "Cetak gagal ×2",
-      alertBody: "Kertas macet · Booth Kota Tua · baru saja",
+      sheet: "Lembar 01 · Untuk bisnis photobox",
+      title: "Dapur di balik booth photobox Anda.",
+      body: "Beri lisensi tiap booth, cek apakah kamera dan printernya jalan, langsung tahu kalau ada cetakan gagal, lihat pembayaran QRIS, dan atur frame serta layar yang dilihat tamu. Dipakai bersama aplikasi Photobox untuk Windows.",
+      cta: "Masuk",
+      ctaSecondary: "Coba tampilan booth di bawah",
+      specs: ["Aplikasi Photobox untuk Windows", "Kamera Canon, printer DNP", "QRIS lewat Midtrans", "Tetap jalan 24 jam tanpa internet"],
+      sheetLabel: "Lembar kontak",
+      example: "Contoh",
+      boothCaption: "Layar awal. Tampilannya berganti tiap beberapa detik.",
+      stripCaptions: ["Strip Natal", "Strip Wedding gold"],
     },
-    facts: [
-      { value: "< 1 menit", label: "untuk menyalakan atau mematikan booth dari mana saja" },
-      { value: "3 menit", label: "sampai booth yang diam ditandai offline" },
-      { value: "24 jam", label: "booth tetap jalan tanpa internet" },
-      { value: "30+ · 16", label: "template frame dan tampilan booth siap pakai" },
-    ],
+    facts: {
+      title: "Angka yang perlu Anda tahu",
+      rows: [
+        { value: "< 1 mnt", label: "untuk mematikan booth dari mana saja" },
+        { value: "3 mnt", label: "tanpa kabar sebelum booth ditandai offline" },
+        { value: "24 jam", label: "booth tetap jalan tanpa internet" },
+        { value: "30+ / 16", label: "template frame / tampilan booth siap pakai" },
+      ],
+    },
     look: {
-      eyebrow: "Baru · Tampilan booth",
-      title: "Setiap layar booth, sesuai brand Anda.",
-      body: "Coba langsung di sini: pilih tampilan, ketik nama dan kata-kata Anda, lalu lihat setiap layar booth. Partner melakukan hal yang sama di website mereka.",
+      sheet: "Lembar 02 · Tampilan booth",
+      title: "Ubah tampilan layar booth.",
+      body: "Pilih salah satu dari 16 tampilan, ketik nama dan satu kalimat, lalu klik empat layar yang dilihat tamu. Ini preview yang sama dengan yang dipakai partner di editor.",
     },
     features: {
-      eyebrow: "Semua di satu tempat",
-      title: "Dibuat untuk menjalankan booth, bukan spreadsheet.",
-      body: "Semua yang diketahui booth sampai ke sini: lisensinya, kondisinya, masalahnya, dan uangnya.",
-      monitoring: {
-        title: "Pemantauan langsung",
-        body: "Kamera, printer, sisa kertas, disk, dan versi aplikasi setiap booth, dengan riwayat dan status 24 jam.",
+      sheet: "Lembar 03 · Fungsinya",
+      title: "Yang diurus website ini untuk Anda.",
+      body: "Apa pun yang dilaporkan booth masuk ke sini: lisensinya, kondisinya, masalahnya, dan uangnya.",
+      colItem: "Bagian",
+      colWhat: "Yang Anda dapat",
+      items: [
+        { title: "Pemantauan langsung", body: "Kamera, printer, sisa kertas, ruang disk, dan versi aplikasi tiap booth, dengan status 24 jam terakhir dan riwayatnya." },
+        { title: "Notifikasi", body: "Foto atau cetak gagal, aplikasi crash, kertas menipis, dan disk penuh. Masalah yang berulang digabung jadi satu pesan." },
+        { title: "Kunci lisensi", body: "Berlaku selamanya atau sampai tanggal tertentu. Matikan booth dari mana saja, atau pindahkan kuncinya ke PC baru." },
+        { title: "Pendapatan QRIS", body: "Setiap pembayaran Midtrans per booth dan per hari: lunas, kedaluwarsa, dan refund. Ekspor CSV untuk akuntan Anda." },
+        { title: "Desain frame", body: "Teks, ikon, bentuk, gambar sendiri, filter, dan undo, langsung di browser. Draft tersimpan online, lalu download PNG kalau sudah jadi." },
+        { title: "Tim dan bisnis", body: "Peran Owner, Admin, Operator, dan Viewer. Satu akun bisa mengelola beberapa bisnis, masing-masing dengan booth sendiri." },
+      ],
+      example: "Contoh",
+      board: {
+        title: "Papan booth",
         rows: [
-          ["Booth Grand Mall", "Online", "ok", "sisa 212 cetak"],
-          ["Booth Campus", "Kertas menipis", "warn", "sisa 18 cetak"],
-          ["Booth Kota Tua", "Offline", "bad", "sejak 14:02"],
+          ["Grand Mall", "Online", "ok", "sisa 212 cetak"],
+          ["Campus", "Kertas menipis", "warn", "sisa 18 cetak"],
+          ["Kota Tua", "Offline", "bad", "sejak 14:02"],
         ],
       },
-      alerts: {
-        title: "Notifikasi yang penting",
-        body: "Foto atau cetak gagal, aplikasi crash, kertas, dan disk. Masalah yang berulang digabung, tidak dikirim berkali-kali.",
+      log: {
+        title: "Catatan notifikasi",
         rows: [
-          ["bad", "Cetak gagal ×3"],
-          ["warn", "Kertas menipis · sisa 18"],
-          ["ok", "Printer jalan lagi"],
+          ["14:02", "bad", "Cetak gagal ×3 · Kota Tua"],
+          ["13:47", "warn", "Kertas menipis, sisa 18 · Campus"],
+          ["13:10", "ok", "Printer jalan lagi · Grand Mall"],
         ],
       },
-      licenses: { title: "Kunci lisensi", body: "Selamanya atau sampai tanggal tertentu. Matikan booth dari mana saja, pindahkan kunci ke PC baru.", lifetime: "Selamanya" },
-      revenue: { title: "Pendapatan QRIS", body: "Setiap pembayaran Midtrans per booth dan per hari: lunas, kedaluwarsa, dan refund, dengan ekspor CSV untuk akuntan Anda." },
-      designer: { title: "Desain frame", body: "Seperti Canva sederhana: teks, ikon, bentuk, gambar Anda, filter, undo, draft di cloud, dan download PNG." },
-      teams: { title: "Tim dan banyak bisnis", body: "Owner, Admin, Operator, dan Viewer. Satu akun bisa mengelola beberapa bisnis, masing-masing dengan booth sendiri." },
+      licence: { title: "Lisensi", key: "S2S-TT44J-Q8V9A-····", state: "Aktif", until: "Selamanya" },
+      receipt: {
+        title: "QRIS · total hari ini",
+        colBooth: "Booth",
+        colPaid: "Lunas",
+        colAmount: "Jumlah",
+        rows: [
+          ["Grand Mall", "38", "Rp 1.330.000"],
+          ["Campus", "22", "Rp 770.000"],
+          ["Kota Tua", "9", "Rp 315.000"],
+        ],
+        expired: "QR kedaluwarsa",
+        refunded: "Refund",
+        total: "Total lunas",
+        totalPaid: "69",
+        totalAmount: "Rp 2.415.000",
+        foot: "Ekspor ke CSV",
+      },
     },
     frames: {
-      eyebrow: "Frame",
-      title: "30+ template untuk setiap acara. Ganti kata-katanya, selesai.",
-      body: "Pernikahan, ulang tahun, Natal, Lebaran, Imlek, 17 Agustus, wisuda, acara kantor… Setiap template cocok untuk semua kolase. Beri frame tanggal tampil, atau rencanakan event, dan booth berganti sendiri.",
+      sheet: "Lembar 04 · Frame",
+      title: "30+ template frame. Ganti tulisannya, lalu cetak.",
+      body: "Pernikahan, ulang tahun, Natal, Lebaran, Imlek, 17 Agustus, wisuda, acara kantor, dan lainnya. Setiap template cocok untuk semua bentuk kolase. Beri frame tanggal mulai dan selesai, atau pasang di sebuah event, maka booth berganti sendiri.",
     },
     journey: {
-      eyebrow: "Untuk tamu Anda",
-      title: "Booth yang disukai tamu.",
-      body: "Cepat, jelas, dan sesuai brand Anda, dari sentuhan pertama sampai strip foto tercetak.",
-      step: "Langkah",
+      sheet: "Lembar 05 · Di booth",
+      title: "Yang dilakukan tamu di booth.",
+      body: "Lima langkah, dari sentuhan pertama sampai strip foto tercetak.",
       steps: [
-        { title: "Sentuh untuk mulai", body: "Logo, warna, dan kata-kata Anda menyambut setiap tamu." },
+        { title: "Sentuh untuk mulai", body: "Logo, warna, dan tulisan Anda ada di layar pertama." },
         { title: "Pilih frame", body: "Strip atau postcard, dikelompokkan per tema seperti Pernikahan atau Natal." },
-        { title: "Bayar pakai QRIS", body: "QR code Midtrans untuk paket yang dipilih. Voucher juga tetap bisa dipakai." },
-        { title: "Senyum!", body: "Hitung mundur, foto, ulangi kalau perlu. Ada masalah, Anda langsung diberi tahu." },
-        { title: "Cetak & bawa pulang", body: "Tercetak dalam hitungan detik, plus soft copy lewat email." },
+        { title: "Bayar pakai QRIS", body: "QR code Midtrans untuk paket yang dipilih. Voucher juga bisa dipakai." },
+        { title: "Foto", body: "Hitung mundur, foto, ulangi kalau perlu. Kalau kamera bermasalah, Anda dapat notifikasi." },
+        { title: "Cetak", body: "Foto tercetak dalam hitungan detik, dan salinannya dikirim ke email tamu." },
       ],
     },
     how: {
-      eyebrow: "Cara mulai",
-      title: "Siap jalan dalam satu sore.",
+      sheet: "Lembar 06 · Cara mulai",
+      title: "Cara mulai.",
+      formTitle: "Daftar persiapan",
+      formNote: "Empat langkah, cukup sekali untuk tiap bisnis.",
       steps: [
-        { title: "Dapatkan akun", body: "MemoriAbadi menyiapkan bisnis Anda. Undang tim Anda sebagai Admin, Operator, atau Viewer." },
-        { title: "Aktifkan setiap photobox", body: "Masukkan kunci lisensi ke aplikasi Photobox sekali. Booth langsung muncul di halaman pemantauan." },
-        { title: "Buat sesuai brand", body: "Pilih tampilan booth, upload atau desain frame Anda, dan hubungkan akun Midtrans Anda." },
-        { title: "Pantau, perbaiki, terima uang", body: "Ikuti setiap booth secara langsung, tanggapi notifikasi, dan lihat pendapatan, cetakan, dan frame favorit." },
+        { title: "Dapatkan akun", body: "MemoriAbadi menyiapkan bisnis Anda. Lalu Anda undang tim sebagai Admin, Operator, atau Viewer." },
+        { title: "Aktifkan tiap booth", body: "Masukkan kunci lisensi ke aplikasi Photobox sekali saja. Setelah itu booth muncul di halaman pemantauan." },
+        { title: "Atur", body: "Pilih tampilan booth, upload atau desain frame, dan hubungkan akun Midtrans Anda." },
+        { title: "Jalankan", body: "Pantau booth, tanggapi notifikasi, dan lihat pendapatan, jumlah cetak, dan frame yang paling sering dipakai." },
       ],
     },
     faq: {
-      eyebrow: "FAQ",
-      title: "Pertanyaan yang sering ditanyakan partner.",
+      sheet: "Lembar 07 · Pertanyaan",
+      title: "Yang sering ditanyakan partner.",
       items: [
         {
           q: "Bagaimana kalau internet di lokasi putus?",
-          a: "Booth tetap bisa foto dan mencetak selama 24 jam dengan lisensi offline yang ditandatangani. Log, frame, dan tampilan booth disimpan di PC dan akan disinkronkan lagi saat koneksi kembali.",
+          a: "Booth tetap bisa foto dan mencetak selama 24 jam dengan lisensi offline yang sudah ditandatangani. Log, frame, dan tampilan booth disimpan di PC dan dikirim lagi saat koneksi kembali.",
         },
         {
           q: "Hardware apa yang didukung?",
-          a: "Aplikasi desktop Photobox berjalan di Windows dengan kamera Canon (lewat digiCamControl) dan printer foto DNP, untuk strip 2×6 dan postcard 4×6, dipotong atau tidak.",
+          a: "Aplikasi Photobox berjalan di Windows dengan kamera Canon (lewat digiCamControl) dan printer foto DNP, untuk strip 2×6 dan postcard 4×6, dipotong atau tidak.",
         },
         {
           q: "Bagaimana tamu membayar, dan uangnya masuk ke mana?",
-          a: "Tamu scan kode QRIS dari Midtrans. Setiap bisnis bisa memakai akun Midtrans sendiri, jadi uang langsung masuk ke Anda, atau akun pusat MemoriAbadi. Setiap pembayaran terlihat per booth dan per hari.",
+          a: "Tamu scan kode QRIS dari Midtrans. Setiap bisnis bisa memakai akun Midtrans sendiri, jadi uang langsung masuk ke Anda, atau memakai akun pusat MemoriAbadi. Setiap pembayaran tercatat per booth dan per hari.",
         },
         {
-          q: "Apakah setiap booth bisa punya tampilan berbeda?",
-          a: "Bisa. Atur satu tampilan untuk seluruh bisnis, lalu beri booth tertentu tampilan sendiri kalau perlu, misalnya booth pernikahan. Frame juga bisa ditampilkan di semua booth atau hanya di booth tertentu.",
+          q: "Apakah tiap booth bisa punya tampilan berbeda?",
+          a: "Bisa. Atur satu tampilan untuk seluruh bisnis, lalu beri booth tertentu tampilan sendiri kalau perlu, misalnya booth pernikahan. Frame juga bisa tampil di semua booth atau hanya di booth tertentu.",
         },
         {
           q: "Apakah booth bisa dimatikan dari jauh?",
@@ -311,27 +383,34 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         },
         {
           q: "Apakah saya perlu desainer untuk membuat frame?",
-          a: "Tidak. Mulai dari 30+ template, ganti kata-kata dan warnanya, atau desain sendiri dengan teks, ikon, bentuk, dan gambar langsung di browser. Anda juga bisa upload PNG yang sudah jadi.",
+          a: "Tidak. Mulai dari salah satu dari 30+ template, ganti tulisan dan warnanya, atau buat sendiri dengan teks, ikon, bentuk, dan gambar di browser. Anda juga bisa upload PNG yang sudah jadi.",
         },
       ],
     },
-    cta: { title: "Siap saat booth Anda siap.", body: "Masuk untuk mengaktifkan photobox, mengatur tampilan booth, dan mulai menerima pembayaran.", button: "Masuk" },
-    footer: "MemoriAbadi Cloud · ruang kendali untuk aplikasi Photobox",
+    cta: {
+      title: "Sudah jadi partner?",
+      body: "Masuk untuk mengaktifkan booth, mengubah tampilan booth, dan melihat pembayaran hari ini.",
+      button: "Masuk",
+      note: "Partner baru mendapat akun dari tim MemoriAbadi.",
+    },
+    footer: "MemoriAbadi Cloud · dapur untuk aplikasi Photobox",
     demo: {
-      pickLook: "1. Pilih tampilan",
-      yourName: "2. Nama Anda",
-      yourWords: "3. Kata-kata Anda",
+      pickLook: "Tampilan",
+      yourName: "Nama di layar",
+      yourWords: "Satu kalimat",
+      screensLabel: "Layar",
       defaultName: "Rina & Budi",
-      defaultWords: "Senyum dulu, ya!",
+      defaultWords: "Senyum dulu, ya",
       points: [
-        "Warna dengan cek keterbacaan, jadi tamu selalu bisa membaca layar",
+        "Kontras warna dicek, jadi tamu selalu bisa membaca layar",
         "13 font gratis, logo Anda, dan gambar latar",
         "Satu tampilan untuk semua booth, atau tampilan lain untuk booth pernikahan",
         "Booth berganti tampilan di antara tamu, tidak pernah di tengah sesi",
       ],
       screens: { start: "Mulai", frame: "Pilih frame", countdown: "Hitung mundur", done: "Terima kasih" },
-      note: "Ini preview booth asli dari editor di website.",
+      note: "Preview langsung dari editor. Tidak ada yang disimpan.",
       all: "Semua",
+      shown: "ditampilkan",
       categories: {
         basic: "Dasar",
         wedding: "Pernikahan",
@@ -350,6 +429,7 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         school: "Sekolah & reuni",
       },
       booth: {
+        attractTitle: "Ayo bergaya!",
         attractSubtitle: "Sentuh layar untuk mulai",
         attractCta: "Mulai",
         frameTitle: "Pilih frame kamu",

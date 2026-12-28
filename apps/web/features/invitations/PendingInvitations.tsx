@@ -32,7 +32,7 @@ export function PendingInvitations({ slug, invitations }: { slug: string; invita
 
   return (
     <div className="mt-5 space-y-3">
-      <h4 className="text-sm font-semibold text-ink">Pending invitations</h4>
+      <h4 className="label text-ink">Pending invitations</h4>
       {flash?.invitationUrl ? (
         <CopyInviteLink
           invitationUrl={flash.invitationUrl}
@@ -41,14 +41,14 @@ export function PendingInvitations({ slug, invitations }: { slug: string; invita
       ) : null}
       {flash?.ok && !flash.invitationUrl ? <p className="text-xs text-ok">{flash.ok}</p> : null}
       {flash?.error ? <p className="text-xs text-bad">{flash.error}</p> : null}
-      <ul className="divide-y divide-line rounded-[var(--radius-card)] border border-line">
+      <ul className="divide-y divide-line border-y border-ink">
         {invitations.map((inv) => (
           <li key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-ink">{inv.email}</p>
               <p className="text-xs text-muted">
                 <Badge tone="zinc">{ROLE_LABEL[inv.role]}</Badge>
-                <span className="ml-2">
+                <span className="num ml-2">
                   Expires {new Date(inv.expiresAt).toLocaleString()}
                 </span>
               </p>
@@ -73,7 +73,7 @@ export function PendingInvitations({ slug, invitations }: { slug: string; invita
                 type="button"
                 variant="ghost"
                 disabled={pending}
-                className="px-3 py-1.5 text-xs text-bad"
+                className="px-2 py-1.5 text-xs text-bad hover:text-bad"
                 onClick={() => {
                   start(async () => {
                     const result = await revokeInvitationAction(slug, inv.id);

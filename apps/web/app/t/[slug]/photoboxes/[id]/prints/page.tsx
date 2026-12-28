@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getPrisma } from "@memori-abadi/database";
 import { RevenueChart } from "@/components/charts/RevenueChart";
-import { TopFrames } from "@/components/photobox";
+import { MoreLink, TopFrames } from "@/components/photobox";
 import { Card, CardTitle, EmptyState, Stat, Table, Td, cx } from "@/components/ui";
 import { PERIODS, resolvePeriod } from "@/lib/server/payments/periods";
 import { requirePhotobox } from "@/lib/server/photoboxes";
@@ -39,13 +39,16 @@ export default async function PhotoboxPrints({ params, searchParams }: { params:
 
   return (
     <>
-      <nav aria-label="Period" className="mb-5 inline-flex flex-wrap rounded-full bg-white p-1 ring-1 ring-line">
+      <nav aria-label="Period" className="mb-5 inline-flex flex-wrap border border-ink bg-paper">
         {PERIODS.map((p) => (
           <Link
             key={p.value}
             href={`${self}/prints?period=${p.value}`}
             aria-current={period.value === p.value ? "page" : undefined}
-            className={cx("rounded-full px-4 py-1.5 text-sm font-semibold", period.value === p.value ? "bg-ink text-white" : "text-muted hover:text-ink")}
+            className={cx(
+              "border-r border-ink px-3.5 py-1.5 text-sm transition-colors last:border-r-0",
+              period.value === p.value ? "bg-ink text-paper" : "text-ink hover:bg-cream",
+            )}
           >
             {p.label}
           </Link>
@@ -58,7 +61,7 @@ export default async function PhotoboxPrints({ params, searchParams }: { params:
         <Stat
           label="Failed prints"
           value={num.format(totals.failed)}
-          note={attempts ? (totals.failed ? `▲ ${pct.format(totals.failed / attempts)} of print jobs` : "✓ No failures") : "—"}
+          note={attempts ? (totals.failed ? `${pct.format(totals.failed / attempts)} of print jobs` : "No failures") : "—"}
           tone={totals.failed ? "bad" : attempts ? "ok" : undefined}
           href={`${self}/logs?event=print.failed&range=14d`}
         />
@@ -68,7 +71,7 @@ export default async function PhotoboxPrints({ params, searchParams }: { params:
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardTitle>Sheets printed per day</CardTitle>
-          {period.days.length > 1 ? <RevenueChart data={daily} unit="count" label="Sheets printed per day" /> : <p className="py-10 text-center text-sm text-muted">Pick a longer period to see a daily chart.</p>}
+          {period.days.length > 1 ? <RevenueChart data={daily} unit="count" label="Sheets printed per day" /> : <p className="py-10 text-center text-sm text-muted">Pick a period longer than one day to see the daily chart.</p>}
         </Card>
         <Card>
           <CardTitle>Most used frames</CardTitle>
@@ -79,14 +82,14 @@ export default async function PhotoboxPrints({ params, searchParams }: { params:
       {frames.length ? (
         <Card className="mt-6">
           <CardTitle>All frames · {period.label}</CardTitle>
-          <Table head={["#", "Frame", { label: "Print jobs", align: "right" }, { label: "Sheets", align: "right" }, { label: "Share", align: "right" }]}>
+          <Table head={["No.", "Frame", { label: "Print jobs", align: "right" }, { label: "Sheets", align: "right" }, { label: "Share", align: "right" }]}>
             {frames.map((f, i) => (
               <tr key={f.frame}>
-                <Td className="w-10 text-muted tabular-nums">{i + 1}</Td>
-                <Td className="font-medium">{f.frame}</Td>
-                <Td className="text-right tabular-nums">{num.format(f.prints)}</Td>
-                <Td className="text-right tabular-nums">{num.format(f.sheets)}</Td>
-                <Td className="text-right tabular-nums">{pct.format(f.share)}</Td>
+                <Td className="num w-12 text-xs text-muted">{String(i + 1).padStart(2, "0")}</Td>
+                <Td>{f.frame}</Td>
+                <Td className="num text-right">{num.format(f.prints)}</Td>
+                <Td className="num text-right">{num.format(f.sheets)}</Td>
+                <Td className="num text-right text-muted">{pct.format(f.share)}</Td>
               </tr>
             ))}
           </Table>
@@ -94,7 +97,7 @@ export default async function PhotoboxPrints({ params, searchParams }: { params:
       ) : null}
 
       <Card className="mt-6">
-        <CardTitle action={<Link href={`${self}/logs?event=print.failed&range=14d`} className="text-sm text-muted hover:text-ink">All in logs →</Link>}>
+        <CardTitle action={<MoreLink href={`${self}/logs?event=print.failed&range=14d`}>All in logs</MoreLink>}>
           Latest failed prints
         </CardTitle>
         {failures.length ? (
@@ -103,7 +106,9 @@ export default async function PhotoboxPrints({ params, searchParams }: { params:
               <tr key={f.id}>
                 <Td className="font-mono text-xs whitespace-nowrap">{time.format(f.at)}</Td>
                 <Td>{f.frameName ?? "—"}</Td>
-                <Td className="font-mono text-xs">{f.code ?? "—"}</Td>
+                <Td className="font-mono text-xs">
+                  <span className="text-bad">{f.code ?? "—"}</span>
+                </Td>
                 <Td className="max-w-lg">{f.message}</Td>
               </tr>
             ))}

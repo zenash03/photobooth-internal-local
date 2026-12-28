@@ -68,7 +68,7 @@ async function TenantShell({ children, params }: { children: ReactNode; params: 
             <span className="flex items-center justify-between gap-2">
               Notifications
               {unread > 0 ? (
-                <span className="rounded-full bg-bad px-2 py-0.5 text-[11px] font-bold text-white" aria-label={`${unread} unread`}>
+                <span className="bg-brand px-1.5 font-mono text-[0.6875rem] leading-[1.125rem] font-medium text-paper" aria-label={`${unread} unread`}>
                   {unread > 99 ? "99+" : unread}
                 </span>
               ) : null}

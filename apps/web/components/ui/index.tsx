@@ -29,7 +29,7 @@ export function PageHeader({
 }
 
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cx("border border-line bg-paper p-5", className)} {...props} />;
+  return <section className={cx("min-w-0 border border-line bg-paper p-5", className)} {...props} />;
 }
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
@@ -168,7 +168,7 @@ export function Table({ head, children }: { head: Array<string | { label: string
 }
 
 export function Td({ className, ...props }: ComponentProps<"td">) {
-  return <td className={cx("px-3 py-2.5 align-middle text-ink", className)} {...props} />;
+  return <td className={cx("px-3 py-2.5 align-middle", className)} {...props} />;
 }
 
 /** A number with a label: the dashboards' building block. */

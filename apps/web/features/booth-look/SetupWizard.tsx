@@ -4,7 +4,7 @@ import { applyPreset, contrastProblems, type BoothThemeDoc } from "@memori-abadi
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { cx } from "@/components/ui";
+import { buttonClass, cx } from "@/components/ui";
 import { createLook } from "./actions";
 import { BoothFontFaces, type PreviewScreen } from "./BoothPreview";
 import { assetUrlMap, ColorControls, FontControls, PictureControl, PresetGrid, PreviewPanel, WordsControls, type LookAsset } from "./LookEditor";
@@ -35,21 +35,23 @@ export function SetupWizard({ slug, initial, assets: initialAssets }: { slug: st
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(340px,440px)_1fr]">
       <BoothFontFaces />
-      <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-line">
-        <ol className="mb-5 flex gap-2" aria-label="Steps">
+      <div className="border border-line bg-paper p-5">
+        <ol className="-mx-5 -mt-5 mb-5 grid grid-cols-3 border-b border-ink" aria-label="Steps">
           {STEPS.map((s, i) => (
-            <li key={s} className="flex-1">
-              <span className={cx("block h-1.5 rounded-full", i <= step ? "bg-brand" : "bg-line")} />
-              <span className={cx("mt-1.5 block text-[11px] font-medium", i === step ? "text-ink" : "text-muted")}>
-                {i + 1}. {s}
-              </span>
+            <li
+              key={s}
+              aria-current={i === step ? "step" : undefined}
+              className={cx("border-r border-line px-3 py-2 last:border-r-0", i === step ? "bg-ink text-paper" : i < step ? "text-ink" : "text-muted")}
+            >
+              <span className="num block text-[11px]">Step {String(i + 1).padStart(2, "0")}</span>
+              <span className="block text-xs font-medium">{s}</span>
             </li>
           ))}
         </ol>
 
         {step === 0 ? (
           <>
-            <h2 className="text-lg font-semibold">How should your booth look?</h2>
+            <h2 className="text-xl">How should your booth look?</h2>
             <p className="mb-4 mt-1 text-sm text-muted">Pick a starting point. You can change every colour and font after.</p>
             <PresetGrid doc={doc} onPick={(p) => setDoc(applyPreset(doc, p))} />
           </>
@@ -57,43 +59,43 @@ export function SetupWizard({ slug, initial, assets: initialAssets }: { slug: st
 
         {step === 1 ? (
           <>
-            <h2 className="text-lg font-semibold">Make it yours</h2>
+            <h2 className="text-xl">Make it yours</h2>
             <p className="mb-4 mt-1 text-sm text-muted">Add your logo and brand colours.</p>
-            <h3 className="mb-2 text-sm font-semibold">Logo</h3>
+            <h3 className="label mb-2 font-sans text-ink">Logo</h3>
             <PictureControl slug={slug} label="logo" value={doc.logo} assets={assets} onAssets={setAssets} onChange={(logo) => setDoc({ ...doc, logo, logoWithName: !logo })} testId="upload-logo" />
-            <h3 className="mb-2 mt-5 text-sm font-semibold">Colours</h3>
+            <h3 className="label mt-5 mb-2 font-sans text-ink">Colours</h3>
             <ColorControls doc={doc} onChange={(colors) => setDoc({ ...doc, colors })} />
-            <h3 className="mb-2 mt-5 text-sm font-semibold">Fonts</h3>
+            <h3 className="label mt-5 mb-2 font-sans text-ink">Fonts</h3>
             <FontControls doc={doc} onChange={(fonts) => setDoc({ ...doc, fonts })} />
           </>
         ) : null}
 
         {step === 2 ? (
           <>
-            <h2 className="text-lg font-semibold">What guests read</h2>
+            <h2 className="text-xl">What guests read</h2>
             <p className="mb-4 mt-1 text-sm text-muted">Leave a box empty to keep the booth&apos;s own text. More words can be changed later.</p>
             <WordsControls doc={doc} onChange={(copy) => setDoc({ ...doc, copy })} keys={["brandName", "attractTitle", "attractSubtitle", "thankYou", "thankYouSubtitle"]} />
           </>
         ) : null}
 
-        {state.error ? <p className="mt-4 text-sm text-bad">{state.error}</p> : null}
-        <div className="mt-6 flex items-center gap-2">
+        {state.error ? <p className="mt-4 border-l-2 border-bad bg-bad-50 px-3 py-2 text-sm text-bad">{state.error}</p> : null}
+        <div className="-mx-5 mt-6 -mb-5 flex items-center gap-2 border-t border-line px-5 py-3">
           {step > 0 ? (
-            <button type="button" onClick={() => setStep(step - 1)} className="rounded-xl px-3.5 py-2 text-sm font-semibold ring-1 ring-line hover:bg-cream">
+            <button type="button" onClick={() => setStep(step - 1)} className={buttonClass("secondary")}>
               Back
             </button>
           ) : (
-            <Link href={`/t/${slug}`} className="rounded-xl px-3.5 py-2 text-sm font-medium text-muted hover:bg-cream" data-testid="setup-skip">
+            <Link href={`/t/${slug}`} className={buttonClass("ghost")} data-testid="setup-skip">
               Skip for now
             </Link>
           )}
           <span className="flex-1" />
           {step < STEPS.length - 1 ? (
-            <button type="button" onClick={() => setStep(step + 1)} disabled={step === 1 && blocking} className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50" data-testid="setup-next">
+            <button type="button" onClick={() => setStep(step + 1)} disabled={step === 1 && blocking} className={buttonClass("primary")} data-testid="setup-next">
               Next
             </button>
           ) : (
-            <button type="button" onClick={finish} disabled={state.busy || blocking} className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50" data-testid="setup-finish">
+            <button type="button" onClick={finish} disabled={state.busy || blocking} className={buttonClass("primary")} data-testid="setup-finish">
               {state.busy ? "Saving…" : "Use this look on my booths"}
             </button>
           )}
