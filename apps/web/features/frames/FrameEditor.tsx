@@ -18,6 +18,7 @@ import {
   STRIP_SIZE,
   type FrameFormatName,
   type FrameSlot,
+  type ScheduleInput,
 } from "@memori-abadi/contracts";
 import { Button, buttonClass, Card, CardTitle, cx, Field, FormError, inputClass } from "@/components/ui";
 import type { SaveFrameResult } from "./actions";
@@ -33,7 +34,7 @@ type Props = {
   target: Target;
   /** Categories already used by frames this person can see, for suggestions. */
   categorySuggestions: string[];
-  initial?: { name: string; format: FrameFormatName; slots: FrameSlot[]; categories: string[]; overlayUrl: string };
+  initial?: { name: string; format: FrameFormatName; slots: FrameSlot[]; categories: string[]; overlayUrl: string; schedule?: ScheduleInput };
   /** Made in the frame designer: load its rendered PNG and photo boxes instead of an upload. */
   fromDesign?: { id: string; url: string; name: string; format: FrameFormatName; slots: FrameSlot[] };
 };
@@ -42,7 +43,8 @@ type Props = {
 const STAGE_HEIGHT = 640;
 /** The transparency map samples one pixel per CELL×CELL block. */
 const CELL = 4;
-const SLOT_COLORS = ["#E8505B", "#2F8FBF", "#F2A541", "#3FA37C", "#8E6CC9", "#D9668F", "#4A90A4", "#B07A3B"];
+/** Marker colours for the photo boxes on screen only (never printed): inks that read on any frame. */
+const SLOT_COLORS = ["#C4361F", "#1F5F8B", "#C98A1B", "#2F6B45", "#6B4C9A", "#9B2814", "#2E7F86", "#7A5A2E"];
 
 type Drag = { index: number; mode: "move" | "nw" | "ne" | "sw" | "se"; startX: number; startY: number; start: FrameSlot };
 
@@ -208,6 +210,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), h
 export function FrameEditor({ save, cancelHref, target, categorySuggestions, initial, fromDesign }: Props) {
   const [name, setName] = useState(initial?.name ?? "");
   const [categories, setCategories] = useState<string[]>(initial?.categories ?? []);
+  const [schedule, setSchedule] = useState<ScheduleInput>(initial?.schedule ?? { from: "", until: "" });
   const [format, setFormat] = useState<FrameFormatName>(initial?.format ?? "strip");
   // Print types the current picture's shape allows (1:3 → strip; 2:3 → postcard or two strips).
   const [allowed, setAllowed] = useState<FrameFormatName[]>(
@@ -464,6 +467,8 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
         fd.set("format", format);
         fd.set("slots", JSON.stringify(slots));
         fd.set("categories", JSON.stringify(categories));
+        fd.set("availableFrom", schedule.from);
+        fd.set("availableUntil", schedule.until);
         if (file) fd.set("overlay", file);
         if (fromDesign) fd.set("designId", fromDesign.id);
         fd.set("preview", new File([await renderPreview(image, format, slots)], "preview.png", { type: "image/png" }));
@@ -483,19 +488,38 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
 
   return (
     <div className="grid gap-6 lg:grid-cols-[auto_minmax(0,1fr)]">
-      <Card className="w-fit">
+      <Card className="w-fit max-w-full self-start">
         <CardTitle
           action={
             image ? (
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted">
-                <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} className="accent-brand" />
+              <label className="label flex cursor-pointer items-center gap-2 normal-case tracking-normal">
+                <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} className="accent-ink" />
                 Preview with photos
               </label>
             ) : null
           }
         >
-          {image ? `${FRAME_SIZES[format].label} · ${size.width}×${size.height}` : "Frame picture"}
+          {image ? (
+            <>
+              {FRAME_SIZES[format].label} <span className="num font-normal text-muted">· {size.width}×{size.height} px</span>
+            </>
+          ) : (
+            "Frame picture"
+          )}
         </CardTitle>
+        {/* Cutting mat: a faint grid, a ruler in print pixels along the top and left, crop marks on the sheet. */}
+        <div
+          className="-mx-1 overflow-x-auto border border-line bg-cream-200 px-3 pt-2 pb-5"
+          style={{
+            backgroundImage:
+              "linear-gradient(rgb(169 162 148 / 0.22) 1px, transparent 1px), linear-gradient(90deg, rgb(169 162 148 / 0.22) 1px, transparent 1px)",
+            backgroundSize: "16px 16px",
+          }}
+        >
+          <div className="mx-auto grid w-fit" style={{ gridTemplateColumns: `28px ${size.width * scale}px`, gridTemplateRows: `22px ${STAGE_HEIGHT}px` }}>
+            <span aria-hidden className="num self-end pb-1 text-[9px] text-muted">px</span>
+            <Ruler length={size.width} scale={scale} />
+            <Ruler length={size.height} scale={scale} vertical />
         <div
           tabIndex={0}
           role="application"
@@ -505,12 +529,12 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
           onPointerCancel={onPointerUp}
           onPointerDown={() => setSelected(null)}
           onKeyDown={onKeyDown}
-          className="relative mx-auto select-none overflow-hidden rounded-md bg-[length:16px_16px] outline-none ring-1 ring-line focus-visible:ring-2 focus-visible:ring-brand"
+          className="crop relative select-none bg-[length:16px_16px] outline-none ring-1 ring-line-strong focus-visible:ring-2 focus-visible:ring-ink"
           style={{
             width: size.width * scale,
             height: STAGE_HEIGHT,
             touchAction: "none",
-            backgroundImage: "conic-gradient(#f1ebe3 25%, #fff 0 50%, #f1ebe3 0 75%, #fff 0)",
+            backgroundImage: "conic-gradient(#ebe6da 25%, #fbfaf6 0 50%, #ebe6da 0 75%, #fbfaf6 0)",
           }}
         >
           {preview
@@ -533,7 +557,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
             <img src={imageUrl} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full" />
           ) : (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-xs text-muted">
-              <p className="font-semibold text-ink">No picture yet</p>
+              <p className="label text-ink">No picture yet</p>
               <p>
                 PNG with transparent holes for the photos. Strip: 1:3 (600×1800 px); 4×6 sheet: 2:3 (1200×1800 px). Bigger pictures of the
                 same shape are scaled down.
@@ -558,15 +582,15 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                       outline: `${isSel ? 3 : 2}px solid ${color}`,
                     }}
                   >
-                    <span className="absolute left-1 top-1 rounded-full px-1.5 text-[11px] font-bold text-white" style={{ background: color }}>
-                      {i + 1}
+                    <span className="num absolute top-0 left-0 px-1 text-[10px] leading-4 font-semibold text-paper" style={{ background: color }}>
+                      {String(i + 1).padStart(2, "0")}
                     </span>
                     {isSel
                       ? (["nw", "ne", "sw", "se"] as const).map((corner) => (
                           <span
                             key={corner}
                             onPointerDown={(e) => onPointerDown(e, i, corner)}
-                            className="absolute h-3 w-3 rounded-sm border-2 bg-white"
+                            className="absolute h-3 w-3 border-2 bg-paper"
                             style={{
                               borderColor: color,
                               cursor: corner === "nw" || corner === "se" ? "nwse-resize" : "nesw-resize",
@@ -598,13 +622,15 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                 />
               ))}
               <div aria-hidden className="pointer-events-none absolute inset-y-0 z-30 border-l-2 border-dashed border-ink/60" style={{ left: STRIP_SIZE.width * scale }}>
-                <span className="absolute left-1 top-1 whitespace-nowrap rounded bg-ink/70 px-1.5 text-[10px] font-semibold text-white">✂ cut</span>
+                <span className="num absolute top-1 left-1 bg-ink px-1 text-[9px] leading-4 tracking-[0.08em] text-paper uppercase">Cut</span>
               </div>
             </>
           ) : null}
         </div>
+          </div>
+        </div>
         {image ? (
-          <p className="mt-2 max-w-[400px] text-xs text-muted">
+          <p className="mt-3 max-w-[440px] text-xs text-muted">
             {format === "strip"
               ? "Printed twice side by side on a 4×6 sheet and cut into two identical strips."
               : format === "strip-pair"
@@ -626,7 +652,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_FRAME_NAME_LENGTH} required className={inputClass} placeholder="e.g. Wedding Gold" />
             </Field>
             <fieldset>
-              <legend className="mb-1.5 block text-sm font-medium text-ink">How it prints</legend>
+              <legend className="label mb-1.5 block text-ink">How it prints</legend>
               <div className="grid gap-2 sm:grid-cols-3">
                 {FRAME_FORMATS.map((f) => {
                   const enabled = allowed.includes(f);
@@ -634,8 +660,8 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                     <label
                       key={f}
                       className={cx(
-                        "flex cursor-pointer gap-2 rounded-xl p-3 text-sm ring-1 ring-inset",
-                        format === f && image ? "bg-cream ring-brand" : "ring-line",
+                        "flex cursor-pointer gap-2 p-3 text-sm ring-1 ring-inset",
+                        format === f && image ? "bg-cream ring-2 ring-ink" : "ring-line-strong",
                         !enabled && "cursor-not-allowed opacity-50",
                       )}
                     >
@@ -646,7 +672,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                         checked={format === f && Boolean(image)}
                         disabled={!enabled}
                         onChange={() => changeFormat(f)}
-                        className="mt-0.5 accent-brand"
+                        className="mt-0.5 accent-ink"
                       />
                       <span>
                         <span className="block font-semibold text-ink">{FRAME_SIZES[f].label}</span>
@@ -665,6 +691,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
               </span>
             </fieldset>
             <CategoryInput value={categories} onChange={setCategories} suggestions={categorySuggestions} />
+            <ScheduleFields value={schedule} onChange={setSchedule} />
           </div>
         </Card>
 
@@ -672,38 +699,39 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
           <CardTitle
             action={
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="secondary" onClick={detect} disabled={!alpha} className="px-3 py-1.5 text-xs">
+                <Button type="button" variant="secondary" onClick={detect} disabled={!alpha} className="min-h-8 px-3 py-1 text-xs">
                   Detect holes
                 </Button>
-                <Button type="button" variant="secondary" onClick={() => setSlots(sortSlotsReadingOrder(slots))} disabled={slots.length < 2} className="px-3 py-1.5 text-xs">
+                <Button type="button" variant="secondary" onClick={() => setSlots(sortSlotsReadingOrder(slots))} disabled={slots.length < 2} className="min-h-8 px-3 py-1 text-xs">
                   Number top → bottom
                 </Button>
-                <Button type="button" onClick={addSlot} disabled={!image || slots.length >= MAX_FRAME_SLOTS} className="px-3 py-1.5 text-xs">
-                  + Photo box
+                <Button type="button" onClick={addSlot} disabled={!image || slots.length >= MAX_FRAME_SLOTS} className="min-h-8 px-3 py-1 text-xs">
+                  Add photo box
                 </Button>
               </div>
             }
           >
-            Photo boxes ({slots.length}/{MAX_FRAME_SLOTS})
+            Photo boxes <span className="num font-normal text-muted">{slots.length}/{MAX_FRAME_SLOTS}</span>
           </CardTitle>
           <p className="-mt-2 mb-4 text-sm text-muted">
             The booth takes one photo per box, in this order, and puts it under your picture. Drag a box to move it, drag its corners to
             resize; arrow keys nudge the selected box (Shift = 10 px).
           </p>
-          {message ? <p className="mb-3 rounded-xl bg-accent-50 px-3.5 py-2 text-sm text-accent-600">{message}</p> : null}
+          {message ? <p className="mb-3 border-l-2 border-accent bg-accent-50 px-3 py-2 text-sm text-accent-600">{message}</p> : null}
           {slots.length ? (
-            <ol className="grid gap-2">
+            <ol className="border-t border-ink">
               {slots.map((s, i) => (
                 <li
                   key={i}
-                  className={cx("flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 ring-1 ring-inset", selected === i ? "bg-cream ring-brand/40" : "ring-line")}
+                  className={cx("flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-2 py-2", selected === i && "bg-cream")}
                 >
-                  <button type="button" onClick={() => setSelected(i)} className="flex items-center gap-2 text-sm font-semibold text-ink">
-                    <span className="h-3 w-3 rounded-full" style={{ background: SLOT_COLORS[i % SLOT_COLORS.length] }} />
-                    Photo {i + 1}
+                  <button type="button" onClick={() => setSelected(i)} className="flex w-24 items-center gap-2 text-sm font-medium text-ink">
+                    <span className="h-3 w-1.5" style={{ background: SLOT_COLORS[i % SLOT_COLORS.length] }} />
+                    <span className="num text-xs text-muted">{String(i + 1).padStart(2, "0")}</span>
+                    Photo
                   </button>
                   {(["x", "y", "width", "height"] as const).map((k) => (
-                    <label key={k} className="flex items-center gap-1 text-xs text-muted">
+                    <label key={k} className="label flex items-center gap-1.5">
                       {k === "width" ? "W" : k === "height" ? "H" : k.toUpperCase()}
                       <input
                         type="number"
@@ -714,11 +742,11 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                           const v = Math.round(Number(e.target.value));
                           if (Number.isFinite(v)) updateSlot(i, { [k]: v });
                         }}
-                        className="w-16 rounded-lg px-1.5 py-1 text-xs text-ink ring-1 ring-inset ring-line"
+                        className="num w-16 bg-paper px-1.5 py-1 text-xs text-ink ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-ink focus:outline-none"
                       />
                     </label>
                   ))}
-                  <button type="button" onClick={() => removeSlot(i)} className="ml-auto text-xs font-semibold text-bad hover:underline">
+                  <button type="button" onClick={() => removeSlot(i)} className="ml-auto text-xs font-medium text-bad underline-offset-4 hover:underline">
                     Remove
                   </button>
                 </li>
@@ -746,11 +774,11 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
           <CardTitle>{target.kind === "photoboxes" ? "Which photoboxes show it" : "Who can use it"}</CardTitle>
           <div className="grid gap-2 text-sm">
             <label className="flex items-center gap-2">
-              <input type="radio" name="target" checked={boxTarget === "all"} onChange={() => setBoxTarget("all")} className="accent-brand" />
+              <input type="radio" name="target" checked={boxTarget === "all"} onChange={() => setBoxTarget("all")} className="accent-ink" />
               {target.kind === "photoboxes" ? "All photoboxes (including new ones)" : "Every business"}
             </label>
             <label className="flex items-center gap-2">
-              <input type="radio" name="target" checked={boxTarget === "some"} onChange={() => setBoxTarget("some")} className="accent-brand" />
+              <input type="radio" name="target" checked={boxTarget === "some"} onChange={() => setBoxTarget("some")} className="accent-ink" />
               {target.kind === "photoboxes" ? "Only these photoboxes" : "Only these businesses"}
             </label>
             {boxTarget === "some" ? (
@@ -762,7 +790,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                         type="checkbox"
                         checked={chosen.includes(o.id)}
                         onChange={(e) => setChosen(e.target.checked ? [...chosen, o.id] : chosen.filter((id) => id !== o.id))}
-                        className="accent-brand"
+                        className="accent-ink"
                       />
                       {o.name}
                     </label>
@@ -789,5 +817,94 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
         </div>
       </div>
     </div>
+  );
+}
+
+/** Optional dates (WIB, both days included) when booths show this frame, e.g. Christmas frames only in December. */
+function ScheduleFields({ value, onChange }: { value: ScheduleInput; onChange: (v: ScheduleInput) => void }) {
+  const on = Boolean(value.from || value.until);
+  return (
+    <fieldset className="space-y-2" data-testid="frame-schedule">
+      <legend className="label text-ink">Schedule (optional)</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-xs text-muted">
+          <span className="mb-1 block">Show from</span>
+          <input
+            type="date"
+            value={value.from}
+            onChange={(e) => onChange({ ...value, from: e.target.value })}
+            data-testid="schedule-from"
+            className={cx(inputClass, "num")}
+          />
+        </label>
+        <label className="block text-xs text-muted">
+          <span className="mb-1 block">Until (last day)</span>
+          <input
+            type="date"
+            value={value.until}
+            min={value.from || undefined}
+            onChange={(e) => onChange({ ...value, until: e.target.value })}
+            data-testid="schedule-until"
+            className={cx(inputClass, "num")}
+          />
+        </label>
+      </div>
+      <p className="text-xs text-muted">
+        {on ? (
+          <>
+            Booths show this frame only on these days (WIB) and hide it on their own outside them.{" "}
+            <button type="button" className="font-medium text-ink underline underline-offset-4 hover:text-bad" onClick={() => onChange({ from: "", until: "" })}>
+              Clear dates
+            </button>
+          </>
+        ) : (
+          "Leave empty to show it all the time. Example: a Christmas frame from 1 to 31 December."
+        )}
+      </p>
+    </fieldset>
+  );
+}
+
+/** Ruler along the cutting mat, in print pixels: a tick every 50 px, a number every 300 px. */
+function Ruler({ length, scale, vertical = false }: { length: number; scale: number; vertical?: boolean }) {
+  const ticks = Array.from({ length: Math.floor(length / 50) + 1 }, (_, i) => i * 50);
+  const size = length * scale;
+  const depth = vertical ? 28 : 22;
+  return (
+    <svg
+      aria-hidden
+      width={vertical ? depth : size}
+      height={vertical ? size : depth}
+      className="overflow-visible text-muted"
+      fontFamily="var(--font-mono)"
+      fontSize="8"
+    >
+      {ticks.map((t) => {
+        const at = Math.round(t * scale) + 0.5;
+        const long = t % 300 === 0;
+        const len = long ? 9 : t % 100 === 0 ? 5 : 3;
+        const last = t === ticks[ticks.length - 1] && t !== 0;
+        return (
+          <g key={t}>
+            {vertical ? (
+              <line x1={depth - len} x2={depth} y1={at} y2={at} stroke="currentColor" />
+            ) : (
+              <line y1={depth - len} y2={depth} x1={at} x2={at} stroke="currentColor" />
+            )}
+            {long ? (
+              vertical ? (
+                <text x={depth - 11} y={at + (t === 0 ? 7 : last ? -2 : 3)} textAnchor="end" fill="currentColor">
+                  {t}
+                </text>
+              ) : (
+                <text x={at + (last ? -2 : 2)} y={depth - 11} textAnchor={last ? "end" : "start"} fill="currentColor">
+                  {t}
+                </text>
+              )
+            ) : null}
+          </g>
+        );
+      })}
+    </svg>
   );
 }

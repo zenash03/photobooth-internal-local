@@ -35,10 +35,10 @@ export function CopyInviteLink({
   };
 
   return (
-    <div className="mt-4 space-y-3 rounded-[var(--radius-card)] border border-brand/25 bg-brand-50/60 p-4">
+    <div className="mt-4 space-y-3 border border-ink bg-paper p-4">
       <div>
-        <p className="text-sm font-semibold text-ink">Invitation link</p>
-        <p className="mt-1 text-xs text-muted">
+        <p className="label text-ink">Invitation link</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">
           Copy and share this link (WhatsApp, chat, email). Anyone with the link can open it, but only{" "}
           <span className="font-medium text-ink">the invited email</span> can accept.
           {expiresAt ? (

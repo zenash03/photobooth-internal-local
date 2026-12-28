@@ -52,6 +52,10 @@ export const DESIGN_ICONS = [
   "MapPin", "House", "Church", "Baby", "Dog", "Cat", "Bird", "Fish", "Rabbit", "Turtle",
   "Zap", "Flame", "Rainbow", "Umbrella", "Palmtree", "Mountain", "Waves", "Anchor", "Bike", "Car",
   "Trophy", "Medal", "Award", "Rocket", "Ghost", "Skull", "Candy", "Lollipop", "Cookie", "Drama",
+  "Flag", "PawPrint", "Clover", "Feather", "Footprints", "Glasses", "HeartHandshake", "MicVocal", "Shell", "Sprout",
+  "Ticket", "WandSparkles", "Gamepad2", "Popcorn", "Rose", "Tent", "Sailboat", "Guitar", "Headphones", "Diamond",
+  "Egg", "Grape", "Donut", "Croissant", "Ribbon", "BookHeart", "School", "Bell", "Lightbulb", "Hourglass",
+  "Squirrel", "Lamp", "Shirt", "Sparkle",
 ] as const;
 export type DesignIconName = (typeof DESIGN_ICONS)[number];
 

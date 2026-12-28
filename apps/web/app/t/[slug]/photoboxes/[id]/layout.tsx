@@ -1,9 +1,9 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { TabLink } from "@/components/layout/TabLink";
-import { StatusDot } from "@/components/photobox";
+import { Signal, StatusDot } from "@/components/photobox";
 import { LicenseStatusBadge } from "@/components/status";
-import { Badge, timeAgo } from "@/components/ui";
+import { timeAgo } from "@/components/ui";
 import { onlineStatus } from "@/lib/server/device-status";
 import { requirePhotobox } from "@/lib/server/photoboxes";
 import { requireTenant } from "@/lib/server/tenant";
@@ -13,7 +13,7 @@ export const instant = false;
 
 export default function PhotoboxLayout({ children, params }: { children: ReactNode; params: Promise<{ slug: string; id: string }> }) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="label">Loading photobox…</p>}>
       <PhotoboxShell params={params}>{children}</PhotoboxShell>
     </Suspense>
   );
@@ -25,28 +25,42 @@ async function PhotoboxShell({ children, params }: { children: ReactNode; params
   const box = await requirePhotobox(ctx.tenant.id, id);
   const base = `/t/${slug}/photoboxes/${box.id}`;
   const status = box.licenseId ? onlineStatus(box.lastSeenAt) : "never";
+  const meta = [box.location, box.os, box.appVersion ? `app v${box.appVersion}` : null].filter(Boolean);
   return (
     <>
-      <Link href={`/t/${slug}/photoboxes`} className="text-sm text-muted hover:text-ink">
-        ← All photoboxes
-      </Link>
-      <div className="mt-2 mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-ink sm:text-[1.7rem]">{box.name}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {[box.location, box.os, box.appVersion ? `app v${box.appVersion}` : null].filter(Boolean).join(" · ") || "No details reported yet"}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <StatusDot status={status} />
-          {box.license ? (
-            <Link href={`/t/${slug}/licenses#${box.license.id}`} className="inline-flex items-center gap-1.5 text-muted hover:text-ink">
-              License <LicenseStatusBadge license={box.license} />
-            </Link>
-          ) : (
-            <Badge>No license bound</Badge>
-          )}
-          <span className="text-muted">Seen {timeAgo(box.lastSeenAt)}</span>
+      <div className="mb-5 border-b border-ink pb-4">
+        <p className="label">
+          <Link href={`/t/${slug}/photoboxes`} className="hover:text-ink hover:underline hover:underline-offset-4">
+            ← Photoboxes
+          </Link>
+        </p>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="text-[1.75rem] leading-[1.15] text-ink sm:text-[2rem]">{box.name}</h1>
+            <p className="mt-1.5 font-mono text-xs text-muted">{meta.length ? meta.join(" · ") : "No details reported yet"}</p>
+          </div>
+          <dl className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm">
+            <div className="flex items-center gap-2">
+              <dt className="label">Status</dt>
+              <dd><StatusDot status={status} /></dd>
+            </div>
+            <div className="flex items-center gap-2">
+              <dt className="label">License</dt>
+              <dd>
+                {box.license ? (
+                  <Link href={`/t/${slug}/licenses#${box.license.id}`} className="hover:underline hover:underline-offset-4">
+                    <LicenseStatusBadge license={box.license} />
+                  </Link>
+                ) : (
+                  <Signal tone="off">None bound</Signal>
+                )}
+              </dd>
+            </div>
+            <div className="flex items-center gap-2">
+              <dt className="label">Seen</dt>
+              <dd className="font-mono text-xs text-ink">{timeAgo(box.lastSeenAt)}</dd>
+            </div>
+          </dl>
         </div>
       </div>
       <nav aria-label="Photobox sections" className="mb-6 flex gap-6 overflow-x-auto border-b border-line">

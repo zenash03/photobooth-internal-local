@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Badge, buttonClass, cx } from "@/components/ui";
+import { buttonClass, cx } from "@/components/ui";
 import type { GalleryView } from "@/lib/server/gallery/service";
 import { GalleryLightbox } from "./GalleryLightbox";
 import { GalleryPhotoImage } from "./GalleryPhotoImage";
@@ -52,8 +52,6 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
   const [videoError, setVideoError] = useState<string | null>(null);
 
   const visible = useMemo(() => photosForFilter(pairs, filter), [pairs, filter]);
-  const hero = visible[0] ?? null;
-  const collage = visible.slice(1);
   const remaining = formatRemaining(gallery.expiresAt);
   const sessionDate = formatSessionDate(gallery.createdAt);
   const totalLabel = `${gallery.photos.length} photo${gallery.photos.length === 1 ? "" : "s"}`;
@@ -79,69 +77,67 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
   };
 
   return (
-    <div className="space-y-10 pb-8">
-      <header className="relative overflow-hidden rounded-[calc(var(--radius-card)+4px)] border border-line/80 bg-gradient-to-br from-white via-cream to-brand-50/40 px-5 py-8 shadow-[var(--shadow-card)] sm:px-8 sm:py-10">
-        <div
-          className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-brand/10 blur-3xl"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -bottom-24 left-10 h-48 w-48 rounded-full bg-accent/10 blur-3xl"
-          aria-hidden
-        />
-        <div className="relative flex flex-wrap items-end justify-between gap-5">
-          <div className="max-w-xl animate-[galleryRise_480ms_ease-out]">
-            <p className="text-sm font-semibold tracking-wide text-brand-600">Your Memories</p>
-            <h1 className="mt-2 font-display text-3xl font-bold text-ink sm:text-4xl">
-              Every moment, captured forever.
-            </h1>
-            <p className="mt-3 text-sm text-muted sm:text-base">
+    <div className="space-y-6 pb-8 sm:space-y-8">
+      <header className="border border-ink bg-paper animate-[galleryRise_420ms_ease-out]">
+        <div className="flex items-center justify-between gap-3 border-b border-ink px-4 py-2 sm:px-6">
+          <span className="label text-ink">Your prints</span>
+          <span className="label num text-brand-600">{remaining}</span>
+        </div>
+        <div className="grid gap-6 px-4 py-5 sm:px-6 sm:py-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+          <div className="min-w-0">
+            <h1 className="text-[1.875rem] leading-[1.1] text-ink sm:text-[2.5rem]">Your photos from the booth</h1>
+            <p className="mt-3 font-mono text-[0.8125rem] text-muted">
               {totalLabel}
               {sessionDate ? ` · ${sessionDate}` : ""}
-              {hasFramed && hasOriginal ? " · Framed prints & originals" : ""}
+              {hasFramed && hasOriginal ? ` · ${gallery.framedCount} framed, ${gallery.originalCount} original` : ""}
             </p>
           </div>
-          <div className="flex flex-col items-stretch gap-2 sm:items-end">
-            <Badge tone="brand">{remaining}</Badge>
-            <div className="flex flex-wrap gap-2">
-              <a href={gallery.archivePath} className={buttonClass("primary")} referrerPolicy="no-referrer">
-                Download all
-              </a>
-              <button type="button" className={buttonClass("secondary")} onClick={() => setSlideshow(true)}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
+            <a
+              href={gallery.archivePath}
+              className={buttonClass("primary", "min-h-11 px-5 sm:min-h-10")}
+              referrerPolicy="no-referrer"
+            >
+              Download all (ZIP)
+            </a>
+            <div className="grid grid-cols-2 gap-2 sm:flex">
+              <button type="button" className={buttonClass("secondary", "min-h-11 sm:min-h-10")} onClick={() => setSlideshow(true)}>
                 Slideshow
               </button>
               <button
                 type="button"
-                className={buttonClass("secondary")}
+                className={buttonClass("secondary", "min-h-11 sm:min-h-10")}
                 disabled={videoBusy || visible.length === 0}
                 onClick={() => void makeVideo()}
               >
                 {videoBusy ? `Video ${Math.round(videoProgress * 100)}%` : "Make video"}
               </button>
             </div>
-            {videoError ? <p className="max-w-xs text-right text-xs text-bad">{videoError}</p> : null}
+            {videoError ? <p className="text-xs text-bad lg:max-w-xs lg:text-right">{videoError}</p> : null}
           </div>
         </div>
       </header>
 
       {(hasFramed || hasOriginal) && (
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Photo version">
-          {hasFramed ? (
-            <FilterChip active={filter === "framed"} onClick={() => setFilter("framed")}>
-              Framed
-            </FilterChip>
-          ) : null}
-          {hasOriginal ? (
-            <FilterChip active={filter === "original"} onClick={() => setFilter("original")}>
-              Originals
-            </FilterChip>
-          ) : null}
-          {hasFramed && hasOriginal ? (
-            <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
-              Both
-            </FilterChip>
-          ) : null}
-          <p className="ml-1 text-xs text-muted">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <div className="inline-flex self-start border border-ink" role="tablist" aria-label="Photo version">
+            {hasFramed ? (
+              <FilterChip active={filter === "framed"} onClick={() => setFilter("framed")}>
+                Framed
+              </FilterChip>
+            ) : null}
+            {hasOriginal ? (
+              <FilterChip active={filter === "original"} onClick={() => setFilter("original")}>
+                Originals
+              </FilterChip>
+            ) : null}
+            {hasFramed && hasOriginal ? (
+              <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
+                Both
+              </FilterChip>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted">
             {filter === "all"
               ? "Showing framed and original versions of each capture."
               : filter === "framed"
@@ -151,81 +147,40 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
         </div>
       )}
 
-      {hero ? (
-        <section className="grid gap-4 lg:grid-cols-[1.4fr_1fr] lg:items-stretch">
-          <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)] animate-[galleryRise_560ms_ease-out]">
-            <GalleryPhotoImage
-              src={hero.viewUrl}
-              alt={`${kindLabel(hero.kind)} photo ${hero.sequence}`}
-              className="aspect-[4/5] sm:aspect-[5/6] lg:aspect-auto lg:min-h-[28rem]"
-              loading="eager"
-              onClick={() => openAt(hero.photoId)}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-              <div>
-                <p className="text-sm font-semibold text-ink">
-                  {kindLabel(hero.kind)} · Photo {hero.sequence}
-                </p>
-                <p className="text-xs text-muted">Tap to view full screen</p>
-              </div>
-              <a
-                href={hero.downloadPath}
-                className={buttonClass("secondary", "px-3 py-1.5 text-xs")}
-                referrerPolicy="no-referrer"
-                rel="noopener noreferrer"
-              >
-                Download
-              </a>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-1 lg:content-start">
-            {collage.slice(0, 4).map((photo, i) => (
-              <div
-                key={photo.photoId}
-                className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)] animate-[galleryRise_640ms_ease-out]"
-                style={{ animationDelay: `${i * 60}ms` }}
-              >
-                <GalleryPhotoImage
-                  src={photo.viewUrl}
-                  alt={`${kindLabel(photo.kind)} photo ${photo.sequence}`}
-                  className="aspect-[4/5]"
-                  onClick={() => openAt(photo.photoId)}
-                />
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
       {visible.length > 0 ? (
-        <section className="space-y-4">
-          <div className="flex items-end justify-between gap-3">
-            <h2 className="font-display text-xl font-semibold text-ink">Photo collage</h2>
-            <p className="text-xs text-muted">{visible.length} in view</p>
+        <section className="bg-ink text-paper" aria-labelledby="contact-sheet-title">
+          <div className="film-edge" aria-hidden />
+          <div className="flex items-baseline justify-between gap-3 px-3 pt-4 pb-3 sm:px-5">
+            <h2 id="contact-sheet-title" className="font-mono text-[0.6875rem] font-medium tracking-[0.08em] text-paper/70 uppercase">
+              Contact sheet
+            </h2>
+            <p className="font-mono text-[0.6875rem] tracking-[0.08em] text-paper/50 uppercase">
+              {visible.length} {visible.length === 1 ? "frame" : "frames"} · tap to enlarge
+            </p>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-2.5 gap-y-4 px-3 pb-5 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-6 sm:px-5 lg:grid-cols-4 xl:grid-cols-5">
             {visible.map((photo, i) => (
               <article
                 key={photo.photoId}
-                className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)] transition hover:shadow-[var(--shadow-lift)] animate-[galleryRise_520ms_ease-out]"
+                className="min-w-0 animate-[galleryRise_480ms_ease-out]"
                 style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
               >
-                <GalleryPhotoImage
-                  src={photo.viewUrl}
-                  alt={`${kindLabel(photo.kind)} photo ${photo.sequence}`}
-                  className="aspect-[4/5]"
-                  onClick={() => openAt(photo.photoId)}
-                />
-                <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-ink">
-                      {kindLabel(photo.kind)} #{photo.sequence}
-                    </p>
-                  </div>
+                <div className="border border-paper/25 bg-paper/5 p-1">
+                  <GalleryPhotoImage
+                    src={photo.viewUrl}
+                    alt={`${kindLabel(photo.kind)} photo ${photo.sequence}`}
+                    className="aspect-[4/5]"
+                    loading={i < 4 ? "eager" : "lazy"}
+                    onClick={() => openAt(photo.photoId)}
+                  />
+                </div>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate font-mono text-[0.6875rem] tracking-[0.04em] text-paper/70">
+                    <span className="text-paper">{frameNumber(photo.sequence, photo.kind)}</span> {kindLabel(photo.kind)}
+                  </p>
                   <a
                     href={photo.downloadPath}
-                    className="shrink-0 text-xs font-semibold text-brand-600 hover:text-brand"
+                    className="-my-1 shrink-0 px-1 py-2 font-mono text-[0.6875rem] font-medium tracking-[0.04em] text-paper uppercase underline decoration-paper/40 underline-offset-4 hover:text-brand-50 hover:decoration-paper"
                     referrerPolicy="no-referrer"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
@@ -236,11 +191,13 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
               </article>
             ))}
           </div>
+          <div className="film-edge" aria-hidden />
         </section>
       ) : null}
 
-      <p className="text-center text-xs text-muted">
-        This private link expires {new Date(gallery.expiresAt).toLocaleString()}. Photos are not publicly listed.
+      <p className="border-t border-line pt-4 text-xs leading-relaxed text-muted">
+        This private link works until <span className="num text-ink">{new Date(gallery.expiresAt).toLocaleString()}</span>. Your
+        photos are not publicly listed. Save the ones you want to keep before then.
       </p>
 
       {lightboxIndex != null ? (
@@ -259,6 +216,11 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
   );
 }
 
+/** Lab-style frame number: sequence plus F (framed print) or A (original). */
+function frameNumber(sequence: number, kind: "ORIGINAL" | "FRAMED"): string {
+  return `${String(sequence).padStart(2, "0")}${kind === "FRAMED" ? "F" : "A"}`;
+}
+
 function FilterChip({
   active,
   onClick,
@@ -275,8 +237,8 @@ function FilterChip({
       aria-selected={active}
       onClick={onClick}
       className={cx(
-        "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
-        active ? "bg-brand text-white shadow-sm" : "bg-white text-muted ring-1 ring-inset ring-line hover:bg-cream",
+        "min-h-10 border-r border-ink px-4 text-sm font-medium transition-colors last:border-r-0",
+        active ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-cream-200",
       )}
     >
       {children}

@@ -4,8 +4,8 @@ import { getPrisma } from "@memori-abadi/database";
 import { AvailabilityStrip } from "@/components/charts/AvailabilityStrip";
 import { PrintsLeftChart } from "@/components/charts/PrintsLeftChart";
 import { NotificationList } from "@/components/notifications";
-import { HardwareState, PaperBar } from "@/components/photobox";
-import { Badge, Card, CardTitle, Table, Td, formatDateTime } from "@/components/ui";
+import { HardwareState, IssueSignal, PaperBar, Signal, SpecRow } from "@/components/photobox";
+import { Card, CardTitle, Table, Td, formatDateTime } from "@/components/ui";
 import { asHealth, onlineStatus } from "@/lib/server/device-status";
 import { availability, WINDOW_MS } from "@/lib/server/monitoring/availability";
 import { currentIssues, formatDuration } from "@/lib/server/monitoring/rules";
@@ -45,24 +45,29 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted">
-          Last check-in {formatDateTime(box.lastSeenAt)}
-          {box.lastSeenAt && !online ? ` (${formatDuration(now.getTime() - box.lastSeenAt.getTime())} ago)` : ""}
+      <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-1.5 border border-line bg-paper px-4 py-2.5">
+        <span className="label">Last check-in</span>
+        <span className="font-mono text-xs text-ink">
+          {formatDateTime(box.lastSeenAt)}
+          {box.lastSeenAt && !online ? <span className="text-muted"> ({formatDuration(now.getTime() - box.lastSeenAt.getTime())} ago)</span> : null}
         </span>
+        <span aria-hidden className="hidden h-4 border-l border-line sm:block" />
         {issues.map((i) => (
-          <Badge key={i.label} tone={i.severity === "CRITICAL" ? "red" : "amber"}>
-            {i.severity === "CRITICAL" ? "✕" : "▲"} {i.label}
-          </Badge>
+          <IssueSignal key={i.label} issue={i} />
         ))}
-        {online && !issues.length ? <Badge tone="green">✓ No issues</Badge> : null}
-        {!online && box.lastSeenAt ? <Badge tone="red">✕ Offline: values below are from the last check-in</Badge> : null}
+        {online && !issues.length ? <Signal tone="ok">No issues</Signal> : null}
+        {!online && box.lastSeenAt ? (
+          <span className="flex items-center gap-2 text-xs text-muted">
+            <Signal tone="bad">Offline</Signal>
+            values below are from the last check-in
+          </span>
+        ) : null}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card>
           <CardTitle>Camera</CardTitle>
-          <dl className="space-y-3 text-sm">
+          <dl className="space-y-2.5">
             <Row label="Status"><HardwareState state={health?.camera?.state} /></Row>
             <Row label="Model">{health?.camera?.model ?? "—"}</Row>
             {health?.camera?.errorMessage ? <Row label="Error">{health.camera.errorMessage}</Row> : null}
@@ -70,11 +75,11 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
         </Card>
         <Card>
           <CardTitle>Printer</CardTitle>
-          <dl className="space-y-3 text-sm">
+          <dl className="space-y-2.5">
             <Row label="Status"><HardwareState state={health?.printer?.state} /></Row>
             <Row label="Model">{health?.printer?.model ?? "—"}</Row>
-            <div>
-              <dt className="mb-1 text-muted">Paper</dt>
+            <div className="py-0.5">
+              <dt className="mb-1.5 text-[0.8125rem] text-muted">Paper</dt>
               <dd><PaperBar remaining={health?.printer?.mediaRemaining} /></dd>
             </div>
             <Row label="Media">{health?.printer?.mediaFormat ?? "—"}</Row>
@@ -84,16 +89,14 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
         </Card>
         <Card>
           <CardTitle>Computer</CardTitle>
-          <dl className="space-y-3 text-sm">
+          <dl className="space-y-2.5">
             <Row label="Disk free">{gb(health?.disk?.freeBytes)}</Row>
             <Row label="Memory used">{health?.memory ? `${gb(health.memory.usedBytes)} of ${gb(health.memory.totalBytes)}` : "—"}</Row>
             <Row label="CPU">{health?.cpuPercent != null ? `${Math.round(health.cpuPercent)}%` : "—"}</Row>
             <Row label="Activity">{health?.activity ?? "—"}</Row>
             <Row label="Up for">{health?.uptimeSeconds != null ? formatDuration(health.uptimeSeconds * 1000) : "—"}</Row>
             <Row label="App / agent">
-              <span className="font-mono text-xs">
-                {box.appVersion ?? "—"} / {health?.agentVersion ?? "—"}
-              </span>
+              {box.appVersion ?? "—"} / {health?.agentVersion ?? "—"}
             </Row>
           </dl>
         </Card>
@@ -108,23 +111,26 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
         <CardTitle>Paper left, last 24 hours</CardTitle>
         <PrintsLeftChart points={printsLeft} from={from.toISOString()} to={now.toISOString()} />
         <details className="mt-4 border-t border-line pt-3">
-          <summary className="cursor-pointer text-sm font-medium text-muted hover:text-ink">
-            Health history ({samples.length} samples: every 5 minutes, or when camera/printer state changes)
+          <summary className="cursor-pointer text-sm text-ink hover:underline hover:underline-offset-4">
+            Health history <span className="num text-muted">· {samples.length} samples</span>
+            <span className="text-muted">, one every 5 minutes or when the camera or printer changes state</span>
           </summary>
           <div className="mt-3 max-h-96 overflow-y-auto">
-            <Table head={["Time", "Camera", "Printer", "Paper", "Disk free", "CPU", "Memory"]}>
+            <Table
+              head={["Time", "Camera", "Printer", { label: "Paper", align: "right" }, { label: "Disk free", align: "right" }, { label: "CPU", align: "right" }, { label: "Memory", align: "right" }]}
+            >
               {samples
                 .slice()
                 .reverse()
                 .map((s) => (
                   <tr key={s.recordedAt.toISOString()}>
-                    <Td className="whitespace-nowrap">{formatDateTime(s.recordedAt)}</Td>
-                    <Td>{s.cameraState ?? "—"}</Td>
-                    <Td>{s.printerState ?? "—"}</Td>
-                    <Td>{s.mediaRemaining ?? "—"}</Td>
-                    <Td>{gb(s.diskFreeBytes)}</Td>
-                    <Td>{s.cpuPercent != null ? `${Math.round(s.cpuPercent)}%` : "—"}</Td>
-                    <Td>{s.memoryUsedPct != null ? `${Math.round(s.memoryUsedPct)}%` : "—"}</Td>
+                    <Td className="font-mono text-xs whitespace-nowrap">{formatDateTime(s.recordedAt)}</Td>
+                    <Td className="font-mono text-xs">{s.cameraState ?? "—"}</Td>
+                    <Td className="font-mono text-xs">{s.printerState ?? "—"}</Td>
+                    <Td className="num text-right">{s.mediaRemaining ?? "—"}</Td>
+                    <Td className="num text-right">{gb(s.diskFreeBytes)}</Td>
+                    <Td className="num text-right">{s.cpuPercent != null ? `${Math.round(s.cpuPercent)}%` : "—"}</Td>
+                    <Td className="num text-right">{s.memoryUsedPct != null ? `${Math.round(s.memoryUsedPct)}%` : "—"}</Td>
                   </tr>
                 ))}
             </Table>
@@ -132,10 +138,8 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
         </details>
       </Card>
 
-      <Card className="mt-6 p-3">
-        <div className="px-2 pt-2">
-          <CardTitle>Events</CardTitle>
-        </div>
+      <Card className="mt-6">
+        <CardTitle>Events</CardTitle>
         <NotificationList items={events} base={`/t/${slug}`} showPhotobox={false} />
       </Card>
     </>
@@ -144,9 +148,8 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-right text-ink">{children}</dd>
-    </div>
+    <SpecRow label={label}>
+      <span className="font-mono text-xs">{children}</span>
+    </SpecRow>
   );
 }

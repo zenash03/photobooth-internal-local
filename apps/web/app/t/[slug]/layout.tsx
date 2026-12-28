@@ -48,6 +48,16 @@ async function TenantShell({ children, params }: { children: ReactNode; params: 
           <NavLink href={`${base}/frames`} icon={<Icon name="frame" />}>
             Frames
           </NavLink>
+          {canManage(ctx.role) ? (
+            <>
+              <NavLink href={`${base}/booth-look`} icon={<Icon name="palette" />}>
+                Booth look
+              </NavLink>
+              <NavLink href={`${base}/events`} icon={<Icon name="calendar" />}>
+                Events
+              </NavLink>
+            </>
+          ) : null}
           <NavLink href={`${base}/revenue`} icon={<Icon name="wallet" />}>
             Revenue
           </NavLink>
@@ -58,7 +68,7 @@ async function TenantShell({ children, params }: { children: ReactNode; params: 
             <span className="flex items-center justify-between gap-2">
               Notifications
               {unread > 0 ? (
-                <span className="rounded-full bg-bad px-2 py-0.5 text-[11px] font-bold text-white" aria-label={`${unread} unread`}>
+                <span className="bg-brand px-1.5 font-mono text-[0.6875rem] leading-[1.125rem] font-medium text-paper" aria-label={`${unread} unread`}>
                   {unread > 99 ? "99+" : unread}
                 </span>
               ) : null}

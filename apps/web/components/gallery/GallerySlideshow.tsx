@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { buttonClass } from "@/components/ui";
 import type { GalleryPhotoView } from "@/lib/server/gallery/service";
+
+/** Buttons on the dark viewer: outline in paper, solid paper for the download. */
+const DARK_BASE = "inline-flex min-h-10 items-center justify-center px-3.5 py-1.5 text-sm font-medium transition-colors";
+const DARK_OUTLINE = `${DARK_BASE} text-paper ring-1 ring-inset ring-paper/40 hover:bg-paper hover:text-ink`;
+const DARK_SOLID = `${DARK_BASE} bg-paper text-ink hover:bg-brand hover:text-paper`;
+const DARK_TEXT = `${DARK_BASE} px-2 text-paper/75 underline-offset-4 hover:text-paper hover:underline`;
 
 type Props = {
   photos: GalleryPhotoView[];
@@ -49,8 +54,8 @@ export function GallerySlideshow({ photos, startIndex = 0, onClose }: Props) {
   if (!photo) return null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Slideshow" className="fixed inset-0 z-50 bg-ink">
-      <div className="absolute inset-0">
+    <div role="dialog" aria-modal="true" aria-label="Slideshow" className="fixed inset-0 z-50 flex flex-col bg-ink">
+      <div className="relative min-h-0 flex-1 p-3 sm:p-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           key={photo.photoId}
@@ -59,34 +64,33 @@ export function GallerySlideshow({ photos, startIndex = 0, onClose }: Props) {
           className="h-full w-full object-contain animate-[galleryFade_500ms_ease-out]"
           referrerPolicy="no-referrer"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-ink/40" />
       </div>
 
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <div className="text-cream">
-          <p className="font-display text-lg font-semibold">Your Memories</p>
-          <p className="text-xs text-cream/70">
+      <div className="order-first flex shrink-0 items-center justify-between gap-3 border-b border-paper/20 px-4 py-3 sm:px-6">
+        <div className="min-w-0 text-paper">
+          <p className="font-display text-lg font-semibold">Slideshow</p>
+          <p className="num text-xs text-paper/60">
             {kindLabel(photo.kind)} · {index + 1}/{photos.length}
             {paused ? " · Paused" : ""}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <button
             type="button"
-            className={buttonClass("secondary", "bg-cream/15 text-cream ring-cream/25")}
+            className={DARK_OUTLINE}
             onClick={() => setPaused((p) => !p)}
           >
             {paused ? "Play" : "Pause"}
           </button>
           <a
             href={photo.downloadPath}
-            className={buttonClass("secondary", "bg-cream text-ink")}
+            className={DARK_SOLID}
             referrerPolicy="no-referrer"
             rel="noopener noreferrer"
           >
             Download
           </a>
-          <button type="button" className={buttonClass("ghost", "text-cream hover:bg-white/10")} onClick={onClose}>
+          <button type="button" className={DARK_TEXT} onClick={onClose}>
             Close
           </button>
         </div>

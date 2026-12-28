@@ -44,18 +44,18 @@ export function CategoryInput({
 
   return (
     <div>
-      <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-ink">
+      <label htmlFor={inputId} className="label mb-1.5 block text-ink">
         Categories
       </label>
       {value.length ? (
         <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="Chosen categories">
           {value.map((c) => (
-            <li key={c} className="inline-flex items-center gap-1 rounded-full bg-accent-50 py-1 pl-3 pr-1 text-xs font-semibold text-accent-600">
+            <li key={c} className="inline-flex items-center gap-1 bg-paper py-0.5 pr-0.5 pl-2 text-xs font-medium text-ink ring-1 ring-ink ring-inset">
               {c}
               <button
                 type="button"
                 onClick={() => onChange(value.filter((v) => v !== c))}
-                className="grid h-5 w-5 place-items-center rounded-full hover:bg-accent-600/10"
+                className="grid h-5 w-5 place-items-center text-muted hover:bg-ink hover:text-paper"
                 aria-label={`Remove category ${c}`}
               >
                 ×
@@ -90,13 +90,13 @@ export function CategoryInput({
       </div>
       {unused.length && !full ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted">Used before:</span>
+          <span className="label">Used before</span>
           {unused.slice(0, 12).map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => add(s)}
-              className="rounded-full px-2.5 py-0.5 text-xs text-ink ring-1 ring-inset ring-line hover:bg-cream"
+              className="px-2 py-0.5 text-xs text-ink ring-1 ring-line-strong ring-inset hover:bg-cream-200"
             >
               + {s}
             </button>

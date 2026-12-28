@@ -1,13 +1,14 @@
 import type { License } from "@memori-abadi/database";
-import { Badge, formatDate } from "@/components/ui";
+import { Signal } from "@/components/photobox";
+import { formatDate } from "@/components/ui";
 import { onlineStatus } from "@/lib/server/device-status";
 import { licenseState } from "@/lib/server/licenses";
 
 export function LicenseStatusBadge({ license }: { license: Pick<License, "type" | "expiresAt" | "enabled" | "disabledReason"> }) {
   const state = licenseState(license);
-  if (state.status === "disabled") return <Badge tone="red">Off</Badge>;
-  if (state.status === "expired") return <Badge tone="amber">Expired</Badge>;
-  return <Badge tone="green">Active</Badge>;
+  if (state.status === "disabled") return <Signal tone="bad">Off</Signal>;
+  if (state.status === "expired") return <Signal tone="warn">Expired</Signal>;
+  return <Signal tone="ok">Active</Signal>;
 }
 
 export function LicenseTerm({ license }: { license: Pick<License, "type" | "expiresAt"> }) {
@@ -17,7 +18,7 @@ export function LicenseTerm({ license }: { license: Pick<License, "type" | "expi
 
 export function OnlineBadge({ lastSeenAt }: { lastSeenAt: Date | null }) {
   const status = onlineStatus(lastSeenAt);
-  if (status === "online") return <Badge tone="green">Online</Badge>;
-  if (status === "offline") return <Badge tone="red">Offline</Badge>;
-  return <Badge>Never connected</Badge>;
+  if (status === "online") return <Signal tone="ok">Online</Signal>;
+  if (status === "offline") return <Signal tone="bad">Offline</Signal>;
+  return <Signal tone="off">Never connected</Signal>;
 }

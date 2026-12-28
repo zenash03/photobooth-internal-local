@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getPrisma, type Prisma } from "@memori-abadi/database";
 import { RevenueChart } from "@/components/charts/RevenueChart";
 import { PAYMENT_STATUSES, PaymentStatusBadge, paymentStatusLabel } from "@/components/payments";
-import { Button, Card, CardTitle, EmptyState, Stat, Table, Td, inputClass } from "@/components/ui";
+import { Button, ButtonLink, Card, CardTitle, EmptyState, Stat, Table, Td, buttonClass, inputClass } from "@/components/ui";
 import { formatIdr } from "@/lib/format";
 import { paymentFilters, type PaymentSearch } from "@/lib/server/payments/filters";
 import { PERIODS } from "@/lib/server/payments/periods";
@@ -61,7 +61,7 @@ export async function RevenueView({
   const oldest = payments.at(-1);
   const attempts = totals.paidCount + totals.unpaidCount;
   const owedTotal = [...owed.values()].reduce((a, b) => a + b, 0);
-  const label = "mb-1.5 block text-sm font-medium text-ink";
+  const label = "label mb-1.5 block text-ink";
   const exportHref = `${tenantBase}/revenue/export?${query({ photobox: photoboxId ?? (scope.photoboxId as string | undefined) })}`;
 
   return (
@@ -104,7 +104,7 @@ export async function RevenueView({
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit">Apply</Button>
-            <a href={exportHref} download className="px-2 text-sm font-semibold text-brand-600 hover:underline">
+            <a href={exportHref} download className={buttonClass("secondary")}>
               Download CSV
             </a>
           </div>
@@ -127,8 +127,9 @@ export async function RevenueView({
       </div>
 
       {owedTotal > 0 ? (
-        <p className="mt-4 rounded-xl bg-accent-50 px-4 py-3 text-sm text-accent-600">
-          {formatIdr(owedTotal)} of this was paid into the central MemoriAbadi Midtrans account; our team settles it to you (before Midtrans fees).
+        <p className="mt-4 border border-line border-l-[3px] border-l-accent bg-paper px-4 py-3 text-sm text-ink">
+          <span className="num font-medium">{formatIdr(owedTotal)}</span> of this was paid into the central MemoriAbadi Midtrans account. Our team settles it to you
+          (amount before Midtrans fees).
         </p>
       ) : null}
 
@@ -142,63 +143,71 @@ export async function RevenueView({
         {split.length > 1 ? (
           <Card className={period.days.length > 1 ? undefined : "xl:col-span-3"}>
             <CardTitle>By photobox</CardTitle>
-            <ol className="space-y-3">
-              {split.map((s) => (
-                <li key={s.photoboxId}>
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <Link href={`${tenantBase}/photoboxes/${s.photoboxId}/revenue?period=${period.value}`} className="truncate font-medium text-ink hover:text-brand-600">
+            <ol className="divide-y divide-line">
+              {split.map((s, i) => (
+                <li key={s.photoboxId} className="py-2.5 first:pt-0">
+                  <div className="flex items-baseline gap-2 text-sm">
+                    <span className="num w-6 shrink-0 text-xs text-muted">{String(i + 1).padStart(2, "0")}</span>
+                    <Link
+                      href={`${tenantBase}/photoboxes/${s.photoboxId}/revenue?period=${period.value}`}
+                      className="min-w-0 flex-1 truncate text-ink underline-offset-4 hover:underline"
+                      title={s.name}
+                    >
                       {s.name}
                     </Link>
-                    <span className="whitespace-nowrap text-ink tabular-nums">
-                      {formatIdr(s.paidAmount)} <span className="text-muted">· {pct.format(s.share)}</span>
-                    </span>
+                    <span className="num whitespace-nowrap text-ink">{formatIdr(s.paidAmount)}</span>
+                    <span className="num w-9 shrink-0 text-right text-xs text-muted">{pct.format(s.share)}</span>
                   </div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-cream-200" aria-hidden>
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${split[0]!.paidAmount ? (s.paidAmount / split[0]!.paidAmount) * 100 : 0}%` }} />
+                  <div className="mt-1.5 ml-8 h-[3px] bg-cream-200" aria-hidden>
+                    <div className="h-full bg-ink" style={{ width: `${split[0]!.paidAmount ? (s.paidAmount / split[0]!.paidAmount) * 100 : 0}%` }} />
                   </div>
                 </li>
               ))}
             </ol>
+            <div className="mt-1 flex items-baseline justify-between gap-3 border-t-[3px] border-double border-ink pt-2.5 text-sm">
+              <span className="label text-ink">Total paid</span>
+              <span className="num font-medium text-ink">{formatIdr(totals.paidAmount)}</span>
+            </div>
           </Card>
         ) : null}
       </div>
 
       <Card className="mt-6">
-        <CardTitle>Payments</CardTitle>
+        <CardTitle action={<span className="num text-xs text-muted">{payments.length === PAGE_SIZE ? `newest ${PAGE_SIZE}` : `${payments.length} shown`}</span>}>Payments</CardTitle>
         {payments.length === 0 ? (
           <EmptyState title="No payments">Nothing matches these filters.</EmptyState>
         ) : (
           <Table head={["Time", ...(photoboxId ? [] : ["Photobox"]), { label: "Amount", align: "right" }, "Status", "Frame / package", "Paid with", "Order ID"]}>
             {payments.map((p) => (
               <tr key={p.id}>
-                <Td className="font-mono text-xs whitespace-nowrap">{time.format(p.createdAt)}</Td>
+                <Td className="font-mono text-xs whitespace-nowrap text-muted">{time.format(p.createdAt)}</Td>
                 {photoboxId ? null : (
                   <Td className="whitespace-nowrap">
-                    <Link href={`${tenantBase}/photoboxes/${p.photobox.id}`} className="hover:underline">
+                    <Link href={`${tenantBase}/photoboxes/${p.photobox.id}`} className="underline-offset-4 hover:underline">
                       {p.photobox.name}
                     </Link>
                   </Td>
                 )}
-                <Td className="text-right tabular-nums">{formatIdr(p.amount)}</Td>
+                <Td className="num text-right whitespace-nowrap">{formatIdr(p.amount)}</Td>
                 <Td className="whitespace-nowrap">
                   <PaymentStatusBadge status={p.status} />
-                  {p.environment === "SANDBOX" ? <span className="ml-1 text-xs text-warn-700">sandbox</span> : null}
+                  {p.environment === "SANDBOX" ? <span className="ml-2 font-mono text-[0.6875rem] text-warn-700 uppercase">sandbox</span> : null}
                 </Td>
                 <Td className="text-xs">
                   {p.frameName ?? "—"}
                   {p.description ? <span className="block text-muted">{p.description}</span> : null}
                 </Td>
                 <Td className="text-xs">{[p.issuer, p.acquirer && p.acquirer !== p.issuer ? `via ${p.acquirer}` : null].filter(Boolean).join(" ") || "QRIS"}</Td>
-                <Td className="font-mono text-xs">{p.orderId}</Td>
+                <Td className="font-mono text-xs text-muted">{p.orderId}</Td>
               </tr>
             ))}
           </Table>
         )}
         {payments.length === PAGE_SIZE && oldest ? (
-          <div className="mt-4 text-center">
-            <Link href={`${path}?${query({ before: `${oldest.createdAt.toISOString()}_${oldest.id}` })}`} className="text-sm font-semibold text-brand-600 hover:underline">
-              Older payments →
-            </Link>
+          <div className="mt-4 border-t border-line pt-4 text-center">
+            <ButtonLink href={`${path}?${query({ before: `${oldest.createdAt.toISOString()}_${oldest.id}` })}`} variant="secondary">
+              Older payments
+            </ButtonLink>
           </div>
         ) : null}
       </Card>

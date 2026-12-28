@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ActivityTiles } from "@/components/ActivityTiles";
 import { RevenueChart } from "@/components/charts/RevenueChart";
 import { NotificationList } from "@/components/notifications";
-import { HardwareState, PaperBar, TopFrames } from "@/components/photobox";
+import { HardwareState, MoreLink, PaperBar, SectionRule, SpecRow, TopFrames } from "@/components/photobox";
 import { Card, CardTitle, Stat } from "@/components/ui";
 import { PhotoboxDetailsForm } from "@/features/photoboxes/PhotoboxDetailsForm";
 import { PhotoboxPricingForm } from "@/features/photoboxes/PhotoboxPricingForm";
@@ -55,73 +54,56 @@ export default async function PhotoboxOverview({ params }: { params: Promise<{ s
         <Stat
           label="Prints today"
           value={num.format(printsToday.sheets)}
-          note={printsToday.failed ? `▲ ${printsToday.failed} failed` : `${printsToday.jobs} print jobs`}
+          note={printsToday.failed ? `${printsToday.failed} failed` : `${printsToday.jobs} print jobs`}
           tone={printsToday.failed ? "bad" : undefined}
           href={`${self}/prints`}
         />
         <Stat
           label="Right now"
           value={issues.length ? `${issues.length} issue${issues.length > 1 ? "s" : ""}` : "Healthy"}
-          note={issues.length ? `▲ ${issues.map((i) => i.label).join(", ")}` : "✓ Camera and printer OK"}
+          note={issues.length ? issues.map((i) => i.label).join(", ") : "Camera and printer OK"}
           tone={issues.length ? "bad" : "ok"}
           href={`${self}/monitoring`}
         />
       </div>
 
-      <h2 className="mt-8 mb-3 font-display text-lg font-semibold text-ink">Today</h2>
+      <SectionRule className="mt-10" title="Today" note="sessions, photos, prints and errors since 00:00 WIB" />
       <ActivityTiles stats={activity} logsHref={`${self}/logs?range=24h`} />
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardTitle action={<Link href={`${self}/revenue?period=30d`} className="text-sm text-muted hover:text-ink">Details →</Link>}>
-            Revenue, last 30 days
-          </CardTitle>
+          <CardTitle action={<MoreLink href={`${self}/revenue?period=30d`}>Details</MoreLink>}>Revenue, last 30 days</CardTitle>
           <RevenueChart data={revenue30} />
         </Card>
         <Card>
-          <CardTitle action={<Link href={`${self}/prints`} className="text-sm text-muted hover:text-ink">All →</Link>}>
-            Top frames, 30 days
-          </CardTitle>
+          <CardTitle action={<MoreLink href={`${self}/prints`}>All</MoreLink>}>Top frames, 30 days</CardTitle>
           <TopFrames frames={frames} empty="No prints from this photobox yet." />
         </Card>
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Card>
-          <CardTitle action={<Link href={`${self}/monitoring`} className="text-sm text-muted hover:text-ink">Monitoring →</Link>}>
-            Hardware
-          </CardTitle>
-          <dl className="space-y-3 text-sm">
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-muted">Camera</dt>
-              <dd><HardwareState state={health?.camera?.state} /></dd>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-muted">Printer</dt>
-              <dd><HardwareState state={health?.printer?.state} /></dd>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <dt className="text-muted">Hardware agent</dt>
-              <dd>
-                {health?.agentConnected === true ? (
-                  <HardwareState state="connected" />
-                ) : health?.agentConnected === false ? (
-                  <HardwareState state="disconnected" />
-                ) : (
-                  <HardwareState state={undefined} />
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="mb-1 text-muted">Paper</dt>
+          <CardTitle action={<MoreLink href={`${self}/monitoring`}>Monitoring</MoreLink>}>Hardware</CardTitle>
+          <dl className="space-y-2.5">
+            <SpecRow label="Camera"><HardwareState state={health?.camera?.state} /></SpecRow>
+            <SpecRow label="Printer"><HardwareState state={health?.printer?.state} /></SpecRow>
+            <SpecRow label="Hardware agent">
+              {health?.agentConnected === true ? (
+                <HardwareState state="connected" />
+              ) : health?.agentConnected === false ? (
+                <HardwareState state="disconnected" />
+              ) : (
+                <HardwareState state={undefined} />
+              )}
+            </SpecRow>
+            <div className="pt-1">
+              <dt className="mb-1.5 text-[0.8125rem] text-muted">Paper</dt>
               <dd><PaperBar remaining={health?.printer?.mediaRemaining} /></dd>
             </div>
           </dl>
         </Card>
-        <Card className="p-3 xl:col-span-2">
-          <div className="px-2 pt-2">
-            <CardTitle>Recent events</CardTitle>
-          </div>
+        <Card className="xl:col-span-2">
+          <CardTitle>Recent events</CardTitle>
           <NotificationList items={events} base={base} showPhotobox={false} />
         </Card>
       </div>
@@ -136,16 +118,14 @@ export default async function PhotoboxOverview({ params }: { params: Promise<{ s
             printPrice={pricing?.printPrice ?? null}
           />
         ) : (
-          <dl className="grid gap-4 md:grid-cols-2">
-            <div>
-              <dt className="text-sm text-muted">Capture fee</dt>
-              <dd className="mt-1 text-lg font-semibold text-ink">{pricing ? formatIdr(pricing.capturePrice) : "Not configured"}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted">Print fee per copy</dt>
-              <dd className="mt-1 text-lg font-semibold text-ink">{pricing ? formatIdr(pricing.printPrice) : "Not configured"}</dd>
-            </div>
-            <p className="text-sm text-muted md:col-span-2">Currency: IDR. Total = capture fee + (print fee × copies).</p>
+          <dl className="max-w-md space-y-2.5">
+            <SpecRow label="Capture fee">
+              <span className="num">{pricing ? formatIdr(pricing.capturePrice) : "Not configured"}</span>
+            </SpecRow>
+            <SpecRow label="Print fee per copy">
+              <span className="num">{pricing ? formatIdr(pricing.printPrice) : "Not configured"}</span>
+            </SpecRow>
+            <p className="pt-1 text-xs text-muted">Currency: IDR. Total = capture fee + (print fee × copies).</p>
           </dl>
         )}
       </Card>

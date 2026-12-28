@@ -14,11 +14,13 @@ export function NavLink({ href, children, exact, icon }: { href: string; childre
       {...(active ? { prefetch: false as const } : {})}
       {...(active ? { "aria-current": "page" as const } : {})}
       className={cx(
-        "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors",
-        active ? "bg-brand text-white shadow-sm" : "text-muted hover:bg-cream-200 hover:text-ink",
+        "relative flex items-center gap-3 px-3 py-1.5 text-sm whitespace-nowrap transition-colors",
+        active
+          ? "bg-ink font-medium text-paper before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-brand"
+          : "text-ink/75 hover:bg-cream-200 hover:text-ink",
       )}
     >
-      {icon ? <span className="h-[18px] w-[18px] shrink-0">{icon}</span> : null}
+      {icon ? <span className="h-4 w-4 shrink-0 opacity-80">{icon}</span> : null}
       <span className="flex-1">{children}</span>
     </Link>
   );

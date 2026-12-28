@@ -44,6 +44,9 @@ export function RevenueChart({ data, unit = "idr", label = "Paid revenue per day
   const labelEvery = Math.ceil(data.length / Math.max(2, Math.floor(plotW / 64)));
   const hovered = active !== null ? data[active] : undefined;
   const total = data.reduce((s, d) => s + d.amount, 0);
+  // The single highest day is the one value drawn in red.
+  const peak = data.reduce<number | null>((best, d, i) => (d.amount > 0 && (best === null || d.amount > data[best]!.amount) ? i : best), null);
+  const peakDay = peak !== null ? data[peak] : undefined;
 
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
     if (e.key === "ArrowLeft") setActive((a) => Math.max(0, (a ?? data.length) - 1));
@@ -53,11 +56,27 @@ export function RevenueChart({ data, unit = "idr", label = "Paid revenue per day
 
   return (
     <div ref={boxRef} className="viz-root relative">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <p className="text-xs text-muted">
+          <span className="label mr-2">Total</span>
+          <span className="num text-base text-ink">{unit === "idr" ? fmt(total) : `${fmt(total)} sheets`}</span>
+          <span className="ml-2 font-mono">· {data.length} days</span>
+        </p>
+        {peakDay ? (
+          <p className="flex items-center gap-2 text-xs text-muted">
+            <span aria-hidden className="size-2 bg-brand" />
+            <span className="label">Highest</span>
+            <span className="num text-ink">
+              {fmt(peakDay.amount)} · {dayFmt.format(new Date(`${peakDay.day}T00:00:00Z`))}
+            </span>
+          </p>
+        ) : null}
+      </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         width={W}
         height={H}
-        className="block touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="block h-auto w-full touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         role="img"
         aria-label={`${label}, ${data.length} days, total ${fmt(total)}. Use arrow keys for each day.`}
         tabIndex={0}
@@ -68,7 +87,7 @@ export function RevenueChart({ data, unit = "idr", label = "Paid revenue per day
         {[0, max / 2, max].map((v) => (
           <g key={v}>
             <line x1={M.left} x2={W - M.right} y1={y(v)} y2={y(v)} stroke={v === 0 ? "var(--axis)" : "var(--gridline)"} strokeWidth={1} />
-            <text x={M.left - 8} y={y(v)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--text-secondary)">
+            <text x={M.left - 8} y={y(v)} dy="0.32em" textAnchor="end" fontSize={10.5} fill="var(--text-secondary)">
               {fmtShort(v)}
             </text>
           </g>
@@ -77,12 +96,12 @@ export function RevenueChart({ data, unit = "idr", label = "Paid revenue per day
           <g key={d.day} onPointerEnter={() => setActive(i)}>
             {/* Full-height hit area so thin or zero bars are still easy to hover. */}
             <rect x={M.left + band * i} y={M.top} width={band} height={H - M.top - M.bottom} fill="transparent" />
-            {active === i ? <rect x={M.left + band * i} y={M.top} width={band} height={H - M.top - M.bottom} fill="var(--gridline)" opacity={0.5} /> : null}
+            {active === i ? <rect x={M.left + band * i} y={M.top} width={band} height={H - M.top - M.bottom} fill="var(--gridline)" opacity={0.7} /> : null}
             {d.amount > 0 ? (
-              <rect x={x(i) - barW / 2} y={y(d.amount)} width={barW} height={Math.max(1, y(0) - y(d.amount))} rx={Math.min(2, barW / 4)} fill="var(--series-1)" />
+              <rect x={x(i) - barW / 2} y={y(d.amount)} width={barW} height={Math.max(1, y(0) - y(d.amount))} fill={i === peak ? "var(--series-2)" : "var(--series-1)"} />
             ) : null}
             {i % labelEvery === 0 ? (
-              <text x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--text-secondary)">
+              <text x={x(i)} y={H - 8} textAnchor="middle" fontSize={10.5} fill="var(--text-secondary)">
                 {dayFmt.format(new Date(`${d.day}T00:00:00Z`))}
               </text>
             ) : null}
@@ -91,11 +110,11 @@ export function RevenueChart({ data, unit = "idr", label = "Paid revenue per day
       </svg>
       {hovered && active !== null ? (
         <div
-          className="pointer-events-none absolute top-0 rounded-md border border-line bg-white px-2.5 py-1.5 text-xs shadow-sm"
+          className="pointer-events-none absolute top-9 border border-ink bg-paper px-2.5 py-1.5 text-xs"
           style={{ left: `${(x(active) / W) * 100}%`, transform: x(active) > W * 0.7 ? "translateX(calc(-100% - 8px))" : "translateX(8px)" }}
         >
-          <p className="text-sm font-semibold text-[color:var(--text-primary)]">{unit === "idr" ? fmt(hovered.amount) : `${fmt(hovered.amount)} sheets`}</p>
-          <p className="text-[color:var(--text-secondary)]">
+          <p className="num text-sm text-[color:var(--text-primary)]">{unit === "idr" ? fmt(hovered.amount) : `${fmt(hovered.amount)} sheets`}</p>
+          <p className="font-mono text-[0.6875rem] text-[color:var(--text-secondary)]">
             {hovered.count} {unit === "idr" ? "paid" : "print jobs"} · {longFmt.format(new Date(`${hovered.day}T00:00:00Z`))}
           </p>
         </div>

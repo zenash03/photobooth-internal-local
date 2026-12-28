@@ -36,6 +36,22 @@ function NotAllowed({ message }: { message: string }) {
   );
 }
 
+/** Outline of the paper for each print type: a strip, a sheet cut in two, a whole sheet. */
+function FormatSketch({ format }: { format: FrameFormatName }) {
+  const strip = format === "strip";
+  return (
+    <svg viewBox="0 0 40 60" className="h-16 w-11 shrink-0 text-ink" fill="none" stroke="currentColor" aria-hidden>
+      {strip ? <rect x="12.5" y="0.5" width="15" height="59" /> : <rect x="0.5" y="0.5" width="39" height="59" />}
+      {format === "strip-pair" ? <line x1="20" y1="0" x2="20" y2="60" strokeDasharray="2 2" /> : null}
+      {(strip ? [15] : format === "strip-pair" ? [3, 23] : [4]).map((x) =>
+        [0, 1, 2].map((r) => (
+          <rect key={`${x}-${r}`} x={x + 0.5} y={4.5 + r * 15} width={strip || format === "strip-pair" ? 13 : 31} height="11" className="text-line-strong" stroke="currentColor" />
+        )),
+      )}
+    </svg>
+  );
+}
+
 /** Drafts list + "start a new design". */
 export async function DesignsListPage({ slug }: { slug: string | null }) {
   const r = await designOwner(slug);
@@ -55,39 +71,56 @@ export async function DesignsListPage({ slug }: { slug: string | null }) {
         description="Design a frame right here: pick the print type and collage, add text, icons, shapes and your own pictures. Drafts are saved in the cloud; use one as a frame when it's ready."
         actions={<ButtonLink href={owner.framesPath} variant="secondary">Back to frames</ButtonLink>}
       />
-      <h2 className="mb-3 text-sm font-semibold text-ink">Start a new design</h2>
-      <div className="mb-8 grid gap-3 sm:grid-cols-3">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-xl text-ink">Start a new design</h2>
+        <span className="label">Pick the paper first</span>
+      </div>
+      <div className="mb-10 grid border-t border-l border-line sm:grid-cols-3">
         {FORMAT_CARDS.map((c) => (
           <Link
             key={c.format}
             href={`${owner.designsPath}/new?format=${c.format}`}
             data-testid={`new-${c.format}`}
-            className="rounded-2xl bg-white p-4 ring-1 ring-line transition hover:ring-2 hover:ring-brand"
+            className="group flex gap-4 border-r border-b border-line bg-paper p-4 transition-colors hover:bg-cream-200"
           >
-            <span className="block text-base font-semibold text-ink">{c.title}</span>
-            <span className="mt-1 block text-sm text-muted">{c.body}</span>
-            <span className="mt-2 block text-xs text-muted">
-              {FRAME_SIZES[c.format].width}×{FRAME_SIZES[c.format].height} px
+            <FormatSketch format={c.format} />
+            <span className="min-w-0">
+              <span className="block font-display text-base text-ink group-hover:underline group-hover:underline-offset-4">{c.title}</span>
+              <span className="mt-1 block text-sm text-muted">{c.body}</span>
+              <span className="num mt-2 block text-xs text-ink">
+                {FRAME_SIZES[c.format].width}×{FRAME_SIZES[c.format].height} px
+              </span>
             </span>
           </Link>
         ))}
       </div>
-      <h2 className="mb-3 text-sm font-semibold text-ink">Your drafts</h2>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-xl text-ink">
+          Your drafts <span className="num text-sm font-normal text-muted">({designs.length})</span>
+        </h2>
+        <span className="label">Last edited first</span>
+      </div>
       {designs.length === 0 ? (
-        <EmptyState title="No drafts yet">Start a design above. It is saved here as a draft until you use it as a frame.</EmptyState>
+        <div className="border border-dashed border-line-strong bg-paper">
+          <EmptyState title="No drafts yet">Start a design above. It is saved here as a draft until you use it as a frame.</EmptyState>
+        </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5" data-testid="draft-list">
-          {designs.map((d) => (
-            <div key={d.id} className="rounded-2xl bg-white p-3 ring-1 ring-line" data-testid="draft">
+        <div className="grid grid-cols-2 border-t border-l border-line sm:grid-cols-3 lg:grid-cols-5" data-testid="draft-list">
+          {designs.map((d, i) => (
+            <div key={d.id} className="flex flex-col border-r border-b border-line bg-paper p-3" data-testid="draft">
               <Link href={`${owner.designsPath}/${d.id}`} className="block">
-                <div className="flex h-44 items-center justify-center rounded-xl bg-cream">
+                <div className="flex h-44 items-center justify-center border border-line bg-cream-200">
                   {/* eslint-disable-next-line @next/next/no-img-element -- private draft thumbnail */}
-                  <img src={designFileUrl(d.id, "thumb.jpg", d.updatedAt)} alt="" className="max-h-40 rounded shadow-sm" loading="lazy" />
+                  <img src={designFileUrl(d.id, "thumb.jpg", d.updatedAt)} alt="" className="max-h-40 ring-1 ring-ink/15" loading="lazy" />
                 </div>
-                <span className="mt-2 block truncate text-sm font-semibold text-ink">{d.name}</span>
+                <span className="mt-2 flex items-baseline justify-between gap-2 border-b border-line pb-1">
+                  <span className="num text-xs font-semibold text-ink">D-{String(i + 1).padStart(2, "0")}</span>
+                  <span className="label truncate">{FORMAT_SHORT[formatName(d.format)]}</span>
+                </span>
+                <span className="mt-1.5 block truncate font-display text-sm text-ink">{d.name}</span>
               </Link>
               <span className="block text-xs text-muted">
-                {FORMAT_SHORT[formatName(d.format)]} · edited {timeAgo(d.updatedAt)}
+                Edited {timeAgo(d.updatedAt)}
                 {d.frameId ? " · used as frame" : ""}
               </span>
               <DesignListActions

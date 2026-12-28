@@ -23,8 +23,9 @@ async function Onboarding() {
   if (!canCreate) {
     return (
       <AuthShell
+        eyebrow="Sheet 02 · Account"
         title="Waiting for access"
-        subtitle="Your account is ready. The MemoriAbadi team will add you to a business — there is no self-serve signup for new organizations."
+        subtitle="Your account is ready. The MemoriAbadi team adds you to a business; new organizations cannot sign themselves up."
       >
         {viewer.tenants.length > 0 ? (
           <p className="text-sm text-muted">
@@ -32,7 +33,7 @@ async function Onboarding() {
             {viewer.tenants.map((t, i) => (
               <span key={t.id}>
                 {i ? ", " : ""}
-                <Link href={`/t/${t.slug}`} className="font-semibold text-brand-600 hover:underline">
+                <Link href={`/t/${t.slug}`} className="font-medium text-accent underline underline-offset-4 hover:text-ink">
                   {t.name}
                 </Link>
               </span>
@@ -47,15 +48,19 @@ async function Onboarding() {
   }
 
   return (
-    <AuthShell title="Add a business" subtitle="Platform staff only. Prefer the bootstrap/provision CLI for the primary MemoriAbadi organization.">
+    <AuthShell
+      eyebrow="Sheet 02 · New business"
+      title="Add a business"
+      subtitle="Platform staff only. For the primary MemoriAbadi organization, use the bootstrap/provision CLI instead."
+    >
       <CreateTenantForm />
       {viewer.tenants.length > 0 ? (
-        <p className="mt-6 text-sm text-muted">
+        <p className="mt-6 border-t border-dashed border-line-strong pt-4 text-sm text-muted">
           Or go back to{" "}
           {viewer.tenants.map((t, i) => (
             <span key={t.id}>
               {i ? ", " : ""}
-              <Link href={`/t/${t.slug}`} className="font-semibold text-brand-600 hover:underline">
+              <Link href={`/t/${t.slug}`} className="font-medium text-accent underline underline-offset-4 hover:text-ink">
                 {t.name}
               </Link>
             </span>

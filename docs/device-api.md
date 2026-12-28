@@ -243,6 +243,15 @@ Only while the license is on and not expired (otherwise `403 LICENSE_DISABLED` /
 - `svgBPath` is only present for a two-strip sheet: the right strip's design (the booth's `strip-b.svg`,
   same photo boxes, filled with the same photos). Older booths ignore it and print the left strip twice.
 
+### Schedules and events
+
+The website decides which frames a booth gets; the booth needs no special handling:
+
+- A frame with a schedule (first and last day, WIB) is left out of `GET /frames` outside those days.
+- During an **event** for this photobox, `GET /frames` returns only the event's frames, in the event's order, and `GET /theme` returns the event's look (when it has one). Frames that belong to any event of the business are left out at other times.
+- The booth already removes frames that are no longer in the list and clears its look when `theme` is `null`, so it follows the change on its next sync (about 5 minutes).
+- File downloads (`strip.svg`, `strip-b.svg`, `preview.png`) answer `404` for a frame that is not in the booth's current list.
+
 ### `GET /frames/{id}/strip.svg`, `strip-b.svg` and `preview.png`
 
 Same `Authorization: Bearer <deviceToken>`. `404 NOT_FOUND` if the frame is not (or no longer) available
@@ -251,6 +260,57 @@ to this photobox. `preview.png` is 400×1200 (strip) or 800×1200 (postcard), li
 The desktop app (photobooth-ps, `electron/cloud/`) syncs at start-up and every 5 minutes, keeps each
 version in its own folder so a running session never sees its frame change, and lists new frames
 between sessions.
+
+## Booth look (`GET /theme`)
+
+Each business can give its photobox screens its own look on the website (**Booth look**): colours,
+fonts, logo, start picture and the guest-facing words. One look is the business default; a photobox
+can be given another look instead (e.g. a wedding booth).
+
+```http
+GET /api/device/v1/theme
+Authorization: Bearer <deviceToken>
+```
+
+```json
+{
+  "theme": {
+    "id": "9fabc1f5-…",
+    "name": "Wedding night",
+    "version": "00a4acab0a5e2264",
+    "override": {
+      "meta": { "id": "cloud", "name": "Wedding night" },
+      "colors": { "background": "#0f0e13", "text": "#f6f1e7", "primary": "#d4af37", "…": "…" },
+      "fonts": { "display": { "family": "Playfair Display", "fallback": "Georgia, serif",
+                              "faces": [{ "src": "cloud-theme:playfair-display-latin-700-normal.woff2", "weight": 700 }] } },
+      "typography": { "displayWeight": 700, "buttonWeight": 700, "…": "…" },
+      "radius": { "sm": "8px", "md": "16px", "lg": "28px", "pill": "999px" },
+      "assets": { "logo": "", "logoWithName": true,
+                  "attractBackground": "cloud-theme:background-<assetId>.jpg", "attractScrim": 0.6 },
+      "copy": { "attractTitle": "Selamat menempuh hidup baru" }
+    },
+    "files": [
+      { "name": "playfair-display-latin-700-normal.woff2", "url": "/booth-fonts/playfair-display-latin-700-normal.woff2" },
+      { "name": "background-<assetId>.jpg", "url": "/api/device/v1/theme/assets/<assetId>" }
+    ]
+  }
+}
+```
+
+- `theme: null`: no look is set; the booth keeps its own built-in look.
+- `override` is a partial desktop `Theme` (photobooth-ps `src/theme/types.ts`). Every
+  `cloud-theme:<name>` value is one of `files`; the booth downloads them and serves them itself.
+- `version` changes whenever anything in the look changes; the booth only downloads when it changed.
+- Fonts are free OFL fonts served from `/booth-fonts/` (licences next to them). Logo and start
+  picture come from `GET /theme/assets/{assetId}` with the device token, only while the look uses them.
+- Only `copy` words the owner filled in are sent; the others stay the booth's defaults.
+- `attractScrim`: the background colour is laid over the start picture at this strength so the words
+  stay readable on any picture.
+
+The desktop app (photobooth-ps, `electron/cloud/themeCache.ts`) fetches the look with every frame sync
+(start-up, every 5 minutes, **Sync now**), checks every file (name, size, file type), keeps it on disk
+so it also works offline, and switches to a new look only while the booth is idle between guests.
+An older website without this endpoint (`404`) simply leaves the booth's own look.
 
 ## Payments (QRIS through Midtrans)
 

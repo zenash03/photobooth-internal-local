@@ -21,13 +21,13 @@ export function RegisterForm() {
         <Field label="Password" hint="At least 8 characters, including a letter and a number.">
           <input autoComplete="new-password" className={inputClass} minLength={8} name="password" required type="password" />
         </Field>
-        <Button disabled={pending} type="submit" className="mt-1 py-2.5">
+        <Button disabled={pending} type="submit" className="mt-2 w-full py-2.5">
           {pending ? "Creating account…" : "Create account"}
         </Button>
       </form>
       <p className="text-sm text-muted">
         Already have an account?{" "}
-        <Link className="font-semibold text-brand-600 hover:underline" href="/login">
+        <Link className="font-medium text-accent underline underline-offset-4 hover:text-ink" href="/login">
           Sign in
         </Link>
       </p>

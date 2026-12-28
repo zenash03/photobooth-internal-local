@@ -14,8 +14,8 @@ export function TabLink({ href, children, exact }: { href: string; children: Rea
       href={href}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "-mb-px border-b-2 px-1 pb-3 text-sm font-semibold whitespace-nowrap transition-colors",
-        active ? "border-brand text-ink" : "border-transparent text-muted hover:border-line hover:text-ink",
+        "-mb-px border-b-2 px-1 pb-2.5 text-sm whitespace-nowrap transition-colors",
+        active ? "border-ink font-medium text-ink" : "border-transparent text-muted hover:border-line-strong hover:text-ink",
       )}
     >
       {children}

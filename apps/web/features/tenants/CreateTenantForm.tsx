@@ -17,12 +17,12 @@ export function CreateTenantForm() {
       <Field label="Business name" hint="As your team and customers know it, e.g. “Kilat Foto”.">
         <input name="name" required maxLength={80} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Web address" hint={<>Your pages will live at /t/{shownSlug || "your-business"}</>}>
-        <div className="flex items-center rounded-xl bg-white ring-1 ring-line ring-inset focus-within:ring-2 focus-within:ring-brand">
-          <span className="pl-3.5 text-sm text-muted">/t/</span>
+      <Field label="Web address" hint={<>Pages live at <span className="font-mono">/t/{shownSlug || "your-business"}</span></>}>
+        <div className="flex items-stretch bg-paper ring-1 ring-line-strong ring-inset focus-within:ring-2 focus-within:ring-ink">
+          <span className="flex items-center border-r border-line bg-cream px-3 font-mono text-sm text-muted">/t/</span>
           <input
             name="slug"
-            className="block w-full rounded-xl border-0 bg-transparent px-1 py-2.5 text-sm text-ink focus:outline-none"
+            className="block w-full border-0 bg-transparent px-3 py-2 font-mono text-sm text-ink focus:outline-none"
             value={shownSlug}
             onChange={(e) => {
               setSlugEdited(true);
@@ -35,7 +35,7 @@ export function CreateTenantForm() {
       <Field label="Phone (optional)">
         <input name="phone" maxLength={30} className={inputClass} defaultValue={state.values.phone} />
       </Field>
-      <Button type="submit" disabled={pending} className="mt-1 py-2.5">
+      <Button type="submit" disabled={pending} className="mt-2 w-full py-2.5">
         {pending ? "Creating…" : "Create business"}
       </Button>
     </form>

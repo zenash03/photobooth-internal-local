@@ -33,7 +33,7 @@ export function PhotoboxPricingForm({
           defaultValue={capturePrice ?? ""}
           className={inputClass}
         />
-        {capturePrice != null ? <span className="mt-1 block text-sm text-muted">{formatIdr(capturePrice)}</span> : null}
+        {capturePrice != null ? <span className="num mt-1 block text-xs text-muted">Saved: {formatIdr(capturePrice)}</span> : null}
       </Field>
       <Field label="Print fee per copy" hint="Charged for each printed copy, in whole rupiah.">
         <input
@@ -46,10 +46,10 @@ export function PhotoboxPricingForm({
           defaultValue={printPrice ?? ""}
           className={inputClass}
         />
-        {printPrice != null ? <span className="mt-1 block text-sm text-muted">{formatIdr(printPrice)}</span> : null}
+        {printPrice != null ? <span className="num mt-1 block text-xs text-muted">Saved: {formatIdr(printPrice)}</span> : null}
       </Field>
       <div className="md:col-span-2">
-        <p className="mb-3 text-sm text-muted">Currency: IDR. Total = capture fee + (print fee × copies).</p>
+        <p className="mb-3 font-mono text-xs text-muted">IDR · total = capture fee + (print fee × copies)</p>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save pricing"}
         </Button>

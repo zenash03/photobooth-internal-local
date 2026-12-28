@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ActivityStats } from "@/lib/server/stats";
-import { Card } from "@/components/ui";
 
 const num = new Intl.NumberFormat("en-US");
 
@@ -10,7 +9,7 @@ function failureNote(failed: number, ok: number): { text: string; bad: boolean }
   return { text: `${num.format(failed)} failed (${((failed / total) * 100).toFixed(1)}%)`, bad: true };
 }
 
-/** Stat tiles for today's activity. Failures carry an icon + words, not color alone. */
+/** Stat tiles for today's activity. Failures are written out in words, not shown by colour alone. */
 export function ActivityTiles({ stats, logsHref }: { stats: ActivityStats; logsHref: string }) {
   const captures = failureNote(stats.capturesFailed, stats.capturesOk);
   const prints = failureNote(stats.printsFailed, stats.printsOk);
@@ -26,21 +25,16 @@ export function ActivityTiles({ stats, logsHref }: { stats: ActivityStats; logsH
     },
   ];
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-px border border-line bg-line lg:grid-cols-4">
       {tiles.map((t) => (
-        <Link key={t.label} href={t.href}>
-          <Card className="transition-shadow hover:shadow-md">
-            <p className="text-sm text-muted">{t.label}</p>
-            <p className="mt-2 text-3xl font-semibold tracking-tight text-ink">{num.format(t.value)}</p>
-            {t.note ? (
-              <p className={t.note.bad ? "mt-1 text-xs font-medium text-bad" : "mt-1 text-xs text-muted"}>
-                {t.note.bad ? "▲ " : ""}
-                {t.note.text}
-              </p>
-            ) : (
-              <p className="mt-1 text-xs text-muted">today</p>
-            )}
-          </Card>
+        <Link key={t.label} href={t.href} className="group block bg-paper px-4 py-3.5 transition-colors hover:bg-cream">
+          <p className="label">{t.label}</p>
+          <p className="num mt-1.5 text-2xl leading-none text-ink">{num.format(t.value)}</p>
+          {t.note ? (
+            <p className={t.note.bad ? "mt-1.5 text-xs font-semibold text-bad" : "mt-1.5 text-xs text-muted"}>{t.note.text}</p>
+          ) : (
+            <p className="mt-1.5 text-xs text-muted">today</p>
+          )}
         </Link>
       ))}
     </div>

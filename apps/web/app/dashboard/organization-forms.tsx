@@ -9,20 +9,18 @@ import {
   type OrganizationFormState,
 } from "@/app/actions/organizations";
 import { useActionState } from "react";
+import { buttonClass, inputClass } from "@/components/ui";
 
-const inputClassName =
-  "rounded-lg border border-zinc-200 px-3 py-2 text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50";
-const primaryButtonClassName =
-  "rounded-lg bg-zinc-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-950";
-const secondaryButtonClassName =
-  "rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:text-zinc-50";
+const inputClassName = inputClass;
+const primaryButtonClassName = buttonClass("primary");
+const secondaryButtonClassName = buttonClass("secondary", "min-h-8 px-3 py-1 text-xs");
 
 function FormError({ error }: { error?: string | undefined }) {
   if (!error) {
     return null;
   }
   return (
-    <p className="text-sm text-red-600" role="alert">
+    <p className="border-l-2 border-bad bg-bad-50 px-3 py-2 text-sm text-bad" role="alert">
       {error}
     </p>
   );
@@ -37,8 +35,8 @@ export function CreateOrganizationForm() {
   return (
     <form action={formAction} className="flex flex-col gap-4">
       <FormError error={state.error} />
-      <label className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-        Organization name
+      <label className="flex flex-col gap-1.5">
+        <span className="label text-ink">Organization name</span>
         <input
           className={inputClassName}
           maxLength={100}
@@ -47,8 +45,8 @@ export function CreateOrganizationForm() {
           type="text"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-        Slug
+      <label className="flex flex-col gap-1.5">
+        <span className="label text-ink">Slug</span>
         <input
           className={inputClassName}
           maxLength={48}
@@ -59,7 +57,7 @@ export function CreateOrganizationForm() {
           type="text"
         />
       </label>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted">
         Lowercase letters, numbers, and hyphens. You become the owner.
       </p>
       <button className={primaryButtonClassName} disabled={pending} type="submit">
@@ -78,7 +76,7 @@ export function SelectOrganizationButton({
 }) {
   if (isActive) {
     return (
-      <span className="text-sm font-medium text-zinc-500">Active</span>
+      <span className="label text-ok">Active</span>
     );
   }
 
@@ -110,8 +108,8 @@ export function UpdateOrganizationForm({
     <form action={formAction} className="flex flex-col gap-4">
       <FormError error={state.error} />
       <input name="organizationId" type="hidden" value={organizationId} />
-      <label className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-        Organization name
+      <label className="flex flex-col gap-1.5">
+        <span className="label text-ink">Organization name</span>
         <input
           className={inputClassName}
           defaultValue={name}
@@ -121,8 +119,8 @@ export function UpdateOrganizationForm({
           type="text"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-        Slug
+      <label className="flex flex-col gap-1.5">
+        <span className="label text-ink">Slug</span>
         <input
           className={inputClassName}
           defaultValue={slug}
@@ -163,7 +161,7 @@ export function MemberRoleForm({
       <input name="organizationId" type="hidden" value={organizationId} />
       <input name="memberId" type="hidden" value={memberId} />
       <select
-        className={inputClassName}
+        className={`${inputClassName} w-auto`}
         defaultValue={role}
         name="role"
       >

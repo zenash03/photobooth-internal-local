@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { DEVICE_EVENTS } from "@memori-abadi/contracts";
 import { getPrisma, type LogLevel, type Prisma } from "@memori-abadi/database";
-import { Badge, Button, Card, EmptyState, Table, Td, inputClass } from "@/components/ui";
+import { Signal, type SignalTone } from "@/components/photobox";
+import { Button, ButtonLink, Card, CardTitle, EmptyState, Table, Td, cx, inputClass } from "@/components/ui";
 
 const PAGE_SIZE = 100;
 
@@ -18,12 +19,12 @@ const RANGES: Array<{ value: string; label: string; ms: number }> = [
   { value: "14d", label: "Last 14 days", ms: 14 * 86400_000 },
 ];
 
-const LEVEL_BADGE: Record<LogLevel, { tone: "zinc" | "blue" | "amber" | "red"; label: string }> = {
-  DEBUG: { tone: "zinc", label: "debug" },
-  INFO: { tone: "blue", label: "info" },
-  WARN: { tone: "amber", label: "▲ warn" },
-  ERROR: { tone: "red", label: "✕ error" },
-  FATAL: { tone: "red", label: "✕ fatal" },
+const LEVEL_BADGE: Record<LogLevel, { tone: SignalTone; label: string; bar: string }> = {
+  DEBUG: { tone: "off", label: "debug", bar: "border-l-transparent" },
+  INFO: { tone: "ink", label: "info", bar: "border-l-transparent" },
+  WARN: { tone: "warn", label: "warn", bar: "border-l-warn" },
+  ERROR: { tone: "bad", label: "error", bar: "border-l-bad" },
+  FATAL: { tone: "bad", label: "fatal", bar: "border-l-bad" },
 };
 
 const time = new Intl.DateTimeFormat("en-GB", {
@@ -107,7 +108,7 @@ export async function LogsView({
     return s ? `${path}?${s}` : path;
   };
   const oldest = logs.at(-1);
-  const label = "mb-1.5 block text-sm font-medium text-ink";
+  const label = "label mb-1.5 block text-ink";
 
   return (
     <>
@@ -163,7 +164,7 @@ export async function LogsView({
           </label>
           <div className="flex gap-2">
             <Button type="submit">Apply</Button>
-            <Link href={path} className="inline-flex items-center px-2 text-sm text-muted hover:text-ink">
+            <Link href={path} className="inline-flex items-center px-2 text-sm text-muted underline-offset-4 hover:text-ink hover:underline">
               Reset
             </Link>
           </div>
@@ -171,22 +172,25 @@ export async function LogsView({
       </Card>
 
       <Card>
+        <CardTitle action={<span className="num text-xs text-muted">{logs.length === PAGE_SIZE ? `newest ${PAGE_SIZE}` : `${logs.length} ${logs.length === 1 ? "entry" : "entries"}`} · {range.label.toLowerCase()}</span>}>
+          Log entries
+        </CardTitle>
         {logs.length === 0 ? (
           <EmptyState title="No log entries">Nothing matches these filters.</EmptyState>
         ) : (
           <Table head={photoboxId ? ["Time", "Level", "Event / code", "Message"] : ["Time", "Photobox", "Level", "Event / code", "Message"]}>
             {logs.map((l) => (
               <tr key={l.id} className="align-top">
-                <Td className="font-mono text-xs whitespace-nowrap">{time.format(l.at)}</Td>
+                <Td className={cx("border-l-2 font-mono text-xs whitespace-nowrap text-muted", LEVEL_BADGE[l.level].bar)}>{time.format(l.at)}</Td>
                 {photoboxId ? null : (
                   <Td className="whitespace-nowrap">
-                    <Link href={`${tenantBase}/photoboxes/${l.photobox.id}`} className="hover:underline">
+                    <Link href={`${tenantBase}/photoboxes/${l.photobox.id}`} className="underline-offset-4 hover:underline">
                       {l.photobox.name}
                     </Link>
                   </Td>
                 )}
                 <Td>
-                  <Badge tone={LEVEL_BADGE[l.level].tone}>{LEVEL_BADGE[l.level].label}</Badge>
+                  <Signal tone={LEVEL_BADGE[l.level].tone}>{LEVEL_BADGE[l.level].label}</Signal>
                 </Td>
                 <Td className="font-mono text-xs">
                   {l.event ? <span className="block text-ink">{l.event}</span> : null}
@@ -195,15 +199,15 @@ export async function LogsView({
                 </Td>
                 <Td className="max-w-xl">
                   <p className="break-words whitespace-pre-wrap text-ink">{l.message}</p>
-                  <p className="mt-0.5 text-xs text-muted">
+                  <p className="mt-0.5 font-mono text-[0.6875rem] text-muted">
                     {[l.frameName ? `frame ${l.frameName}` : null, l.quantity ? `${l.quantity} sheet${l.quantity > 1 ? "s" : ""}` : null, l.source, l.sessionId ? `session ${l.sessionId}` : null]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
                   {l.context ? (
                     <details className="mt-1">
-                      <summary className="cursor-pointer text-xs text-muted hover:text-ink">Details</summary>
-                      <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-cream p-2 text-xs text-ink/80">{JSON.stringify(l.context, null, 2)}</pre>
+                      <summary className="label cursor-pointer hover:text-ink">Context</summary>
+                      <pre className="mt-1 max-h-60 overflow-auto border border-line bg-cream p-2 font-mono text-xs text-ink/80">{JSON.stringify(l.context, null, 2)}</pre>
                     </details>
                   ) : null}
                 </Td>
@@ -212,10 +216,10 @@ export async function LogsView({
           </Table>
         )}
         {logs.length === PAGE_SIZE && oldest ? (
-          <div className="mt-4 text-center">
-            <Link href={href({ before: `${oldest.at.toISOString()}_${oldest.id}` })} className="text-sm font-semibold text-brand-600 hover:underline">
-              Older entries →
-            </Link>
+          <div className="mt-4 border-t border-line pt-4 text-center">
+            <ButtonLink href={href({ before: `${oldest.at.toISOString()}_${oldest.id}` })} variant="secondary">
+              Older entries
+            </ButtonLink>
           </div>
         ) : null}
       </Card>

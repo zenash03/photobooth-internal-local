@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPrisma, type VoucherStatus } from "@memori-abadi/database";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, Stat, Table, Td, formatDateTime, inputClass } from "@/components/ui";
+import { Badge, Button, Card, CardTitle, EmptyState, PageHeader, Table, Td, formatDateTime, inputClass } from "@/components/ui";
 import { CreateVoucherBatchForm, CreateVoucherForm } from "@/features/vouchers/VoucherForms";
 import { canManage, requireTenant } from "@/lib/server/tenant";
 import { listVouchers, revealVoucherCode, voucherStatsByPhotobox } from "@/lib/server/vouchers/service";
@@ -67,47 +67,71 @@ async function VouchersBody({
   return (
     <>
       <PageHeader
+        eyebrow="Sales · Vouchers"
         title="Vouchers"
         description="Each voucher belongs to one photobox. Booths download only their own inventory. Redeeming a voucher is not proof that a print succeeded."
       />
 
-      <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-xl text-ink">Per photobox</h2>
+        <span className="label">Counts from Cloud, not from the booth</span>
+      </div>
+      <div className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {stats.map((row) => (
-          <Card key={row.photoboxId}>
-            <CardTitle action={<Link href={`/t/${slug}/photoboxes/${row.photoboxId}/vouchers`} className="text-sm text-muted hover:text-ink">Open</Link>}>
-              {row.photoboxName}
-            </CardTitle>
-            <div className="grid grid-cols-2 gap-3">
-              <Stat label="Allocated" value={row.total} />
-              <Stat label="Unused" value={row.unused} />
-              <Stat label="Redeemed" value={row.redeemed} />
-              <Stat label="Expired" value={row.expired} />
-              <Stat label="Disabled" value={row.disabled} />
-              <Stat label="Pending sync" value={row.pendingSync} />
+          <section key={row.photoboxId} className="flex border border-line bg-paper">
+            {/* Ticket stub: the photobox and its redemption rate, torn off along the dashed line. */}
+            <div className="flex w-32 shrink-0 flex-col justify-between gap-3 border-r border-dashed border-line-strong p-4">
+              <div className="min-w-0">
+                <p className="label">Photobox</p>
+                <h3 className="mt-1 font-display text-base leading-tight break-words text-ink">{row.photoboxName}</h3>
+              </div>
+              <div>
+                <p className="num text-2xl leading-none font-medium text-ink">{pct.format(row.redemptionRate)}</p>
+                <p className="label mt-1">Redeemed</p>
+              </div>
             </div>
-            <p className="mt-3 text-sm text-muted">Redemption rate {pct.format(row.redemptionRate)}</p>
-          </Card>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <dl className="grid flex-1 grid-cols-2 text-sm">
+                {(
+                  [
+                    ["Allocated", row.total],
+                    ["Unused", row.unused],
+                    ["Redeemed", row.redeemed],
+                    ["Expired", row.expired],
+                    ["Disabled", row.disabled],
+                    ["Pending sync", row.pendingSync],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="border-b border-line px-3 py-2 odd:border-r">
+                    <dt className="label">{label}</dt>
+                    <dd className="num mt-0.5 text-lg leading-tight text-ink">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Link href={`/t/${slug}/photoboxes/${row.photoboxId}/vouchers`} className="label px-3 py-2 text-right text-ink hover:text-brand">
+                Open photobox vouchers →
+              </Link>
+            </div>
+          </section>
         ))}
       </div>
 
       {manage ? (
-        <div className="mb-6 grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardTitle>Create a voucher</CardTitle>
-            <CreateVoucherForm slug={slug} photoboxes={photoboxes} {...(photoboxId ? { defaultPhotoboxId: photoboxId } : {})} />
-          </Card>
-          <Card>
-            <CardTitle>Generate a batch</CardTitle>
-            <CreateVoucherBatchForm slug={slug} photoboxes={photoboxes} {...(photoboxId ? { defaultPhotoboxId: photoboxId } : {})} />
-          </Card>
-        </div>
+        <Card className="mb-6">
+          <CardTitle>Issue vouchers</CardTitle>
+          <h3 className="label mb-3 font-sans text-ink">One voucher</h3>
+          <CreateVoucherForm slug={slug} photoboxes={photoboxes} {...(photoboxId ? { defaultPhotoboxId: photoboxId } : {})} />
+          <div className="-mx-5 my-5 border-t border-dashed border-line-strong" aria-hidden />
+          <h3 className="label mb-3 font-sans text-ink">A batch</h3>
+          <CreateVoucherBatchForm slug={slug} photoboxes={photoboxes} {...(photoboxId ? { defaultPhotoboxId: photoboxId } : {})} />
+        </Card>
       ) : null}
 
       <Card>
         <CardTitle>Inventory</CardTitle>
         <form className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
           <label className="block text-sm">
-            <span className="mb-1.5 block font-medium text-ink">Photobox</span>
+            <span className="label mb-1.5 block text-ink">Photobox</span>
             <select name="photoboxId" defaultValue={photoboxId ?? ""} className={inputClass}>
               <option value="">All photoboxes</option>
               {photoboxes.map((box) => (
@@ -118,7 +142,7 @@ async function VouchersBody({
             </select>
           </label>
           <label className="block text-sm">
-            <span className="mb-1.5 block font-medium text-ink">Status</span>
+            <span className="label mb-1.5 block text-ink">Status</span>
             <select name="status" defaultValue={status ?? ""} className={inputClass}>
               <option value="">All statuses</option>
               {STATUSES.map((value) => (
@@ -129,23 +153,23 @@ async function VouchersBody({
             </select>
           </label>
           <label className="block text-sm">
-            <span className="mb-1.5 block font-medium text-ink">From</span>
+            <span className="label mb-1.5 block text-ink">From</span>
             <input name="from" type="date" defaultValue={sp.from} className={inputClass} />
           </label>
           <label className="block text-sm">
-            <span className="mb-1.5 block font-medium text-ink">To</span>
+            <span className="label mb-1.5 block text-ink">To</span>
             <input name="to" type="date" defaultValue={sp.to} className={inputClass} />
           </label>
-          <button type="submit" className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white">
+          <Button type="submit" variant="secondary">
             Filter
-          </button>
+          </Button>
         </form>
         {vouchers.length ? (
           <Table head={["Code", "Photobox", "Status", "Created", "Expires", "Redeemed"]}>
             {vouchers.map((voucher) => (
               <tr key={voucher.id}>
                 <Td>
-                  <Link href={`/t/${slug}/vouchers/${voucher.id}`} className="font-mono font-semibold text-ink hover:underline">
+                  <Link href={`/t/${slug}/vouchers/${voucher.id}`} className="font-mono font-semibold tracking-[0.12em] text-ink underline-offset-4 hover:underline">
                     {manage ? revealVoucherCode(voucher) : `••••${voucher.codeHint}`}
                   </Link>
                 </Td>
@@ -153,9 +177,9 @@ async function VouchersBody({
                 <Td>
                   <Badge tone={statusTone(voucher.status)}>{voucher.status}</Badge>
                 </Td>
-                <Td>{formatDateTime(voucher.createdAt)}</Td>
-                <Td>{formatDateTime(voucher.expiresAt)}</Td>
-                <Td>{formatDateTime(voucher.redeemedAt)}</Td>
+                <Td className="num text-xs whitespace-nowrap">{formatDateTime(voucher.createdAt)}</Td>
+                <Td className="num text-xs whitespace-nowrap">{formatDateTime(voucher.expiresAt)}</Td>
+                <Td className="num text-xs whitespace-nowrap">{formatDateTime(voucher.redeemedAt)}</Td>
               </tr>
             ))}
           </Table>

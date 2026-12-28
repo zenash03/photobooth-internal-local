@@ -12,7 +12,11 @@ export default async function LogsPage({ params, searchParams }: { params: Promi
   const base = `/t/${slug}`;
   return (
     <>
-      <PageHeader title="Logs" description="Log lines and events sent by your photoboxes. Log lines are kept 14 days; session, capture and print events 400 days for reports. Times are in WIB." />
+      <PageHeader
+        eyebrow="Logs · times in WIB"
+        title="Logs"
+        description="Log lines and events sent by your photoboxes. Log lines are kept 14 days; session, capture and print events 400 days, for reports."
+      />
       <LogsView organizationId={ctx.tenant.id} tenantBase={base} path={`${base}/logs`} sp={sp} />
     </>
   );

@@ -145,11 +145,19 @@ export function AssignVoucherForm({
 
 function CreatedCodes({ codes }: { codes: string[] }) {
   return (
-    <div className="rounded-2xl border border-ok/30 bg-ok-50 p-4">
+    <div className="border-l-2 border-ok bg-ok-50 p-3">
       <p className="text-sm font-semibold text-ok">
         {codes.length === 1 ? "Voucher created" : `${codes.length} vouchers created`}
       </p>
-      <p className="mt-2 font-mono text-sm text-ink">{codes.join("  ")}</p>
+      {/* Each code as a small tear-off stub; the text stays plain so it can be copied in one go. */}
+      <p className="mt-2 flex flex-wrap gap-1.5 font-mono text-sm text-ink">
+        {codes.map((c, i) => (
+          <span key={`${c}-${i}`} className="border border-dashed border-ink/50 bg-paper px-2 py-0.5 tracking-[0.12em]">
+            {c}
+            {i < codes.length - 1 ? <span className="sr-only"> </span> : null}
+          </span>
+        ))}
+      </p>
     </div>
   );
 }

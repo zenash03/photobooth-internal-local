@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 import type { InvitationPublicView } from "@memori-abadi/auth";
 import { Button, Field, FormError, inputClass } from "@/components/ui";
 import { acceptInvitationAction, signOutToInvitation, type AcceptFormState } from "./actions";
@@ -34,15 +34,24 @@ export function AcceptInvitationForm({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-[var(--radius-card)] border border-line bg-cream-200/50 px-4 py-3 text-sm">
-        <p className="font-semibold text-ink">{invitation.organizationName}</p>
-        <p className="mt-1 text-muted">
-          Invited as <span className="font-medium text-ink">{ROLE_LABEL[invitation.role]}</span> ·{" "}
-          {invitation.email}
-        </p>
-        <p className="mt-1 text-xs text-muted">
-          Expires {new Date(invitation.expiresAt).toLocaleString()}
-        </p>
+      <div className="crop border border-ink bg-paper">
+        <div className="flex items-center justify-between gap-3 border-b border-ink px-4 py-2">
+          <span className="label text-ink">Invitation</span>
+          <span className="label num">No. {invitation.id.slice(0, 8).toUpperCase()}</span>
+        </div>
+        <div className="px-4 pt-4 pb-3">
+          <p className="text-xs text-muted">You are invited to join</p>
+          <p className="mt-1 font-display text-2xl leading-tight text-ink">{invitation.organizationName}</p>
+          <dl className="mt-4 text-sm">
+            <InviteRow term="Role">{ROLE_LABEL[invitation.role]}</InviteRow>
+            <InviteRow term="For">
+              <span className="font-mono text-[0.8125rem] break-all">{invitation.email}</span>
+            </InviteRow>
+            <InviteRow term="Valid until">
+              <span className="num text-[0.8125rem]">{new Date(invitation.expiresAt).toLocaleString()}</span>
+            </InviteRow>
+          </dl>
+        </div>
       </div>
 
       <FormError message={state.error} />
@@ -81,7 +90,7 @@ export function AcceptInvitationForm({
           <p className="text-sm text-muted">
             Create a password for <span className="font-medium text-ink">{invitation.email}</span> to
             activate your account. If you already have an account,{" "}
-            <Link href={loginHref} className="font-semibold text-brand-600 hover:underline">
+            <Link href={loginHref} className="font-medium text-accent underline underline-offset-4 hover:text-ink">
               sign in first
             </Link>
             .
@@ -100,10 +109,20 @@ export function AcceptInvitationForm({
             />
           </Field>
           <Button type="submit" disabled={pending} className="w-full py-2.5">
-            {pending ? "Creating account…" : "Create account & join"}
+            {pending ? "Creating account…" : "Create account and join"}
           </Button>
         </form>
       ) : null}
+    </div>
+  );
+}
+
+function InviteRow({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline gap-2 py-1">
+      <dt className="label shrink-0">{term}</dt>
+      <span aria-hidden className="mb-1 min-w-4 flex-1 border-b border-dotted border-line-strong" />
+      <dd className="min-w-0 text-right text-ink">{children}</dd>
     </div>
   );
 }

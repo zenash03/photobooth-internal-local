@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Badge, Card, CardTitle, EmptyState, Stat, Table, Td, formatDateTime } from "@/components/ui";
+import { Signal, type SignalTone } from "@/components/photobox";
+import { Card, CardTitle, EmptyState, Table, Td, formatDateTime } from "@/components/ui";
 import { CreateVoucherBatchForm, CreateVoucherForm } from "@/features/vouchers/VoucherForms";
 import { requirePhotobox } from "@/lib/server/photoboxes";
 import { canManage, requireTenant } from "@/lib/server/tenant";
@@ -9,6 +10,8 @@ import { listVouchers, revealVoucherCode, voucherStatsByPhotobox } from "@/lib/s
 export const metadata: Metadata = { title: "Photobox vouchers" };
 export const instant = false;
 
+const num = new Intl.NumberFormat("en-US");
+const VOUCHER_TONE: Record<string, SignalTone> = { UNUSED: "ink", REDEEMED: "ok", EXPIRED: "off", DISABLED: "bad" };
 const pct = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
 
 export default async function PhotoboxVouchersPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
@@ -25,19 +28,26 @@ export default async function PhotoboxVouchersPage({ params }: { params: Promise
   return (
     <>
       {row ? (
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Allocated" value={row.total} />
-          <Stat label="Unused" value={row.unused} />
-          <Stat label="Redeemed" value={row.redeemed} />
-          <Stat label="Expired" value={row.expired} />
-          <Stat label="Disabled" value={row.disabled} />
-          <Stat label="Pending sync" value={row.pendingSync} />
-          <Stat label="Redemption rate" value={pct.format(row.redemptionRate)} />
-        </div>
+        <dl className="mb-6 grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-4 lg:grid-cols-7">
+          {[
+            ["Allocated", num.format(row.total)],
+            ["Unused", num.format(row.unused)],
+            ["Redeemed", num.format(row.redeemed)],
+            ["Expired", num.format(row.expired)],
+            ["Disabled", num.format(row.disabled)],
+            ["Pending sync", num.format(row.pendingSync)],
+            ["Redemption rate", pct.format(row.redemptionRate)],
+          ].map(([label, value]) => (
+            <div key={label} className="bg-paper px-4 py-3">
+              <dt className="label">{label}</dt>
+              <dd className="num mt-1.5 text-2xl leading-none text-ink">{value}</dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
 
       {manage ? (
-        <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <div className="mb-6 grid gap-6">
           <Card>
             <CardTitle>Create a voucher</CardTitle>
             <CreateVoucherForm slug={slug} photoboxes={[{ id: box.id, name: box.name }]} defaultPhotoboxId={box.id} />
@@ -50,22 +60,22 @@ export default async function PhotoboxVouchersPage({ params }: { params: Promise
       ) : null}
 
       <Card>
-        <CardTitle>Inventory</CardTitle>
+        <CardTitle action={vouchers.length ? <span className="num text-xs text-muted">{vouchers.length} codes</span> : undefined}>Inventory</CardTitle>
         {vouchers.length ? (
           <Table head={["Code", "Status", "Created", "Expires", "Redeemed"]}>
             {vouchers.map((voucher) => (
               <tr key={voucher.id}>
                 <Td>
-                  <Link href={`/t/${slug}/vouchers/${voucher.id}`} className="font-mono font-semibold hover:underline">
+                  <Link href={`/t/${slug}/vouchers/${voucher.id}`} className="font-mono text-sm tracking-[0.04em] text-ink underline-offset-4 hover:underline">
                     {manage ? revealVoucherCode(voucher) : `••••${voucher.codeHint}`}
                   </Link>
                 </Td>
                 <Td>
-                  <Badge>{voucher.status}</Badge>
+                  <Signal tone={VOUCHER_TONE[voucher.status] ?? "off"}>{voucher.status.toLowerCase()}</Signal>
                 </Td>
-                <Td>{formatDateTime(voucher.createdAt)}</Td>
-                <Td>{formatDateTime(voucher.expiresAt)}</Td>
-                <Td>{formatDateTime(voucher.redeemedAt)}</Td>
+                <Td className="font-mono text-xs whitespace-nowrap">{formatDateTime(voucher.createdAt)}</Td>
+                <Td className="font-mono text-xs whitespace-nowrap">{formatDateTime(voucher.expiresAt)}</Td>
+                <Td className="font-mono text-xs whitespace-nowrap">{formatDateTime(voucher.redeemedAt)}</Td>
               </tr>
             ))}
           </Table>
