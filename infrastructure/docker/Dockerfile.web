@@ -33,7 +33,8 @@ FROM base AS migrator
 COPY --from=deps /app ./
 COPY . .
 RUN pnpm db:generate
-CMD ["sh", "-c", "pnpm db:migrate:deploy && pnpm db:seed"]
+RUN chmod +x infrastructure/docker/migrate-entrypoint.sh
+CMD ["infrastructure/docker/migrate-entrypoint.sh"]
 
 FROM node:22-alpine AS runner
 WORKDIR /app

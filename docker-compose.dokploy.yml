@@ -30,13 +30,14 @@ services:
       target: migrator
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to your Neon pooled URL}
+      # Prisma migrate deploy uses the direct Neon host (no -pooler). Set explicitly or use a pooled DATABASE_URL.
       DIRECT_URL: ${DIRECT_URL:-}
-      # Set on first deploy to create the platform admin (password ≥ 10 characters).
+      # First deploy only: platform admin (password ≥ 10 characters). Safe on later deploys if the user already exists.
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
-      SEED_DEMO: ${SEED_DEMO:-false}
-      ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-false}
-      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+      # Demo seed is refused when NODE_ENV=production — never enable on the VPS stack.
+      SEED_DEMO: "false"
+      ALLOW_DEMO_SEED: "false"
     restart: "no"
 
   web:

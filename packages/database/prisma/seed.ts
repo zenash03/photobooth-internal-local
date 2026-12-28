@@ -301,7 +301,10 @@ async function main() {
   const email = process.env["SEED_ADMIN_EMAIL"]?.trim().toLowerCase();
   const password = process.env["SEED_ADMIN_PASSWORD"];
   if (email && password) {
-    if (password.length < 10) throw new Error("SEED_ADMIN_PASSWORD must be at least 10 characters");
+    const existingAdmin = await db.user.findUnique({ where: { email }, select: { id: true } });
+    if (!existingAdmin && password.length < 10) {
+      throw new Error("SEED_ADMIN_PASSWORD must be at least 10 characters");
+    }
     const admin = await ensureUser(email, "Snap2Snap admin", password, true);
     if (!admin.created) await db.user.update({ where: { email }, data: { isPlatformAdmin: true } });
   } else {
