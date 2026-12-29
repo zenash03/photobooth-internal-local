@@ -19,7 +19,7 @@ export default async function SetupPage({ params }: { params: Promise<{ slug: st
   const assets = await lookAssets(ctx.tenant.id);
   return (
     <>
-      <PageHeader eyebrow={`Welcome, ${ctx.tenant.name}`} title="Set up your booth look" description="Three short steps. Your photoboxes switch to it when you finish; you can change it any time." />
+      <PageHeader title="Set up your booth look" description="Three short steps. Your photoboxes switch to it when you finish; you can change it any time." />
       <SetupWizard slug={slug} initial={presetTheme("classic", ctx.tenant.name)} assets={assets} />
     </>
   );

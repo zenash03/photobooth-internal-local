@@ -1,19 +1,19 @@
-/* Chart tokens: ink on paper. Series are ink (red only for the one highlighted value), hairline gridlines,
-   mono labels. Status colours match the lab palette and always come with words (legend, tooltip). */
+/* Chart tokens: slate series on paper, orange only for the one highlighted value, quiet gridlines.
+   Status colours always come with words (legend, tooltip). */
 .viz-root {
   --surface-1: var(--color-paper);
   --text-primary: var(--color-ink);
   --text-secondary: var(--color-muted);
-  --gridline: var(--color-cream-200);
-  --axis: var(--color-ink);
-  --series-1: var(--color-ink);
+  --gridline: var(--color-line);
+  --axis: var(--color-line-strong);
+  --series-1: var(--color-slate);
   --series-2: var(--color-brand);
   --status-good: var(--color-ok);
   --status-warning: var(--color-warn);
   --status-critical: var(--color-bad);
-  --status-none: #3a3732;
+  --status-none: var(--color-line);
 }
 .viz-root svg text {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }

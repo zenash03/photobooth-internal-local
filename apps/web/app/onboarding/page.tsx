@@ -23,7 +23,6 @@ async function Onboarding() {
   if (!canCreate) {
     return (
       <AuthShell
-        eyebrow="Sheet 02 · Account"
         title="Waiting for access"
         subtitle="Your account is ready. The MemoriAbadi team adds you to a business; new organizations cannot sign themselves up."
       >
@@ -49,7 +48,6 @@ async function Onboarding() {
 
   return (
     <AuthShell
-      eyebrow="Sheet 02 · New business"
       title="Add a business"
       subtitle="Platform staff only. For the primary MemoriAbadi organization, use the bootstrap/provision CLI instead."
     >

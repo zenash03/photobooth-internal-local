@@ -67,7 +67,6 @@ async function VouchersBody({
   return (
     <>
       <PageHeader
-        eyebrow="Sales · Vouchers"
         title="Vouchers"
         description="Each voucher belongs to one photobox. Booths download only their own inventory. Redeeming a voucher is not proof that a print succeeded."
       />
@@ -108,8 +107,8 @@ async function VouchersBody({
                   </div>
                 ))}
               </dl>
-              <Link href={`/t/${slug}/photoboxes/${row.photoboxId}/vouchers`} className="label px-3 py-2 text-right text-ink hover:text-brand">
-                Open photobox vouchers →
+              <Link href={`/t/${slug}/photoboxes/${row.photoboxId}/vouchers`} className="label px-3 py-2 text-right text-ink hover:text-brand-600">
+                Open photobox vouchers
               </Link>
             </div>
           </section>

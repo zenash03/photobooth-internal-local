@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getPrisma } from "@memori-abadi/database";
-import { CategoryFilter, ContactSheet, filterByCategory, FrameCard, frameNumber } from "@/components/frames";
+import { CategoryFilter, ContactSheet, filterByCategory, FrameCard } from "@/components/frames";
 import { Badge, ButtonLink, EmptyState, FormSuccess, PageHeader } from "@/components/ui";
 import { archivePlatformFrame } from "@/features/frames/actions";
 import { ArchiveFrameButton } from "@/features/frames/FrameForms";
@@ -40,7 +40,6 @@ async function AdminFramesBody({ searchParams }: { searchParams: Promise<{ saved
   return (
     <>
       <PageHeader
-        eyebrow="Platform admin · Frames"
         title="MemoriAbadi frames"
         description="Frames the MemoriAbadi team publishes for businesses. Each business can still turn a frame off or limit it to some photoboxes."
         actions={
@@ -62,14 +61,13 @@ async function AdminFramesBody({ searchParams }: { searchParams: Promise<{ saved
         <h2 className="text-xl text-ink">
           Published <span className="num text-sm font-normal text-muted">({shown.length})</span>
         </h2>
-        <span className="label">Numbered S-01 onwards, newest first</span>
+        <span className="label">Newest first</span>
       </div>
       {shown.length ? (
         <ContactSheet>
-          {shown.map((f, i) => (
+          {shown.map((f) => (
             <FrameCard
               key={f.id}
-              number={frameNumber("S", i)}
               frame={f}
               photos={slotsOf(f.slots).length}
               badges={

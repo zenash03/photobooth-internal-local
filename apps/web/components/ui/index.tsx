@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 export function cx(...classes: Array<string | false | null | undefined>): string {
@@ -9,19 +10,24 @@ export function PageHeader({
   title,
   description,
   actions,
-  eyebrow,
+  back,
 }: {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
-  eyebrow?: ReactNode;
+  /** Link to the parent page, above the title. */
+  back?: { href: string; label: string };
 }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-ink pb-4">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-1">
       <div className="min-w-0">
-        {eyebrow ? <div className="label mb-2">{eyebrow}</div> : null}
-        <h1 className="text-[1.75rem] leading-[1.15] text-ink sm:text-[2rem]">{title}</h1>
-        {description ? <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">{description}</p> : null}
+        {back ? (
+          <Link href={back.href} className="mb-2 inline-block text-sm text-muted underline-offset-4 hover:text-brand-600 hover:underline">
+            ← {back.label}
+          </Link>
+        ) : null}
+        <h1 className="text-[2rem] leading-[1.1] text-ink sm:text-[2.5rem]">{title}</h1>
+        {description ? <p className="mt-2.5 max-w-2xl text-[0.9375rem] leading-relaxed text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -29,13 +35,13 @@ export function PageHeader({
 }
 
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cx("min-w-0 border border-line bg-paper p-5", className)} {...props} />;
+  return <section className={cx("min-w-0 rounded-card border border-line bg-paper p-5", className)} {...props} />;
 }
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="-mx-5 -mt-5 mb-4 flex min-h-11 items-center justify-between gap-3 border-b border-line px-5 py-2.5">
-      <h2 className="font-sans text-[0.8125rem] font-semibold tracking-[0.02em] text-ink uppercase">{children}</h2>
+    <div className="mb-4 flex items-baseline justify-between gap-3">
+      <h2 className="text-[1.3125rem] leading-snug text-ink">{children}</h2>
       {action}
     </div>
   );
@@ -53,14 +59,14 @@ const TONES: Record<Tone, string> = {
 
 export function Badge({ tone = "zinc", children }: { tone?: Tone; children: ReactNode }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 px-1.5 py-px font-mono text-[0.6875rem] leading-[1.35rem] font-medium tracking-[0.04em] whitespace-nowrap uppercase ring-1 ring-inset", TONES[tone])}>
+    <span className={cx("inline-flex items-center gap-1 rounded-sm px-1.5 text-xs leading-[1.4rem] font-medium whitespace-nowrap ring-1 ring-inset", TONES[tone])}>
       {children}
     </span>
   );
 }
 
 const BUTTON = {
-  primary: "bg-ink text-paper ring-1 ring-inset ring-ink hover:bg-brand hover:ring-brand",
+  primary: "bg-brand text-white hover:bg-brand-600",
   secondary: "bg-paper text-ink ring-1 ring-inset ring-ink hover:bg-ink hover:text-paper",
   danger: "bg-paper text-bad ring-1 ring-inset ring-bad hover:bg-bad hover:text-white",
   ghost: "text-muted underline-offset-4 hover:text-ink hover:underline",
@@ -69,7 +75,7 @@ export type ButtonVariant = keyof typeof BUTTON;
 
 export function buttonClass(variant: ButtonVariant = "primary", className?: string): string {
   return cx(
-    "inline-flex min-h-9 items-center justify-center gap-2 px-3.5 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+    "inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40",
     BUTTON[variant],
     className,
   );
@@ -84,12 +90,12 @@ export function ButtonLink({ variant = "primary", className, ...props }: Compone
 }
 
 export const inputClass =
-  "block w-full border-0 bg-paper px-3 py-2 text-sm text-ink ring-1 ring-inset ring-line-strong placeholder:text-muted/60 focus:ring-2 focus:ring-inset focus:ring-ink focus:outline-none";
+  "block w-full rounded-md border-0 bg-paper px-3 py-2 text-sm text-ink ring-1 ring-inset ring-line-strong placeholder:text-muted/60 focus:ring-2 focus:ring-inset focus:ring-ink focus:outline-none";
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="label mb-1.5 block text-ink">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
       {children}
       {hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
     </label>
@@ -99,7 +105,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 export function FormError({ message }: { message: string | null | undefined }) {
   if (!message) return null;
   return (
-    <p role="alert" className="border-l-2 border-bad bg-bad-50 px-3 py-2 text-sm text-bad">
+    <p role="alert" className="rounded-md bg-bad-50 px-3 py-2 text-sm text-bad">
       {message}
     </p>
   );
@@ -107,40 +113,16 @@ export function FormError({ message }: { message: string | null | undefined }) {
 
 export function FormSuccess({ message }: { message: string | null | undefined }) {
   if (!message) return null;
-  return <p className="border-l-2 border-ok bg-ok-50 px-3 py-2 text-sm text-ok">{message}</p>;
+  return <p className="rounded-md bg-ok-50 px-3 py-2 text-sm text-ok">{message}</p>;
 }
 
 export function EmptyState({ children, title }: { children?: ReactNode; title?: string }) {
   return (
     <div className="flex flex-col items-center gap-3 py-12 text-center">
-      <EmptyIllustration />
-      {title ? <p className="font-display text-lg text-ink">{title}</p> : null}
+      <Image src="/art/sprig.webp" alt="" width={104} height={104} unoptimized />
+      {title ? <p className="font-display text-xl text-ink">{title}</p> : null}
       {children ? <div className="max-w-md text-sm text-muted">{children}</div> : null}
     </div>
-  );
-}
-
-/** An unexposed contact sheet: three empty, numbered frames on a film strip. */
-export function EmptyIllustration({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 132 56" className={cx("h-14 w-32 text-line-strong", className)} aria-hidden fill="none" stroke="currentColor">
-      <rect x="0.5" y="0.5" width="131" height="55" />
-      {[6, 49].map((y) => (
-        <g key={y}>
-          {Array.from({ length: 11 }, (_, i) => (
-            <rect key={i} x={5 + i * 12} y={y - 2} width="5" height="3" fill="currentColor" stroke="none" />
-          ))}
-        </g>
-      ))}
-      {[0, 1, 2].map((i) => (
-        <g key={i}>
-          <rect x={8.5 + i * 40} y="11.5" width="35" height="33" />
-          <text x={10 + i * 40} y="42" fontSize="6" fontFamily="monospace" fill="currentColor" stroke="none">
-            {`${i + 12}A`}
-          </text>
-        </g>
-      ))}
-    </svg>
   );
 }
 
@@ -149,7 +131,7 @@ export function Table({ head, children }: { head: Array<string | { label: string
     <div className="-mx-5 overflow-x-auto px-5">
       <table className="min-w-full text-sm">
         <thead>
-          <tr className="border-b border-ink">
+          <tr className="border-b border-line-strong">
             {head.map((h) => {
               const label = typeof h === "string" ? h : h.label;
               const right = typeof h !== "string" && h.align === "right";
@@ -188,7 +170,7 @@ export function Stat({
   const body = (
     <Card className={cx("h-full", href && "transition-colors hover:border-ink")}>
       <p className="label">{label}</p>
-      <p className="num mt-2 text-[1.75rem] leading-none font-medium text-ink">{value}</p>
+      <p className="num mt-1.5 font-display text-[1.75rem] leading-tight font-semibold text-ink">{value}</p>
       {note ? (
         <p className={cx("mt-2 text-xs", tone === "bad" ? "font-semibold text-bad" : tone === "warn" ? "font-semibold text-warn-700" : tone === "ok" ? "text-ok" : "text-muted")}>
           {note}

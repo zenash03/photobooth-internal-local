@@ -204,7 +204,7 @@ export default function Designer(props: DesignerProps) {
         setSavedRevision(revision);
         setSavedName(savingName);
         const time = new Date(r.savedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-        setStatus({ kind: "saved", text: r.warnings[0] ? `Saved ${time} · ${r.warnings[0]}` : `Saved ${time}` });
+        setStatus({ kind: "saved", text: r.warnings[0] ? `Saved ${time}, ${r.warnings[0]}` : `Saved ${time}` });
         return r.id;
       } catch (e) {
         setStatus({ kind: "error", text: e instanceof Error ? e.message : "Could not save." });
@@ -317,7 +317,7 @@ export default function Designer(props: DesignerProps) {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-cream-200 text-ink">
       {/* Top bar */}
-      <header className="flex flex-wrap items-center gap-2 border-b border-ink bg-paper px-3 py-2">
+      <header className="flex flex-wrap items-center gap-2 border-b border-line bg-paper px-3 py-2">
         <a href={props.designsPath} className="label flex items-center gap-1 px-2 py-1.5 hover:text-ink" title="Back to designs">
           <UiIcon name="back" />
           Designs
@@ -329,7 +329,7 @@ export default function Designer(props: DesignerProps) {
           className="w-56 border-0 bg-transparent px-2 py-1.5 font-display text-base ring-1 ring-transparent ring-inset hover:ring-line-strong focus:ring-2 focus:ring-ink focus:outline-none"
         />
         <span className="num hidden border-l border-line pl-3 text-xs text-muted sm:inline">
-          {FORMAT_LABEL[doc.format]} · {sheet.width}×{sheet.height} px
+          {FORMAT_LABEL[doc.format]}, {sheet.width}×{sheet.height} px
         </span>
         <div className="ml-1 flex items-center border-l border-line pl-2">
           <ToolButton icon="undo" label="Undo (Ctrl+Z)" disabled={!history.canUndo} onClick={history.undo} testId="undo" />
@@ -366,7 +366,7 @@ export default function Designer(props: DesignerProps) {
 
       <div className="flex min-h-0 flex-1">
         {/* Tab rail */}
-        <nav className="flex w-[4.5rem] shrink-0 flex-col items-stretch border-r border-ink bg-paper">
+        <nav className="flex w-[4.5rem] shrink-0 flex-col items-stretch border-r border-line-strong bg-paper">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -493,7 +493,7 @@ export default function Designer(props: DesignerProps) {
         <main className="relative flex min-w-0 flex-1 flex-col">
           <div ref={areaRef} className="relative flex-1 overflow-auto" data-testid="work-area">
             <div className="flex min-h-full min-w-full items-center justify-center p-8" style={{ width: "max-content", height: "max-content" }}>
-              <div className="crop bg-white ring-1 ring-line-strong" data-testid="sheet">
+              <div className="bg-white ring-1 ring-line-strong" data-testid="sheet">
                 {fontsReady ? (
                   <DesignCanvas
                     ref={canvasRef}
@@ -570,7 +570,7 @@ export default function Designer(props: DesignerProps) {
 const btn = (variant: "primary" | "secondary") =>
   cx(
     "inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-    variant === "primary" ? "bg-ink text-paper ring-1 ring-ink ring-inset hover:bg-brand hover:ring-brand" : "bg-paper text-ink ring-1 ring-ink ring-inset hover:bg-ink hover:text-paper",
+    variant === "primary" ? "bg-brand text-white hover:bg-brand-600" : "bg-paper text-ink ring-1 ring-ink ring-inset hover:bg-ink hover:text-paper",
   );
 
 function ToolButton(props: { icon: UiIconName; label: string; onClick: () => void; disabled?: boolean; active?: boolean; testId?: string }) {
@@ -821,7 +821,7 @@ function QuickEdit(props: { doc: DesignDoc; onText: (id: string, text: string) =
   const texts = templateTexts(props.doc);
   const colors = designColors(props.doc);
   return (
-    <section className="mb-5 border border-ink bg-cream p-3" data-testid="quick-edit">
+    <section className="mb-5 border border-line-strong bg-cream p-3" data-testid="quick-edit">
       <h3 className="label mb-2 font-sans text-ink">Make it yours</h3>
       {texts.length ? (
         <div className="mb-3 space-y-2">
@@ -1274,9 +1274,9 @@ function LayersPanel(props: {
         {props.doc.elements.length === 0 ? <p className="text-xs text-muted">Nothing added yet.</p> : null}
         <ul className="space-y-0.5">{over.map(row)}</ul>
         <div className="label my-2 flex items-center gap-2 text-ink">
-          <span className="h-px flex-1 border-t border-dashed border-ink" />
+          <span className="h-px flex-1 border-t border-dashed border-line-strong" />
           Guest photos ({props.doc.slots.length})
-          <span className="h-px flex-1 border-t border-dashed border-ink" />
+          <span className="h-px flex-1 border-t border-dashed border-line-strong" />
         </div>
         <ul className="space-y-0.5">{under.map(row)}</ul>
         <div className="mt-1 border-t border-line px-2 py-1.5 text-sm text-muted">Background</div>
@@ -1433,7 +1433,7 @@ function SlotProperties(props: {
     <>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="font-display text-base">
-          Photo <span className="num">{String(props.index + 1).padStart(2, "0")}</span>
+          Photo <span className="num">{props.index + 1}</span>
         </h2>
         <ToolButton icon="trash" label="Remove photo box" onClick={props.onDelete} disabled={props.count <= 1} testId="delete-slot" />
       </div>
@@ -1458,7 +1458,7 @@ function NothingSelected({ doc }: { doc: DesignDoc }) {
         <li>Click something on the frame to change it. Drag the corners to resize, the round handle to rotate.</li>
         <li>Grey boxes are where the {doc.slots.length} guest photo{doc.slots.length === 1 ? "" : "s"} go. Click one to move or resize it.</li>
         <li>Double-click text to type.</li>
-        <li>Ctrl+Z undo · Ctrl+Y redo · Ctrl+D duplicate · Del delete · arrows nudge (Shift = 10 px) · Ctrl+S save.</li>
+        <li>Ctrl+Z undo, Ctrl+Y redo, Ctrl+D duplicate, Del delete, arrows nudge (Shift = 10 px), Ctrl+S save.</li>
         <li>Drafts save on their own every few seconds once saved the first time.</li>
       </ul>
     </div>

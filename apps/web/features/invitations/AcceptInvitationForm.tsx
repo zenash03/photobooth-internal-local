@@ -34,18 +34,15 @@ export function AcceptInvitationForm({
 
   return (
     <div className="space-y-5">
-      <div className="crop border border-ink bg-paper">
-        <div className="flex items-center justify-between gap-3 border-b border-ink px-4 py-2">
-          <span className="label text-ink">Invitation</span>
-          <span className="label num">No. {invitation.id.slice(0, 8).toUpperCase()}</span>
-        </div>
+      <div className="relative rounded-card border border-line bg-paper">
+        <span aria-hidden className="tape -top-3 left-6 -rotate-6" />
         <div className="px-4 pt-4 pb-3">
           <p className="text-xs text-muted">You are invited to join</p>
           <p className="mt-1 font-display text-2xl leading-tight text-ink">{invitation.organizationName}</p>
           <dl className="mt-4 text-sm">
             <InviteRow term="Role">{ROLE_LABEL[invitation.role]}</InviteRow>
             <InviteRow term="For">
-              <span className="font-mono text-[0.8125rem] break-all">{invitation.email}</span>
+              <span className="num text-[0.8125rem] break-all">{invitation.email}</span>
             </InviteRow>
             <InviteRow term="Valid until">
               <span className="num text-[0.8125rem]">{new Date(invitation.expiresAt).toLocaleString()}</span>

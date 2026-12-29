@@ -40,7 +40,7 @@ export default async function EditFramePage({ params, searchParams }: { params: 
   const fromDesign = await designHandoff(ctx.tenant.id, typeof sp.design === "string" ? sp.design : undefined);
   return (
     <>
-      <PageHeader eyebrow="Frames" title={`Edit “${frame.name}”`} description="Changes reach the photoboxes within about 5 minutes." />
+      <PageHeader title={`Edit “${frame.name}”`} description="Changes reach the photoboxes within about 5 minutes." />
       <FrameEditor
         save={saveTenantFrame.bind(null, slug, frame.id)}
         cancelHref={`/t/${slug}/frames`}

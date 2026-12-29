@@ -33,7 +33,7 @@ const assetUrl = (id: string) => `/api/designs/assets/${id}`;
 const btn = (kind: "primary" | "secondary" | "ghost" = "secondary") =>
   cx(
     "inline-flex min-h-9 items-center justify-center gap-1.5 px-3.5 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-    kind === "primary" && "bg-ink text-paper ring-1 ring-ink ring-inset hover:bg-brand hover:ring-brand",
+    kind === "primary" && "bg-brand text-white hover:bg-brand-600",
     kind === "secondary" && "bg-paper text-ink ring-1 ring-ink ring-inset hover:bg-ink hover:text-paper",
     kind === "ghost" && "text-muted underline-offset-4 hover:text-ink hover:underline",
   );
@@ -96,7 +96,7 @@ function Swatch({ label, value, onChange, testId }: { label: string; value: stri
       </span>
       <span className="min-w-0">
         <span className="block text-xs font-medium">{label}</span>
-        <span className="block font-mono text-[11px] uppercase text-muted">{value}</span>
+        <span className="block num text-[11px] text-muted">{value}</span>
       </span>
     </label>
   );
@@ -328,7 +328,7 @@ export function PreviewPanel({ doc, assetUrls, screen, onScreen }: { doc: BoothT
         ))}
       </div>
       {/* The booth's tablet: a plain bezel. Inside it is the business's own look, as the booth shows it. */}
-      <div className="crop bg-ink p-3">
+      <div className="bg-ink p-3">
         <BoothPreview doc={doc} screen={screen} assetUrls={assetUrls} className="w-full" />
       </div>
       <div className="mt-4 grid grid-cols-4 gap-2">
@@ -414,7 +414,7 @@ export function LookEditor(props: {
   return (
     <div className="-mx-4 -my-6 flex min-h-[calc(100vh-4rem)] flex-col sm:-mx-6 lg:-mx-10 lg:-my-9">
       <BoothFontFaces />
-      <header className="flex flex-wrap items-center gap-3 border-b border-ink bg-paper px-4 py-3 sm:px-6">
+      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-paper px-4 py-3 sm:px-6">
         <Link href={base} className="label hover:text-ink">
           ← Booth look
         </Link>
@@ -425,7 +425,7 @@ export function LookEditor(props: {
             setDirty(true);
           }}
           aria-label="Look name"
-          className="min-w-0 flex-1 border-l border-line bg-transparent px-3 py-1 font-display text-lg ring-inset hover:ring-1 hover:ring-line-strong focus:ring-2 focus:ring-ink focus:outline-none"
+          className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full max-sm:border-l-0 max-sm:px-0 border-l border-line bg-transparent px-3 py-1 font-display text-lg ring-inset hover:ring-1 hover:ring-line-strong focus:ring-2 focus:ring-ink focus:outline-none"
           data-testid="look-name"
         />
         {props.look.isDefault ? <Badge tone="brand">Default look</Badge> : null}
@@ -518,7 +518,7 @@ export function LookEditor(props: {
                             <span className="block truncate text-sm font-medium">{p.name}</span>
                             <span className="block text-[11px] text-muted">
                               {picked.includes(p.id) ? "Uses this look" : other ? "Uses another look" : "Uses the default look"}
-                              {p.location ? ` · ${p.location}` : ""}
+                              {p.location ? `, ${p.location}` : ""}
                             </span>
                           </span>
                         </label>

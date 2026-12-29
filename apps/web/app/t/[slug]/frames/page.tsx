@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getPrisma } from "@memori-abadi/database";
-import { CategoryFilter, ContactSheet, filterByCategory, FrameCard, frameNumber } from "@/components/frames";
+import { CategoryFilter, ContactSheet, filterByCategory, FrameCard } from "@/components/frames";
 import { Badge, ButtonLink, EmptyState, FormSuccess, PageHeader } from "@/components/ui";
 import { archiveTenantFrame } from "@/features/frames/actions";
 import { ArchiveFrameButton, FrameUseForm } from "@/features/frames/FrameForms";
@@ -36,14 +36,14 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
   const saved = frames.find((f) => f.id === sp.saved);
 
   const where = (use: { enabled: boolean; photoboxIds: string[] } | undefined, events: Array<{ event: { id: string; name: string } }>) => {
-    if (events.length) return <Badge tone="blue">Event only · {events.map((e) => e.event.name).join(", ")}</Badge>;
+    if (events.length) return <Badge tone="blue">Event only, {events.map((e) => e.event.name).join(", ")}</Badge>;
     if (use && !use.enabled) return <Badge tone="zinc">Off</Badge>;
     const ids = (use?.photoboxIds ?? []).filter((id) => boxName.has(id));
-    return <Badge tone="green">{ids.length ? `On · ${ids.map((id) => boxName.get(id)).join(", ")}` : "On · all photoboxes"}</Badge>;
+    return <Badge tone="green">{ids.length ? `On, ${ids.map((id) => boxName.get(id)).join(", ")}` : "On, all photoboxes"}</Badge>;
   };
 
-  const card = (f: (typeof frames)[number], ownFrame: boolean, index: number) => (
-    <FrameCard key={f.id} frame={f} number={frameNumber(ownFrame ? "F" : "S", index)} photos={slotsOf(f.slots).length} badges={where(f.uses[0], f.events)}>
+  const card = (f: (typeof frames)[number], ownFrame: boolean) => (
+    <FrameCard key={f.id} frame={f} photos={slotsOf(f.slots).length} badges={where(f.uses[0], f.events)}>
       {manage ? (
         <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-dashed border-line pt-3">
           {ownFrame ? (
@@ -73,7 +73,6 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
     <>
       <PageHeader
         title="Frames"
-        eyebrow="Content · Frames"
         description="Frames your photoboxes offer guests: your own uploads and designs, and the ones the MemoriAbadi team publishes. Booths with an active license download changes within about 5 minutes."
         actions={
           manage ? (
@@ -96,9 +95,9 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
         active={category}
         href={(c) => (c ? `/t/${slug}/frames?category=${encodeURIComponent(c)}` : `/t/${slug}/frames`)}
       />
-      <SheetHeading title="Your frames" count={own.length} note="Numbered F-01 onwards, newest first" />
+      <SheetHeading title="Your frames" count={own.length} note="Newest first" />
       {own.length ? (
-        <ContactSheet>{own.map((f, i) => card(f, true, i))}</ContactSheet>
+        <ContactSheet>{own.map((f) => card(f, true))}</ContactSheet>
       ) : (
         <div className="border border-dashed border-line-strong bg-paper">
           <EmptyState title={`No frames of your own${filtered} yet`}>
@@ -109,10 +108,10 @@ export default async function FramesPage({ params, searchParams }: { params: Pro
         </div>
       )}
       <div className="mt-10">
-        <SheetHeading title="From MemoriAbadi" count={staff.length} note="Published by the MemoriAbadi team, numbered S-01 onwards" />
+        <SheetHeading title="From MemoriAbadi" count={staff.length} note="Published by the MemoriAbadi team" />
       </div>
       {staff.length ? (
-        <ContactSheet>{staff.map((f, i) => card(f, false, i))}</ContactSheet>
+        <ContactSheet>{staff.map((f) => card(f, false))}</ContactSheet>
       ) : (
         <div className="border border-dashed border-line-strong bg-paper">
           <EmptyState title={`Nothing published${filtered} yet`}>The MemoriAbadi team has not published frames{filtered} for your business yet.</EmptyState>

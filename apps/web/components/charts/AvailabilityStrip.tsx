@@ -35,22 +35,21 @@ export function AvailabilityStrip({ buckets, uptimePercent }: { buckets: StripBu
             <span className="label">Last 24 hours</span>
           )}
         </p>
-        <p className="min-h-5 font-mono text-xs text-[color:var(--text-primary)]" aria-live="polite">
+        <p className="min-h-5 num text-xs text-[color:var(--text-primary)]" aria-live="polite">
           {hovered ? (
             <>
               <span className="text-[color:var(--text-secondary)]">
                 {time.format(new Date(hovered.start))}–{time.format(new Date(hovered.end))} WIB{" "}
               </span>
-              <span className="font-medium uppercase">{STATE[hovered.state].label}</span>
+              <span className="font-medium">{STATE[hovered.state].label}</span>
             </>
           ) : (
-            <span className="text-[color:var(--text-secondary)]">Point at a frame for its time</span>
+            <span className="text-[color:var(--text-secondary)]">Point at a bar for its time</span>
           )}
         </p>
       </div>
-      {/* A strip of film: sprocket rows above and below, one 15-minute frame per cell. */}
-      <div className="bg-ink px-1.5">
-        <div className="film-edge" aria-hidden />
+      {/* One bar per 15 minutes. */}
+      <div className="overflow-hidden rounded-sm">
         <div className="flex h-10 gap-px" role="list" aria-label="Availability, last 24 hours, 15-minute blocks" onPointerLeave={() => setActive(null)}>
           {buckets.map((b, i) => (
             <div
@@ -66,9 +65,8 @@ export function AvailabilityStrip({ buckets, uptimePercent }: { buckets: StripBu
             />
           ))}
         </div>
-        <div className="film-edge" aria-hidden />
       </div>
-      <div className="relative mt-1.5 h-4 font-mono text-[0.6875rem] text-[color:var(--text-secondary)]">
+      <div className="relative mt-1.5 h-4 text-xs text-[color:var(--text-secondary)]">
         {ticks.map((b, i) => (
           <span key={b.start} className="absolute" style={{ left: `${(i * 100) / 4}%` }}>
             {time.format(new Date(b.start))}

@@ -17,12 +17,12 @@ export function CreateTenantForm() {
       <Field label="Business name" hint="As your team and customers know it, e.g. “Kilat Foto”.">
         <input name="name" required maxLength={80} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Web address" hint={<>Pages live at <span className="font-mono">/t/{shownSlug || "your-business"}</span></>}>
+      <Field label="Web address" hint={<>Pages live at <span className="num">/t/{shownSlug || "your-business"}</span></>}>
         <div className="flex items-stretch bg-paper ring-1 ring-line-strong ring-inset focus-within:ring-2 focus-within:ring-ink">
-          <span className="flex items-center border-r border-line bg-cream px-3 font-mono text-sm text-muted">/t/</span>
+          <span className="flex items-center border-r border-line bg-cream px-3 num text-sm text-muted">/t/</span>
           <input
             name="slug"
-            className="block w-full border-0 bg-transparent px-3 py-2 font-mono text-sm text-ink focus:outline-none"
+            className="block w-full border-0 bg-transparent px-3 py-2 num text-sm text-ink focus:outline-none"
             value={shownSlug}
             onChange={(e) => {
               setSlugEdited(true);

@@ -47,7 +47,7 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
     <>
       <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-1.5 border border-line bg-paper px-4 py-2.5">
         <span className="label">Last check-in</span>
-        <span className="font-mono text-xs text-ink">
+        <span className="num text-xs text-ink">
           {formatDateTime(box.lastSeenAt)}
           {box.lastSeenAt && !online ? <span className="text-muted"> ({formatDuration(now.getTime() - box.lastSeenAt.getTime())} ago)</span> : null}
         </span>
@@ -112,7 +112,7 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
         <PrintsLeftChart points={printsLeft} from={from.toISOString()} to={now.toISOString()} />
         <details className="mt-4 border-t border-line pt-3">
           <summary className="cursor-pointer text-sm text-ink hover:underline hover:underline-offset-4">
-            Health history <span className="num text-muted">· {samples.length} samples</span>
+            Health history <span className="num text-muted">{samples.length} samples</span>
             <span className="text-muted">, one every 5 minutes or when the camera or printer changes state</span>
           </summary>
           <div className="mt-3 max-h-96 overflow-y-auto">
@@ -124,9 +124,9 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
                 .reverse()
                 .map((s) => (
                   <tr key={s.recordedAt.toISOString()}>
-                    <Td className="font-mono text-xs whitespace-nowrap">{formatDateTime(s.recordedAt)}</Td>
-                    <Td className="font-mono text-xs">{s.cameraState ?? "—"}</Td>
-                    <Td className="font-mono text-xs">{s.printerState ?? "—"}</Td>
+                    <Td className="num text-xs whitespace-nowrap">{formatDateTime(s.recordedAt)}</Td>
+                    <Td className="num text-xs">{s.cameraState ?? "—"}</Td>
+                    <Td className="num text-xs">{s.printerState ?? "—"}</Td>
                     <Td className="num text-right">{s.mediaRemaining ?? "—"}</Td>
                     <Td className="num text-right">{gb(s.diskFreeBytes)}</Td>
                     <Td className="num text-right">{s.cpuPercent != null ? `${Math.round(s.cpuPercent)}%` : "—"}</Td>
@@ -149,7 +149,7 @@ export default async function PhotoboxMonitoring({ params }: { params: Promise<{
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <SpecRow label={label}>
-      <span className="font-mono text-xs">{children}</span>
+      <span className="num text-xs">{children}</span>
     </SpecRow>
   );
 }

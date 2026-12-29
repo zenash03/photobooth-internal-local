@@ -49,7 +49,7 @@ export function PhotoboxPricingForm({
         {printPrice != null ? <span className="num mt-1 block text-xs text-muted">Saved: {formatIdr(printPrice)}</span> : null}
       </Field>
       <div className="md:col-span-2">
-        <p className="mb-3 font-mono text-xs text-muted">IDR · total = capture fee + (print fee × copies)</p>
+        <p className="mb-3 num text-xs text-muted">IDR, total = capture fee + (print fee × copies)</p>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save pricing"}
         </Button>

@@ -35,7 +35,7 @@ export function CopyInviteLink({
   };
 
   return (
-    <div className="mt-4 space-y-3 border border-ink bg-paper p-4">
+    <div className="mt-4 space-y-3 border border-line-strong bg-paper p-4">
       <div>
         <p className="label text-ink">Invitation link</p>
         <p className="mt-1.5 text-xs leading-relaxed text-muted">
@@ -56,7 +56,7 @@ export function CopyInviteLink({
           id={fieldId}
           readOnly
           value={invitationUrl}
-          className={`${inputClass} font-mono text-xs`}
+          className={`${inputClass} num text-xs`}
           onFocus={(e) => e.currentTarget.select()}
           aria-label="Invitation URL"
         />

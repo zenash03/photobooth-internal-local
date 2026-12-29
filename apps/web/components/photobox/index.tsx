@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { DeviceHealth } from "@memori-abadi/contracts";
+import { BoothArt, type BoothMood } from "@/components/Art";
 import { cx, timeAgo } from "@/components/ui";
 import { formatIdr } from "@/lib/format";
-import type { Issue } from "@/lib/server/monitoring/rules";
+import { PAPER_LOW_AT, type Issue } from "@/lib/server/monitoring/rules";
 import type { FrameUse } from "@/lib/server/stats";
 
 export type PhotoboxSummary = {
@@ -29,23 +30,23 @@ const SIGNAL: Record<SignalTone, { text: string; mark: string }> = {
   off: { text: "text-muted", mark: "ring-1 ring-inset ring-line-strong" },
 };
 
-/** Status as a small square indicator and a mono word, like a lamp on a control panel. */
+/** Status as a dot and a word. */
 export function Signal({ tone = "off", children, className }: { tone?: SignalTone; children: ReactNode; className?: string }) {
   const s = SIGNAL[tone];
   return (
-    <span className={cx("inline-flex items-center gap-1.5 font-mono text-[0.6875rem] leading-5 font-medium tracking-[0.06em] whitespace-nowrap uppercase", s.text, className)}>
-      <span aria-hidden className={cx("size-2 shrink-0", s.mark)} />
+    <span className={cx("inline-flex items-center gap-1.5 text-[0.8125rem] leading-5 font-medium whitespace-nowrap", s.text, className)}>
+      <span aria-hidden className={cx("size-2 shrink-0 rounded-full", s.mark)} />
       {children}
     </span>
   );
 }
 
-/** One line of a spec sheet: label, dotted leader, value. */
+/** One line of facts: label left, value right. */
 export function SpecRow({ label, children, className }: { label: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={cx("flex items-baseline gap-2", className)}>
       <dt className="shrink-0 text-[0.8125rem] text-muted">{label}</dt>
-      <span aria-hidden className="min-w-4 flex-1 border-b border-dotted border-line-strong" />
+      <span aria-hidden className="min-w-4 flex-1" />
       <dd className="min-w-0 text-right text-[0.8125rem] text-ink">{children}</dd>
     </div>
   );
@@ -60,21 +61,23 @@ export function StatusDot({ status }: { status: PhotoboxSummary["status"] }) {
   return <Signal tone={status === "online" ? "ok" : status === "offline" ? "bad" : "off"}>{label}</Signal>;
 }
 
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export function HardwareState({ state }: { state: string | undefined }) {
-  if (!state) return <span className="font-mono text-[0.6875rem] tracking-[0.06em] text-muted uppercase">Not reported</span>;
-  if (state === "connected" || state === "ready" || state === "idle") return <Signal tone="ok">{state}</Signal>;
-  if (state === "error" || state === "disconnected") return <Signal tone="bad">{state}</Signal>;
-  return <Signal tone="ink">{state}</Signal>;
+  if (!state) return <span className="text-xs font-medium text-muted">Not reported</span>;
+  if (state === "connected" || state === "ready" || state === "idle") return <Signal tone="ok">{sentence(state)}</Signal>;
+  if (state === "error" || state === "disconnected") return <Signal tone="bad">{sentence(state)}</Signal>;
+  return <Signal tone="ink">{sentence(state)}</Signal>;
 }
 
 /** Paper left as a bar. The number is always written next to it. */
 export function PaperBar({ remaining, capacity = 400 }: { remaining: number | null | undefined; capacity?: number }) {
-  if (remaining == null) return <span className="font-mono text-sm text-muted">—</span>;
+  if (remaining == null) return <span className="num text-sm text-muted">—</span>;
   const pct = Math.max(0, Math.min(1, remaining / capacity));
-  const tone = remaining === 0 ? "bg-bad" : remaining <= 20 ? "bg-warn" : "bg-ink";
+  const tone = remaining === 0 ? "bg-bad" : remaining <= 20 ? "bg-warn" : "bg-slate";
   return (
     <div className="flex items-center gap-2.5">
-      <div className="h-2 w-full min-w-16 bg-cream-200 ring-1 ring-line-strong ring-inset" aria-hidden>
+      <div className="h-2 w-full min-w-16 overflow-hidden rounded-sm bg-cream-200" aria-hidden>
         <div className={cx("h-full", tone)} style={{ width: `${Math.max(pct * 100, remaining > 0 ? 2 : 0)}%` }} />
       </div>
       <span className={cx("num text-[0.8125rem] whitespace-nowrap", remaining <= 20 ? "font-semibold text-bad" : "text-ink")}>
@@ -85,31 +88,54 @@ export function PaperBar({ remaining, capacity = 400 }: { remaining: number | nu
   );
 }
 
-/** One photobox on a monitoring wall or dashboard grid, like an equipment tag. The whole card opens its detail page. */
+/** Which drawing shows this booth, and whether it needs a warning tag. */
+export function boothMood(box: PhotoboxSummary): { mood: BoothMood; trouble: boolean; words: string; tone: SignalTone } {
+  if (box.status === "never") return { mood: "off", trouble: false, words: "Not activated", tone: "off" };
+  if (box.licenseOff) return { mood: "off", trouble: false, words: "License off", tone: "bad" };
+  if (box.status === "offline") return { mood: "off", trouble: false, words: `Offline, last seen ${timeAgo(box.lastSeenAt)}`, tone: "bad" };
+  const paper = box.health?.printer?.mediaRemaining;
+  const low = paper != null && paper <= PAPER_LOW_AT;
+  const fault = box.issues.find((i) => i.severity === "CRITICAL" && i.label !== "Out of paper");
+  const mood: BoothMood = low ? "low" : "on";
+  if (fault) return { mood, trouble: true, words: fault.label, tone: "bad" };
+  if (low) return { mood, trouble: false, words: paper === 0 ? "Out of paper" : `Paper low, ${paper} prints left`, tone: paper === 0 ? "bad" : "warn" };
+  const other = box.issues[0];
+  return other ? { mood, trouble: true, words: other.label, tone: "warn" } : { mood, trouble: false, words: "Running", tone: "ok" };
+}
+
+const WORD_TONE: Record<SignalTone, string> = { ok: "text-ok", warn: "text-warn-700", bad: "text-bad", ink: "text-ink", off: "text-muted" };
+
+/** A photobox drawn in its state, name and status under it. For a handful of booths; beyond that use `PhotoboxCard`. */
+export function PhotoboxPortrait({ box, href }: { box: PhotoboxSummary; href: string }) {
+  const m = boothMood(box);
+  return (
+    <Link href={href} className="group flex items-center gap-4 sm:flex-col sm:gap-0 sm:text-center">
+      <BoothArt mood={m.mood} trouble={m.trouble} className="w-28 shrink-0 sm:w-full sm:max-w-[250px]" />
+      <span className="min-w-0 sm:mt-2 sm:w-full">
+        <span className="block font-display text-[1.375rem] leading-snug font-semibold text-ink underline-offset-4 group-hover:underline sm:truncate">{box.name}</span>
+        <span className={cx("mt-0.5 block text-[0.9375rem] font-semibold", WORD_TONE[m.tone])}>{m.words}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** One photobox in a grid. The whole card opens its detail page. */
 export function PhotoboxCard({ box, href }: { box: PhotoboxSummary; href: string }) {
   const h = box.health;
-  const critical = box.issues.some((i) => i.severity === "CRITICAL") || box.status === "offline" || box.licenseOff;
+  const m = boothMood(box);
   return (
-    <Link href={href} className="group block focus-visible:outline-none">
-      <article
-        className={cx(
-          "flex h-full flex-col border border-line bg-paper transition-colors group-hover:border-ink group-focus-visible:border-ink",
-          critical && "border-l-[3px] border-l-bad group-hover:border-l-bad group-focus-visible:border-l-bad",
-        )}
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
-          <StatusDot status={box.status} />
-          <span className="font-mono text-[0.6875rem] text-muted">
-            {box.status === "never" ? "not activated" : `seen ${timeAgo(box.lastSeenAt)}`}
-          </span>
+    <Link href={href} className="group block h-full">
+      <article className="flex h-full flex-col rounded-card border border-line bg-paper p-5 transition-colors group-hover:border-ink">
+        <div className="flex items-center gap-4">
+          <BoothArt mood={m.mood} trouble={m.trouble} className="-my-1 -ml-2 w-24 shrink-0" />
+          <div className="min-w-0">
+            <p className="font-display text-xl leading-tight font-semibold text-ink">{box.name}</p>
+            <p className="mt-0.5 truncate text-sm text-muted">{box.location ?? "No location set"}</p>
+            <p className={cx("mt-1.5 text-sm font-semibold", WORD_TONE[m.tone])}>{m.words}</p>
+          </div>
         </div>
 
-        <div className="px-4 pt-3">
-          <p className="truncate font-display text-[1.0625rem] font-semibold text-ink group-hover:underline group-hover:underline-offset-4">{box.name}</p>
-          <p className="truncate text-xs text-muted">{box.location ?? "No location set"}</p>
-        </div>
-
-        <dl className="mt-3 space-y-1.5 px-4">
+        <dl className="mt-4 space-y-1.5 border-t border-line pt-3">
           <SpecRow label="Camera"><HardwareState state={h?.camera?.state} /></SpecRow>
           <SpecRow label="Printer"><HardwareState state={h?.printer?.state} /></SpecRow>
           <SpecRow label="Hardware agent">
@@ -129,13 +155,8 @@ export function PhotoboxCard({ box, href }: { box: PhotoboxSummary; href: string
           </div>
         </dl>
 
-        {box.issues.length || box.licenseOff ? (
-          <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-0.5 px-4">
-            {box.licenseOff ? (
-              <li>
-                <Signal tone="bad">License off</Signal>
-              </li>
-            ) : null}
+        {box.issues.length ? (
+          <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-0.5">
             {box.issues.map((i) => (
               <li key={i.label}>
                 <IssueSignal issue={i} />
@@ -144,22 +165,14 @@ export function PhotoboxCard({ box, href }: { box: PhotoboxSummary; href: string
           </ul>
         ) : null}
 
-        <div className="mt-auto pt-4">
-          <dl className="flex items-baseline gap-x-3 border-t border-line px-4 py-2 text-[0.8125rem]">
-            {box.paidToday !== undefined || box.printsToday !== undefined ? (
-              <>
-                <dt className="label">Today</dt>
-                <dd className="num text-ink">
-                  {box.paidToday !== undefined ? formatIdr(box.paidToday) : null}
-                  {box.paidToday !== undefined && box.printsToday !== undefined ? <span className="text-muted"> · </span> : null}
-                  {box.printsToday !== undefined ? `${box.printsToday} prints` : null}
-                </dd>
-              </>
-            ) : null}
-            <dt className="sr-only">App version</dt>
-            <dd className="num ml-auto text-xs text-muted">{box.appVersion ? `app v${box.appVersion}` : "app —"}</dd>
-          </dl>
-        </div>
+        <p className="num mt-auto flex items-baseline justify-between gap-3 pt-4 text-[0.8125rem] text-muted">
+          <span>
+            {box.paidToday !== undefined ? <span className="font-semibold text-ink">{formatIdr(box.paidToday)}</span> : null}
+            {box.paidToday !== undefined && box.printsToday !== undefined ? ", " : null}
+            {box.printsToday !== undefined ? `${box.printsToday} prints today` : box.paidToday !== undefined ? " today" : null}
+          </span>
+          <span className="whitespace-nowrap">{box.appVersion ? `App ${box.appVersion}` : null}</span>
+        </p>
       </article>
     </Link>
   );
@@ -167,7 +180,7 @@ export function PhotoboxCard({ box, href }: { box: PhotoboxSummary; href: string
 
 const pct = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
 
-/** Most-used frames, as a ranked ledger with share bars (one series, the leader in red). */
+/** Most-used frames, as a ranked list with share bars (one series, the leader in orange). */
 export function TopFrames({ frames, empty }: { frames: FrameUse[]; empty?: string }) {
   if (!frames.length) return <p className="py-6 text-center text-sm text-muted">{empty ?? "No prints in this period yet."}</p>;
   const max = Math.max(...frames.map((f) => f.prints));
@@ -175,15 +188,15 @@ export function TopFrames({ frames, empty }: { frames: FrameUse[]; empty?: strin
     <ol className="divide-y divide-line">
       {frames.map((f, i) => (
         <li key={f.frame} className="grid grid-cols-[1.75rem_1fr_auto] items-baseline gap-x-3 py-2 first:pt-0 last:pb-0">
-          <span className="num text-xs text-muted">{String(i + 1).padStart(2, "0")}</span>
+          <span className="num text-xs text-muted">{i + 1}</span>
           <span className="truncate text-sm text-ink" title={f.frame}>{f.frame}</span>
           <span className="num text-right text-sm text-ink">
             {f.prints}
             <span className="ml-2 inline-block w-9 text-muted">{pct.format(f.share)}</span>
           </span>
           <span />
-          <div className="col-span-2 mt-1.5 h-[3px] bg-cream-200" aria-hidden>
-            <div className={cx("h-full", i === 0 ? "bg-brand" : "bg-ink")} style={{ width: `${(f.prints / max) * 100}%` }} />
+          <div className="col-span-2 mt-1.5 h-1 bg-cream-200" aria-hidden>
+            <div className={cx("h-full", i === 0 ? "bg-brand" : "bg-slate")} style={{ width: `${(f.prints / max) * 100}%` }} />
           </div>
         </li>
       ))}
@@ -191,23 +204,22 @@ export function TopFrames({ frames, empty }: { frames: FrameUse[]; empty?: strin
   );
 }
 
-/** Small mono "more" link for the right side of a `CardTitle` or section rule. */
+/** Small "more" link for the right side of a `CardTitle` or section rule. */
 export function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="font-mono text-[0.6875rem] tracking-[0.06em] whitespace-nowrap text-muted uppercase hover:text-ink hover:underline hover:underline-offset-4">
-      {children} →
+    <Link href={href} className="text-sm font-medium whitespace-nowrap text-brand-600 underline-offset-4 hover:underline">
+      {children}
     </Link>
   );
 }
 
-/** Section heading on a page: serif title, optional mono note, a hairline rule to the right edge. */
+/** Section heading on a page, with an optional note and a link on the right. */
 export function SectionRule({ title, note, action, className }: { title: string; note?: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cx("mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1", className)}>
-      <h2 className="text-xl">{title}</h2>
-      {note ? <span className="num text-xs text-muted">{note}</span> : null}
-      <span aria-hidden className="min-w-8 flex-1 border-b border-line" />
-      {action}
+      <h2 className="text-[1.625rem] leading-tight">{title}</h2>
+      {note ? <span className="num text-sm text-muted">{note}</span> : null}
+      {action ? <span className="ml-auto">{action}</span> : null}
     </div>
   );
 }

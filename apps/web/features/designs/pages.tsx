@@ -30,7 +30,7 @@ const FORMAT_SHORT: Record<FrameFormatName, string> = { strip: "Strip", "strip-p
 function NotAllowed({ message }: { message: string }) {
   return (
     <>
-      <PageHeader eyebrow="Frames" title="Frame designer" />
+      <PageHeader title="Frame designer" />
       <Card>{message}</Card>
     </>
   );
@@ -66,7 +66,6 @@ export async function DesignsListPage({ slug }: { slug: string | null }) {
   return (
     <>
       <PageHeader
-        eyebrow="Frames"
         title="Frame designer"
         description="Design a frame right here: pick the print type and collage, add text, icons, shapes and your own pictures. Drafts are saved in the cloud; use one as a frame when it's ready."
         actions={<ButtonLink href={owner.framesPath} variant="secondary">Back to frames</ButtonLink>}
@@ -106,22 +105,21 @@ export async function DesignsListPage({ slug }: { slug: string | null }) {
         </div>
       ) : (
         <div className="grid grid-cols-2 border-t border-l border-line sm:grid-cols-3 lg:grid-cols-5" data-testid="draft-list">
-          {designs.map((d, i) => (
+          {designs.map((d) => (
             <div key={d.id} className="flex flex-col border-r border-b border-line bg-paper p-3" data-testid="draft">
               <Link href={`${owner.designsPath}/${d.id}`} className="block">
                 <div className="flex h-44 items-center justify-center border border-line bg-cream-200">
                   {/* eslint-disable-next-line @next/next/no-img-element -- private draft thumbnail */}
                   <img src={designFileUrl(d.id, "thumb.jpg", d.updatedAt)} alt="" className="max-h-40 ring-1 ring-ink/15" loading="lazy" />
                 </div>
-                <span className="mt-2 flex items-baseline justify-between gap-2 border-b border-line pb-1">
-                  <span className="num text-xs font-semibold text-ink">D-{String(i + 1).padStart(2, "0")}</span>
+                <span className="mt-2 flex">
                   <span className="label truncate">{FORMAT_SHORT[formatName(d.format)]}</span>
                 </span>
                 <span className="mt-1.5 block truncate font-display text-sm text-ink">{d.name}</span>
               </Link>
               <span className="block text-xs text-muted">
                 Edited {timeAgo(d.updatedAt)}
-                {d.frameId ? " · used as frame" : ""}
+                {d.frameId ? ", used as frame" : ""}
               </span>
               <DesignListActions
                 editHref={`${owner.designsPath}/${d.id}`}

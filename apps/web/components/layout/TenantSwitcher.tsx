@@ -45,9 +45,9 @@ export function TenantSwitcher({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex w-full items-center gap-3 border border-ink bg-paper px-2.5 py-2 text-left transition-colors hover:bg-cream"
+        className="flex w-full items-center gap-3 rounded-md border border-line bg-paper px-2.5 py-2 text-left transition-colors hover:bg-cream"
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-ink font-mono text-xs font-medium tracking-[0.04em] text-paper">{initials}</span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-slate text-xs font-semibold text-paper">{initials}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-ink">{current.name}</span>
           <span className="label block leading-4">{roleLabel}</span>
@@ -57,7 +57,7 @@ export function TenantSwitcher({
         </svg>
       </button>
       {open ? (
-        <div role="menu" className="absolute top-full right-0 left-0 z-30 -mt-px border border-ink bg-paper py-1">
+        <div role="menu" className="absolute top-full right-0 left-0 z-30 mt-1 rounded-md border border-line-strong bg-paper py-1">
           <p className="label px-3 pt-2 pb-1">Your businesses</p>
           {tenants.map((t) => (
             <Link

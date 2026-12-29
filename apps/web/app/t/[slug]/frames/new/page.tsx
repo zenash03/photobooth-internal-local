@@ -29,7 +29,6 @@ export default async function NewFramePage({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader
-        eyebrow="Frames"
         title="New frame"
         description="Upload a PNG with transparent holes where the photos go. We find the holes for you; adjust the photo boxes, name it and choose the photoboxes."
       />

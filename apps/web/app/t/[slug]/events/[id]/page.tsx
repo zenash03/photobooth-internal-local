@@ -19,7 +19,6 @@ export default async function EditEventPage({ params }: { params: Promise<{ slug
   return (
     <>
       <PageHeader
-        eyebrow="Bookings · Events"
         title={event.name}
         actions={<Badge tone={event.status === "live" ? "green" : event.status === "upcoming" ? "amber" : "zinc"}>{event.status === "live" ? "Live now" : event.status === "upcoming" ? "Upcoming" : "Ended"}</Badge>}
       />

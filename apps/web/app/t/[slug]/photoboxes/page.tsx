@@ -14,11 +14,9 @@ export default async function PhotoboxesPage({ params }: { params: Promise<{ slu
   const ctx = await requireTenant(slug);
   const base = `/t/${slug}`;
   const boxes = await photoboxSummaries(ctx.tenant.id);
-  const online = boxes.filter((b) => b.status === "online").length;
   return (
     <>
       <PageHeader
-        eyebrow={`Photoboxes · ${boxes.length} registered · ${online} online`}
         title="Photoboxes"
         description="Every booth running the desktop app with one of your licenses. Open one for its monitoring, revenue, prints and frames."
       />
@@ -26,7 +24,6 @@ export default async function PhotoboxesPage({ params }: { params: Promise<{ slu
         {boxes.length ? (
           <Table
             head={[
-              "No.",
               "Photobox",
               "Status",
               "Issues",
@@ -36,12 +33,11 @@ export default async function PhotoboxesPage({ params }: { params: Promise<{ slu
               { label: "Last seen", align: "right" },
             ]}
           >
-            {boxes.map((b, i) => {
+            {boxes.map((b) => {
               const licenseOff = b.licenseOff && b.status !== "never";
               const paper = b.health?.printer?.mediaRemaining;
               return (
                 <tr key={b.id} className="hover:bg-cream/70">
-                  <Td className="num w-12 text-xs text-muted">{String(i + 1).padStart(2, "0")}</Td>
                   <Td>
                     <Link href={`${base}/photoboxes/${b.id}`} className="font-medium text-ink underline-offset-4 hover:underline">
                       {b.name}
@@ -63,14 +59,14 @@ export default async function PhotoboxesPage({ params }: { params: Promise<{ slu
                   <Td className="num text-right">
                     <span className={cx(paper != null && paper <= 20 && "font-semibold text-bad")}>{paper ?? "—"}</span>
                   </Td>
-                  <Td className="text-right font-mono text-xs whitespace-nowrap text-muted">{timeAgo(b.lastSeenAt)}</Td>
+                  <Td className="text-right num text-xs whitespace-nowrap text-muted">{timeAgo(b.lastSeenAt)}</Td>
                 </tr>
               );
             })}
           </Table>
         ) : (
           <EmptyState title="No photoboxes yet">
-            Get a license key on the <Link href={`${base}/licenses`} className="font-medium text-ink underline underline-offset-4 hover:text-brand">Licenses</Link> page and enter it in the
+            Get a license key on the <Link href={`${base}/licenses`} className="font-medium text-ink underline underline-offset-4 hover:text-brand-600">Licenses</Link> page and enter it in the
             desktop app. The booth shows up here when it activates.
           </EmptyState>
         )}

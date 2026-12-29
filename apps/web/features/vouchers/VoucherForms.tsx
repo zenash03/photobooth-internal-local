@@ -150,7 +150,7 @@ function CreatedCodes({ codes }: { codes: string[] }) {
         {codes.length === 1 ? "Voucher created" : `${codes.length} vouchers created`}
       </p>
       {/* Each code as a small tear-off stub; the text stays plain so it can be copied in one go. */}
-      <p className="mt-2 flex flex-wrap gap-1.5 font-mono text-sm text-ink">
+      <p className="mt-2 flex flex-wrap gap-1.5 num text-sm text-ink">
         {codes.map((c, i) => (
           <span key={`${c}-${i}`} className="border border-dashed border-ink/50 bg-paper px-2 py-0.5 tracking-[0.12em]">
             {c}

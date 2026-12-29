@@ -37,12 +37,11 @@ export default async function MonitoringPage({
   return (
     <>
       <PageHeader
-        eyebrow="Monitoring · refreshes every 30 s"
         title="Live monitoring"
         description="Camera, printer, paper and connection for every photobox. A booth that stops checking in for 3 minutes turns offline and sends a notification."
       />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <nav aria-label="Filter photoboxes" className="inline-flex border border-ink bg-paper">
+        <nav aria-label="Filter photoboxes" className="inline-flex border border-line-strong bg-paper">
           {FILTERS.map((f) => {
             const n = f.value === "problems" ? counts.problems : f.value === "offline" ? counts.offline : all.length;
             return (
@@ -51,7 +50,7 @@ export default async function MonitoringPage({
                 href={f.value === "all" ? `${base}/monitoring` : `${base}/monitoring?show=${f.value}`}
                 aria-current={show === f.value ? "page" : undefined}
                 className={cx(
-                  "flex items-center gap-2 border-r border-ink px-3.5 py-1.5 text-sm transition-colors last:border-r-0",
+                  "flex items-center gap-2 border-r border-line-strong px-3.5 py-1.5 text-sm transition-colors last:border-r-0",
                   show === f.value ? "bg-ink text-paper" : "text-ink hover:bg-cream",
                 )}
               >
@@ -77,7 +76,7 @@ export default async function MonitoringPage({
         </dl>
       </div>
       {boxes.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {boxes.map((b) => (
             <PhotoboxCard key={b.id} box={b} href={`${base}/photoboxes/${b.id}/monitoring`} />
           ))}
