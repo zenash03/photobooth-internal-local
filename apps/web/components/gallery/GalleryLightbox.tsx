@@ -52,7 +52,7 @@ export function GalleryLightbox({ photos, index, onClose, onIndexChange }: Props
       <div className="flex items-center justify-between gap-3 border-b border-paper/20 px-4 py-3 text-paper sm:px-6">
         <div className="min-w-0">
           <p id={titleId} className="font-display text-base font-semibold">
-            {kindLabel(photo.kind)} · Photo {photo.sequence}
+            {kindLabel(photo.kind)}, Photo {photo.sequence}
           </p>
           <p className="num text-xs text-paper/60">
             {index + 1} of {photos.length}

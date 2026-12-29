@@ -28,7 +28,7 @@ async function PhotoboxShell({ children, params }: { children: ReactNode; params
   const meta = [box.location, box.os, box.appVersion ? `app v${box.appVersion}` : null].filter(Boolean);
   return (
     <>
-      <div className="mb-5 border-b border-ink pb-4">
+      <div className="mb-5 border-b border-line pb-4">
         <p className="label">
           <Link href={`/t/${slug}/photoboxes`} className="hover:text-ink hover:underline hover:underline-offset-4">
             ← Photoboxes
@@ -37,7 +37,7 @@ async function PhotoboxShell({ children, params }: { children: ReactNode; params
         <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
             <h1 className="text-[1.75rem] leading-[1.15] text-ink sm:text-[2rem]">{box.name}</h1>
-            <p className="mt-1.5 font-mono text-xs text-muted">{meta.length ? meta.join(" · ") : "No details reported yet"}</p>
+            <p className="mt-1.5 num text-xs text-muted">{meta.length ? meta.join(", ") : "No details reported yet"}</p>
           </div>
           <dl className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm">
             <div className="flex items-center gap-2">
@@ -58,7 +58,7 @@ async function PhotoboxShell({ children, params }: { children: ReactNode; params
             </div>
             <div className="flex items-center gap-2">
               <dt className="label">Seen</dt>
-              <dd className="font-mono text-xs text-ink">{timeAgo(box.lastSeenAt)}</dd>
+              <dd className="num text-xs text-ink">{timeAgo(box.lastSeenAt)}</dd>
             </div>
           </dl>
         </div>

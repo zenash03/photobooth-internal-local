@@ -22,7 +22,7 @@ export default async function NewPlatformFramePage({ searchParams }: { searchPar
   const fromDesign = await designHandoff(null, typeof sp.design === "string" ? sp.design : undefined);
   return (
     <>
-      <PageHeader eyebrow="MemoriAbadi frames" title="New frame" description="Publish a frame for every business or only some. Businesses can turn it off for their photoboxes." />
+      <PageHeader title="New frame" description="Publish a frame for every business or only some. Businesses can turn it off for their photoboxes." />
       <FrameEditor
         save={savePlatformFrame.bind(null, null)}
         cancelHref="/admin/frames"

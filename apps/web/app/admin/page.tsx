@@ -48,16 +48,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader eyebrow="Platform admin · Control desk" title="Platform overview" description="Every business on MemoriAbadi Cloud. Open a business to act as staff on its licenses, photoboxes and settings." />
+      <PageHeader title="Platform overview" description="Every business on MemoriAbadi Cloud. Open a business to act as staff on its licenses, photoboxes and settings." />
       <div className="grid gap-px border border-line bg-line sm:grid-cols-2 xl:grid-cols-4 [&>*]:border-0 [&_section]:border-0">
-        <Stat label="Open license requests" value={requests.length} note={requests.length ? "▲ waiting for a key" : "✓ none waiting"} tone={requests.length ? "warn" : "ok"} />
+        <Stat label="Open license requests" value={requests.length} note={requests.length ? "Waiting for a key" : "None waiting"} tone={requests.length ? "warn" : "ok"} />
         <Stat label="Photoboxes online" value={`${totalOnline} / ${totalBoxes}`} note={`${tenants.length} businesses`} />
         <Stat label="Revenue today, all businesses" value={formatIdr(paidToday.paidAmount)} note={`${num.format(paidToday.paidCount)} paid sessions`} />
         <Stat label="Revenue this month" value={formatIdr(paidMonth.paidAmount)} note={owed ? `${formatIdr(owed)} via central account, to settle` : "all into own accounts"} />
       </div>
       <p className="mt-3 text-xs text-muted">
-        {expiring ? <span className="font-semibold text-warn-700">▲ {expiring} license{expiring > 1 ? "s" : ""} end within 30 days</span> : "No licenses end within 30 days"}
-        {" · "}
+        {expiring ? <span className="font-semibold text-warn-700">{expiring} license{expiring > 1 ? "s" : ""} end within 30 days</span> : "No licenses end within 30 days"}
+        {", "}
         {offLicenses} turned off
       </p>
 
@@ -73,10 +73,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </Td>
                 <Td className="max-w-xs text-muted">{r.note ?? "—"}</Td>
                 <Td className="text-xs whitespace-nowrap text-muted">
-                  {r.requestedBy} · <span className="num">{timeAgo(r.createdAt)}</span>
+                  {r.requestedBy}, <span className="num">{timeAgo(r.createdAt)}</span>
                 </Td>
                 <Td className="text-right">
-                  <Link href={`/t/${r.organization.slug}/licenses?request=${r.id}#issue`} className="text-sm font-medium text-brand-600 underline-offset-4 hover:underline">Issue key →</Link>
+                  <Link href={`/t/${r.organization.slug}/licenses?request=${r.id}#issue`} className="text-sm font-medium text-brand-600 underline-offset-4 hover:underline">Issue key</Link>
                 </Td>
               </tr>
             ))}
@@ -90,7 +90,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <CardTitle
           action={
             <form method="get" className="flex gap-2">
-              <input name="q" defaultValue={q ?? ""} placeholder="Search businesses" aria-label="Search businesses" className="w-48 bg-paper px-2.5 py-1 font-mono text-xs ring-1 ring-line-strong ring-inset placeholder:text-muted/70 focus:ring-2 focus:ring-ink focus:outline-none" />
+              <input name="q" defaultValue={q ?? ""} placeholder="Search businesses" aria-label="Search businesses" className="w-48 bg-paper px-2.5 py-1 num text-xs ring-1 ring-line-strong ring-inset placeholder:text-muted/70 focus:ring-2 focus:ring-ink focus:outline-none" />
             </form>
           }
         >
@@ -106,11 +106,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <tr key={t.id} className="hover:bg-cream">
                   <Td>
                     <Link href={`/t/${t.slug}`} className="font-medium text-ink underline-offset-4 hover:underline">{t.name}</Link>
-                    <div className="font-mono text-xs text-muted">/t/{t.slug}</div>
+                    <div className="num text-xs text-muted">/t/{t.slug}</div>
                   </Td>
-                  <Td className="font-mono text-xs text-muted">{t.members[0]?.user.email ?? "—"}</Td>
+                  <Td className="num text-xs text-muted">{t.members[0]?.user.email ?? "—"}</Td>
                   <Td>
-                    {t.paymentMode === "CENTRAL" ? <Badge tone="blue">Central</Badge> : t.midtransServerKeyHint ? <Badge tone="green">Own · key set</Badge> : <Badge>Own · no key</Badge>}
+                    {t.paymentMode === "CENTRAL" ? <Badge tone="blue">Central</Badge> : t.midtransServerKeyHint ? <Badge tone="green">Own, key set</Badge> : <Badge>Own, no key</Badge>}
                   </Td>
                   <Td className="num text-right">
                     {boxes ? (

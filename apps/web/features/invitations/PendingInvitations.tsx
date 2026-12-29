@@ -41,7 +41,7 @@ export function PendingInvitations({ slug, invitations }: { slug: string; invita
       ) : null}
       {flash?.ok && !flash.invitationUrl ? <p className="text-xs text-ok">{flash.ok}</p> : null}
       {flash?.error ? <p className="text-xs text-bad">{flash.error}</p> : null}
-      <ul className="divide-y divide-line border-y border-ink">
+      <ul className="divide-y divide-line border-y border-line-strong">
         {invitations.map((inv) => (
           <li key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
             <div className="min-w-0">

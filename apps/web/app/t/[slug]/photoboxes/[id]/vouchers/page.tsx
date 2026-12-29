@@ -66,16 +66,16 @@ export default async function PhotoboxVouchersPage({ params }: { params: Promise
             {vouchers.map((voucher) => (
               <tr key={voucher.id}>
                 <Td>
-                  <Link href={`/t/${slug}/vouchers/${voucher.id}`} className="font-mono text-sm tracking-[0.04em] text-ink underline-offset-4 hover:underline">
+                  <Link href={`/t/${slug}/vouchers/${voucher.id}`} className="num text-sm text-ink underline-offset-4 hover:underline">
                     {manage ? revealVoucherCode(voucher) : `••••${voucher.codeHint}`}
                   </Link>
                 </Td>
                 <Td>
                   <Signal tone={VOUCHER_TONE[voucher.status] ?? "off"}>{voucher.status.toLowerCase()}</Signal>
                 </Td>
-                <Td className="font-mono text-xs whitespace-nowrap">{formatDateTime(voucher.createdAt)}</Td>
-                <Td className="font-mono text-xs whitespace-nowrap">{formatDateTime(voucher.expiresAt)}</Td>
-                <Td className="font-mono text-xs whitespace-nowrap">{formatDateTime(voucher.redeemedAt)}</Td>
+                <Td className="num text-xs whitespace-nowrap">{formatDateTime(voucher.createdAt)}</Td>
+                <Td className="num text-xs whitespace-nowrap">{formatDateTime(voucher.expiresAt)}</Td>
+                <Td className="num text-xs whitespace-nowrap">{formatDateTime(voucher.redeemedAt)}</Td>
               </tr>
             ))}
           </Table>

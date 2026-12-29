@@ -131,11 +131,11 @@ export function PrintsLeftChart({ points, from, to }: { points: PrintsPoint[]; f
       </svg>
       {hovered ? (
         <div
-          className="pointer-events-none absolute top-0 border border-ink bg-paper px-2.5 py-1.5 text-xs"
+          className="pointer-events-none absolute top-0 border border-line-strong bg-paper px-2.5 py-1.5 text-xs"
           style={{ left: `${(hovered.x / W) * 100}%`, transform: hovered.x > W * 0.7 ? "translateX(calc(-100% - 8px))" : "translateX(8px)" }}
         >
           <p className="num text-sm text-[color:var(--text-primary)]">{num.format(hovered.value)} prints left</p>
-          <p className="font-mono text-[0.6875rem] text-[color:var(--text-secondary)]">{dayTime.format(new Date(hovered.at))} WIB</p>
+          <p className="text-xs text-[color:var(--text-secondary)]">{dayTime.format(new Date(hovered.at))} WIB</p>
         </div>
       ) : null}
     </div>

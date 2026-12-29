@@ -31,7 +31,7 @@ export default async function EditPlatformFramePage({ params, searchParams }: { 
   const fromDesign = await designHandoff(null, typeof sp.design === "string" ? sp.design : undefined);
   return (
     <>
-      <PageHeader eyebrow="MemoriAbadi frames" title={`Edit “${frame.name}”`} description="Changes reach the photoboxes within about 5 minutes." />
+      <PageHeader title={`Edit “${frame.name}”`} description="Changes reach the photoboxes within about 5 minutes." />
       <FrameEditor
         save={savePlatformFrame.bind(null, frame.id)}
         cancelHref="/admin/frames"

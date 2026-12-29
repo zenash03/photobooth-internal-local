@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RevenueChart } from "@/components/charts/RevenueChart";
-import { NotificationList } from "@/components/notifications";
-import { MoreLink, PhotoboxCard, SectionRule, TopFrames } from "@/components/photobox";
-import { ButtonLink, Card, CardTitle, EmptyState, PageHeader, Stat } from "@/components/ui";
+import { MoreLink, PhotoboxCard, PhotoboxPortrait, SectionRule, TopFrames } from "@/components/photobox";
+import { ButtonLink, Card, CardTitle, EmptyState, Table, Td, formatDateTime } from "@/components/ui";
 import { formatIdr } from "@/lib/format";
 import { listNotifications } from "@/lib/server/notifications";
 import { resolvePeriod } from "@/lib/server/payments/periods";
@@ -17,7 +16,12 @@ export const metadata: Metadata = { title: "Dashboard" };
 export const instant = false;
 
 const num = new Intl.NumberFormat("en-US");
-const dayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+const dayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jakarta" });
+const WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const inWords = (n: number) => WORDS[n] ?? String(n);
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Up to this many booths get a large drawing; more than that become cards. */
+const PORTRAITS = 4;
 
 export default async function TenantDashboard({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -38,55 +42,138 @@ export default async function TenantDashboard({ params }: { params: Promise<{ sl
     activityStats(org, startOfTodayWib(now)),
     printTotals(org, startOfTodayWib(now)),
     topFrames(org, last30.from, undefined, 5),
-    listNotifications(ctx, { take: 30 }).then((l) => l.filter((n) => n.severity !== "INFO").slice(0, 6)),
+    listNotifications(ctx, { take: 30 }).then((l) => l.filter((n) => n.severity !== "INFO").slice(0, 3)),
   ]);
 
   const activated = boxes.filter((b) => b.status !== "never");
-  const online = activated.filter((b) => b.status === "online").length;
-  const withIssues = boxes.filter((b) => b.status === "offline" || b.issues.length || (b.status !== "never" && b.licenseOff)).length;
+  const running = activated.filter((b) => b.status === "online" && !b.licenseOff).length;
+  const asleep = activated.length - running;
   const failed = activity.capturesFailed + activity.printsFailed;
 
   return (
     <>
-      <PageHeader
-        eyebrow={`Dashboard · ${dayFmt.format(now)} · WIB`}
-        title={ctx.tenant.name}
-        description="Today across all your photoboxes. Figures refresh every 30 seconds."
-        actions={<ButtonLink href={`${base}/monitoring`} variant="secondary">Live monitoring</ButtonLink>}
-      />
+      <p className="font-display text-xl font-medium text-muted italic">{dayFmt.format(now)}</p>
+      <h1 className="mt-2 max-w-[24ch] text-[2.125rem] leading-[1.12] font-medium tracking-[-0.02em] text-ink sm:text-[2.875rem]">
+        {paidToday.paidCount === 0 ? (
+          "No paid sessions yet today."
+        ) : (
+          <>
+            <Link href={`${base}/revenue?period=today`} className="decoration-2 underline-offset-[6px] hover:underline">
+              {formatIdr(paidToday.paidAmount)}
+            </Link>{" "}
+            from {num.format(paidToday.paidCount)} paid {paidToday.paidCount === 1 ? "session" : "sessions"} today.
+          </>
+        )}{" "}
+        {activated.length === 0 ? (
+          "No booth is activated yet."
+        ) : asleep === 0 ? (
+          activated.length === 1 ? "Your booth is running." : `All ${inWords(running)} booths are running.`
+        ) : (
+          <>
+            {running === 0 ? "No booth is running, " : `${capital(inWords(running))} ${running === 1 ? "booth is" : "booths are"} running, `}
+            <Link href={`${base}/monitoring?show=problems`} className="text-bad underline decoration-2 underline-offset-[6px]">
+              {inWords(asleep)} {asleep === 1 ? "is" : "are"} asleep.
+            </Link>
+          </>
+        )}
+      </h1>
+
       {needsLook ? (
-        <Card className="mb-6 flex flex-wrap items-center gap-4 border-l-[3px] border-l-brand" data-testid="setup-look-card">
-          <div className="min-w-0 flex-1">
-            <p className="label text-brand-600">To do</p>
-            <h2 className="mt-1 text-lg">Set up how the booth screens look</h2>
-            <p className="mt-0.5 text-sm text-muted">Colours, fonts, logo and the words guests read on screen. About two minutes.</p>
+        <div className="mt-8 flex flex-wrap items-center gap-4 rounded-card bg-slate px-6 py-5 text-paper" data-testid="setup-look-card">
+          <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+            <h2 className="text-xl">Set up how the booth screens look</h2>
+            <p className="mt-0.5 text-sm">Colours, fonts, logo and the words guests read on screen. About two minutes.</p>
           </div>
           <ButtonLink href={`${base}/booth-look/setup`}>Set up booth look</ButtonLink>
-        </Card>
+        </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Revenue today" value={formatIdr(paidToday.paidAmount)} note={`${paidToday.paidCount} paid · ${paidToday.pendingCount} waiting`} href={`${base}/revenue?period=today`} />
-        <Stat label="Revenue this month" value={formatIdr(paidMonth.paidAmount)} note={`${num.format(paidMonth.paidCount)} paid sessions`} href={`${base}/revenue?period=month`} />
-        <Stat
-          label="Prints today"
-          value={num.format(printsToday.sheets)}
-          note={printsToday.failed ? `${printsToday.failed} print${printsToday.failed > 1 ? "s" : ""} failed` : `${printsToday.jobs} print jobs, none failed`}
-          tone={printsToday.failed ? "bad" : undefined}
-          href={`${base}/logs?event=print.succeeded&range=24h`}
-        />
-        <Stat
-          label="Photoboxes online"
-          value={`${online} / ${activated.length}`}
-          note={withIssues ? `${withIssues} need attention` : activated.length ? "All healthy" : "None activated yet"}
-          tone={withIssues ? "bad" : activated.length ? "ok" : undefined}
-          href={`${base}/monitoring`}
-        />
+      <section aria-label="Your photoboxes" className="mt-9">
+        {boxes.length === 0 ? (
+          <Card>
+            <EmptyState title="No photoboxes yet">
+              Each photobox needs a license key. Request one on the{" "}
+              <Link className="font-medium text-ink underline underline-offset-4 hover:text-brand-600" href={`${base}/licenses`}>Licenses</Link> page, then enter it in the desktop
+              app; the booth appears here once it activates.
+            </EmptyState>
+          </Card>
+        ) : boxes.length <= PORTRAITS ? (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
+            {boxes.map((b) => (
+              <PhotoboxPortrait key={b.id} box={b} href={`${base}/photoboxes/${b.id}`} />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {boxes.slice(0, 6).map((b) => (
+              <PhotoboxCard key={b.id} box={b} href={`${base}/photoboxes/${b.id}`} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <section>
+          <SectionRule title="Today by booth" action={<MoreLink href={`${base}/photoboxes`}>All photoboxes</MoreLink>} />
+          {boxes.length ? (
+            <div className="max-sm:mx-1">
+              <Table head={["Booth", { label: "Prints", align: "right" }, { label: "Paper left", align: "right" }, { label: "Payments", align: "right" }]}>
+                {boxes.slice(0, 10).map((b) => (
+                  <tr key={b.id}>
+                    <Td className="font-medium">
+                      <Link href={`${base}/photoboxes/${b.id}`} className="underline-offset-4 hover:underline">{b.name}</Link>
+                    </Td>
+                    <Td className="num text-right">{num.format(b.printsToday ?? 0)}</Td>
+                    <Td className="num text-right">{b.health?.printer?.mediaRemaining ?? "—"}</Td>
+                    <Td className="num text-right whitespace-nowrap">{formatIdr(b.paidToday ?? 0)}</Td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">Prints and payments per booth show here after the first activation.</p>
+          )}
+          <p className="num mt-4 text-sm text-muted">
+            {num.format(printsToday.sheets)} {printsToday.sheets === 1 ? "sheet" : "sheets"} printed today,{" "}
+            {failed ? (
+              <Link href={`${base}/logs?level=error&range=24h`} className="font-semibold text-bad underline-offset-4 hover:underline">
+                {failed} failed {failed === 1 ? "capture or print" : "captures or prints"}
+              </Link>
+            ) : (
+              "no failed captures or prints"
+            )}
+            .
+          </p>
+        </section>
+
+        <section>
+          <SectionRule title="Needs you" action={<MoreLink href={`${base}/notifications`}>All notifications</MoreLink>} />
+          {alerts.length ? (
+            <ul className="-mx-2 overflow-x-clip px-2 space-y-6 pt-2">
+              {alerts.map((n, i) => (
+                <li key={n.id} className={i % 2 ? "relative rotate-[0.5deg] bg-paper px-5 pt-5 pb-4" : "relative -rotate-[0.5deg] bg-paper px-5 pt-5 pb-4"}>
+                  <span aria-hidden className={i % 2 ? "tape -top-3 left-[46%] rotate-3" : "tape -top-3 left-[40%] -rotate-3"} />
+                  <p className="text-[0.9375rem] leading-snug font-semibold text-ink">
+                    {n.title}
+                    {n.occurrences > 1 ? <span className="num font-normal text-muted"> ({n.occurrences} times)</span> : null}
+                  </p>
+                  {n.body ? <p className="mt-1 text-sm text-muted">{n.body}</p> : null}
+                  <p className="num mt-1.5 text-xs text-muted">{formatDateTime(n.lastOccurredAt)}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">Nothing right now. Failed prints, camera problems and silent booths are pinned here.</p>
+          )}
+        </section>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <Card>
           <CardTitle action={<MoreLink href={`${base}/revenue?period=30d`}>Details</MoreLink>}>Revenue, last 30 days</CardTitle>
+          <p className="num -mt-2 mb-4 text-sm text-muted">
+            {formatIdr(paidMonth.paidAmount)} this month from {num.format(paidMonth.paidCount)} paid sessions
+          </p>
           <RevenueChart data={revenue30} />
         </Card>
         <Card>
@@ -94,35 +181,6 @@ export default async function TenantDashboard({ params }: { params: Promise<{ sl
           <TopFrames frames={frames} empty="Frames show up here once the booths print." />
         </Card>
       </div>
-
-      <SectionRule
-        className="mt-10"
-        title="Photoboxes"
-        note={`${online} online · ${boxes.length - online} not online`}
-        action={<MoreLink href={`${base}/photoboxes`}>All photoboxes</MoreLink>}
-      />
-      {boxes.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {boxes.slice(0, 6).map((b) => (
-            <PhotoboxCard key={b.id} box={b} href={`${base}/photoboxes/${b.id}`} />
-          ))}
-        </div>
-      ) : (
-        <Card>
-          <EmptyState title="No photoboxes yet">
-            Each photobox needs a license key. Request one on the{" "}
-            <Link className="font-medium text-ink underline underline-offset-4 hover:text-brand" href={`${base}/licenses`}>Licenses</Link> page, then enter it in the desktop
-            app; the booth appears here once it activates.
-          </EmptyState>
-        </Card>
-      )}
-
-      <Card className="mt-10">
-        <CardTitle action={<MoreLink href={`${base}/notifications`}>All notifications</MoreLink>}>
-          Recent alerts{failed ? <span className="ml-2 font-mono text-xs font-normal tracking-normal text-bad normal-case">{failed} failed captures or prints today</span> : null}
-        </CardTitle>
-        <NotificationList items={alerts} base={base} />
-      </Card>
     </>
   );
 }

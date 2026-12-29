@@ -15,7 +15,7 @@ export default async function NewEventPage({ params }: { params: Promise<{ slug:
   const options = await eventFormOptions(ctx.tenant.id);
   return (
     <>
-      <PageHeader eyebrow="Bookings · Events" title="New event" description="A wedding, a party or a company event: choose when, which photoboxes, and what they show." />
+      <PageHeader title="New event" description="A wedding, a party or a company event: choose when, which photoboxes, and what they show." />
       <EventForm slug={slug} eventId={null} initial={newEventInput()} options={options} />
     </>
   );

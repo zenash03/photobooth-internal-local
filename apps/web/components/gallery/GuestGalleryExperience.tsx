@@ -78,18 +78,14 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
 
   return (
     <div className="space-y-6 pb-8 sm:space-y-8">
-      <header className="border border-ink bg-paper animate-[galleryRise_420ms_ease-out]">
-        <div className="flex items-center justify-between gap-3 border-b border-ink px-4 py-2 sm:px-6">
-          <span className="label text-ink">Your prints</span>
-          <span className="label num text-brand-600">{remaining}</span>
-        </div>
-        <div className="grid gap-6 px-4 py-5 sm:px-6 sm:py-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+      <header className="relative animate-[galleryRise_420ms_ease-out]">
+        <div className="grid gap-6 py-2 sm:py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div className="min-w-0">
-            <h1 className="text-[1.875rem] leading-[1.1] text-ink sm:text-[2.5rem]">Your photos from the booth</h1>
-            <p className="mt-3 font-mono text-[0.8125rem] text-muted">
+            <h1 className="max-w-[12ch] text-[2.75rem] leading-[1] tracking-[-0.02em] text-ink sm:text-[4rem]">Your photos from the booth</h1>
+            <p className="mt-3 num text-[0.9375rem] text-muted">
               {totalLabel}
-              {sessionDate ? ` · ${sessionDate}` : ""}
-              {hasFramed && hasOriginal ? ` · ${gallery.framedCount} framed, ${gallery.originalCount} original` : ""}
+              {sessionDate ? `, ${sessionDate}` : ""}
+              {hasFramed && hasOriginal ? `, ${gallery.framedCount} framed, ${gallery.originalCount} original` : ""}
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
@@ -120,7 +116,7 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
 
       {(hasFramed || hasOriginal) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-          <div className="inline-flex self-start border border-ink" role="tablist" aria-label="Photo version">
+          <div className="inline-flex self-start border border-line-strong" role="tablist" aria-label="Photo version">
             {hasFramed ? (
               <FilterChip active={filter === "framed"} onClick={() => setFilter("framed")}>
                 Framed
@@ -148,24 +144,23 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
       )}
 
       {visible.length > 0 ? (
-        <section className="bg-ink text-paper" aria-labelledby="contact-sheet-title">
-          <div className="film-edge" aria-hidden />
-          <div className="flex items-baseline justify-between gap-3 px-3 pt-4 pb-3 sm:px-5">
-            <h2 id="contact-sheet-title" className="font-mono text-[0.6875rem] font-medium tracking-[0.08em] text-paper/70 uppercase">
-              Contact sheet
+        <section aria-labelledby="contact-sheet-title">
+          <div className="flex items-baseline justify-between gap-3 pb-4">
+            <h2 id="contact-sheet-title" className="text-2xl text-ink">
+              Your prints
             </h2>
-            <p className="font-mono text-[0.6875rem] tracking-[0.08em] text-paper/50 uppercase">
-              {visible.length} {visible.length === 1 ? "frame" : "frames"} · tap to enlarge
+            <p className="text-sm text-muted">
+              {visible.length} {visible.length === 1 ? "photo" : "photos"}, tap to enlarge
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-x-2.5 gap-y-4 px-3 pb-5 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-6 sm:px-5 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-x-2.5 gap-y-4 pb-5 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-4 xl:grid-cols-5">
             {visible.map((photo, i) => (
               <article
                 key={photo.photoId}
                 className="min-w-0 animate-[galleryRise_480ms_ease-out]"
                 style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
               >
-                <div className="border border-paper/25 bg-paper/5 p-1">
+                <div className="rounded-card border border-line bg-paper p-1.5 sm:p-2">
                   <GalleryPhotoImage
                     src={photo.viewUrl}
                     alt={`${kindLabel(photo.kind)} photo ${photo.sequence}`}
@@ -175,12 +170,12 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
                   />
                 </div>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate font-mono text-[0.6875rem] tracking-[0.04em] text-paper/70">
-                    <span className="text-paper">{frameNumber(photo.sequence, photo.kind)}</span> {kindLabel(photo.kind)}
+                  <p className="min-w-0 truncate text-xs text-muted">
+                    {kindLabel(photo.kind)} {photo.sequence}
                   </p>
                   <a
                     href={photo.downloadPath}
-                    className="-my-1 shrink-0 px-1 py-2 font-mono text-[0.6875rem] font-medium tracking-[0.04em] text-paper uppercase underline decoration-paper/40 underline-offset-4 hover:text-brand-50 hover:decoration-paper"
+                    className="-my-1 shrink-0 px-1 py-2 text-xs font-medium text-ink underline decoration-line-strong underline-offset-4 hover:text-brand-600"
                     referrerPolicy="no-referrer"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
@@ -191,11 +186,11 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
               </article>
             ))}
           </div>
-          <div className="film-edge" aria-hidden />
         </section>
       ) : null}
 
-      <p className="border-t border-line pt-4 text-xs leading-relaxed text-muted">
+      <p className="border-t border-line pt-4 text-sm leading-relaxed text-muted">
+        {remaining ? <>{remaining}. </> : null}
         This private link works until <span className="num text-ink">{new Date(gallery.expiresAt).toLocaleString()}</span>. Your
         photos are not publicly listed. Save the ones you want to keep before then.
       </p>
@@ -216,11 +211,6 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
   );
 }
 
-/** Lab-style frame number: sequence plus F (framed print) or A (original). */
-function frameNumber(sequence: number, kind: "ORIGINAL" | "FRAMED"): string {
-  return `${String(sequence).padStart(2, "0")}${kind === "FRAMED" ? "F" : "A"}`;
-}
-
 function FilterChip({
   active,
   onClick,
@@ -237,7 +227,7 @@ function FilterChip({
       aria-selected={active}
       onClick={onClick}
       className={cx(
-        "min-h-10 border-r border-ink px-4 text-sm font-medium transition-colors last:border-r-0",
+        "min-h-10 border-r border-line-strong px-4 text-sm font-medium transition-colors last:border-r-0",
         active ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-cream-200",
       )}
     >

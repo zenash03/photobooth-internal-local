@@ -36,14 +36,14 @@ export function SetupWizard({ slug, initial, assets: initialAssets }: { slug: st
     <div className="grid gap-6 lg:grid-cols-[minmax(340px,440px)_1fr]">
       <BoothFontFaces />
       <div className="border border-line bg-paper p-5">
-        <ol className="-mx-5 -mt-5 mb-5 grid grid-cols-3 border-b border-ink" aria-label="Steps">
+        <ol className="-mx-5 -mt-5 mb-5 grid grid-cols-3 border-b border-line" aria-label="Steps">
           {STEPS.map((s, i) => (
             <li
               key={s}
               aria-current={i === step ? "step" : undefined}
               className={cx("border-r border-line px-3 py-2 last:border-r-0", i === step ? "bg-ink text-paper" : i < step ? "text-ink" : "text-muted")}
             >
-              <span className="num block text-[11px]">Step {String(i + 1).padStart(2, "0")}</span>
+              <span className="num block text-[11px]">Step {i + 1}</span>
               <span className="block text-xs font-medium">{s}</span>
             </li>
           ))}

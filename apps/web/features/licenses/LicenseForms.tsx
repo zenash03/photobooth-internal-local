@@ -80,12 +80,12 @@ export function CreateLicenseForm({ slug, requestId, defaultLabel }: { slug: str
 function NewKey({ label, licenseKey }: { label: string; licenseKey: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="border border-ink border-l-[3px] border-l-ok bg-paper p-4">
-      <p className="label text-ok">Key issued · shown once</p>
+    <div className="border border-line-strong border-l-[3px] border-l-ok bg-paper p-4">
+      <p className="label text-ok">Key issued, shown once</p>
       <p className="mt-1 text-sm font-medium text-ink">License key for “{label}”</p>
       <p className="mt-0.5 text-xs text-muted">Copy it now and send it to the owner. It is shown only once and cannot be recovered.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <code className="border border-dashed border-ink bg-cream px-3 py-2 font-mono text-base tracking-[0.08em] text-ink" data-testid="new-license-key">
+        <code className="border border-dashed border-line-strong bg-cream px-3 py-2 font-mono text-base tracking-[0.08em] text-ink" data-testid="new-license-key">
           {licenseKey}
         </code>
         <Button type="button" variant="secondary" onClick={() => void navigator.clipboard.writeText(licenseKey).then(() => setCopied(true))}>

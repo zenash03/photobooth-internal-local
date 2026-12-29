@@ -39,14 +39,14 @@ export default async function PhotoboxPrints({ params, searchParams }: { params:
 
   return (
     <>
-      <nav aria-label="Period" className="mb-5 inline-flex flex-wrap border border-ink bg-paper">
+      <nav aria-label="Period" className="mb-5 inline-flex flex-wrap border border-line-strong bg-paper">
         {PERIODS.map((p) => (
           <Link
             key={p.value}
             href={`${self}/prints?period=${p.value}`}
             aria-current={period.value === p.value ? "page" : undefined}
             className={cx(
-              "border-r border-ink px-3.5 py-1.5 text-sm transition-colors last:border-r-0",
+              "border-r border-line-strong px-3.5 py-1.5 text-sm transition-colors last:border-r-0",
               period.value === p.value ? "bg-ink text-paper" : "text-ink hover:bg-cream",
             )}
           >
@@ -81,11 +81,11 @@ export default async function PhotoboxPrints({ params, searchParams }: { params:
 
       {frames.length ? (
         <Card className="mt-6">
-          <CardTitle>All frames · {period.label}</CardTitle>
+          <CardTitle>All frames, {period.label}</CardTitle>
           <Table head={["No.", "Frame", { label: "Print jobs", align: "right" }, { label: "Sheets", align: "right" }, { label: "Share", align: "right" }]}>
             {frames.map((f, i) => (
               <tr key={f.frame}>
-                <Td className="num w-12 text-xs text-muted">{String(i + 1).padStart(2, "0")}</Td>
+                <Td className="num w-12 text-xs text-muted">{i + 1}</Td>
                 <Td>{f.frame}</Td>
                 <Td className="num text-right">{num.format(f.prints)}</Td>
                 <Td className="num text-right">{num.format(f.sheets)}</Td>
@@ -104,9 +104,9 @@ export default async function PhotoboxPrints({ params, searchParams }: { params:
           <Table head={["Time", "Frame", "Code", "Message"]}>
             {failures.map((f) => (
               <tr key={f.id}>
-                <Td className="font-mono text-xs whitespace-nowrap">{time.format(f.at)}</Td>
+                <Td className="num text-xs whitespace-nowrap">{time.format(f.at)}</Td>
                 <Td>{f.frameName ?? "—"}</Td>
-                <Td className="font-mono text-xs">
+                <Td className="num text-xs">
                   <span className="text-bad">{f.code ?? "—"}</span>
                 </Td>
                 <Td className="max-w-lg">{f.message}</Td>

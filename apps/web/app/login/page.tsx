@@ -13,7 +13,6 @@ type PageProps = { searchParams: Promise<{ callbackUrl?: string }> };
 export default function LoginPage({ searchParams }: PageProps) {
   return (
     <AuthShell
-      eyebrow="Sheet 01 · Sign in"
       title="Sign in"
       subtitle="Licenses, booth status and takings for the photoboxes you run."
     >

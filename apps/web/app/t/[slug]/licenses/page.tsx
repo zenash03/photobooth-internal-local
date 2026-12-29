@@ -58,7 +58,6 @@ async function LicensesBody({
   return (
     <>
       <PageHeader
-        eyebrow="Licenses · one key per photobox"
         title="Licenses"
         description={
           staff
@@ -93,11 +92,11 @@ async function LicensesBody({
                   <p className="text-sm text-ink">
                     <span className="num mr-2 text-muted">{r.quantity}×</span>
                     <span className="font-medium">{r.photoboxName}</span>
-                    {r.note ? <span className="text-muted"> · “{r.note}”</span> : null}
+                    {r.note ? <span className="text-muted">, “{r.note}”</span> : null}
                   </p>
-                  <p className="flex flex-wrap items-center gap-x-3 font-mono text-xs text-muted">
+                  <p className="flex flex-wrap items-center gap-x-3 num text-xs text-muted">
                     <span>
-                      {r.requestedBy} · {timeAgo(r.createdAt)}
+                      {r.requestedBy}, {timeAgo(r.createdAt)}
                     </span>
                     <Signal tone="warn">Waiting for MemoriAbadi</Signal>
                   </p>
@@ -107,7 +106,7 @@ async function LicensesBody({
                     <MoreLink href={`${base}/licenses?request=${r.id}#issue`}>Issue key</MoreLink>
                     <form action={declineRequest.bind(null, slug)}>
                       <input type="hidden" name="requestId" value={r.id} />
-                      <button type="submit" className="font-mono text-[0.6875rem] tracking-[0.06em] text-bad uppercase underline-offset-4 hover:underline">Decline</button>
+                      <button type="submit" className="text-xs font-medium text-bad underline-offset-4 hover:underline">Decline</button>
                     </form>
                   </div>
                 ) : null}
@@ -138,21 +137,21 @@ async function LicensesBody({
                         {soon ? <Signal tone="warn">Ends {formatDate(l.expiresAt)}</Signal> : null}
                       </p>
                       <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                        <span className="border border-line-strong bg-cream px-1.5 font-mono text-[0.75rem] tracking-[0.04em] text-ink">S2S-…-{l.keyHint}</span>
-                        <span className="font-mono">
-                          <LicenseTerm license={l} /> · created {formatDate(l.createdAt)}
+                        <span className="border border-line-strong bg-cream px-1.5 font-mono text-[0.75rem] text-ink">S2S-…-{l.keyHint}</span>
+                        <span className="num">
+                          <LicenseTerm license={l} />, created {formatDate(l.createdAt)}
                         </span>
                       </p>
                       {state.status === "disabled" && l.disabledReason ? <p className="mt-1 text-sm text-bad">Off: {l.disabledReason}</p> : null}
                     </div>
-                    <div className="text-right text-sm">
+                    <div className="text-sm sm:text-right">
                       {l.photobox ? (
                         <>
                           <p className="label">Bound to</p>
                           <Link href={`${base}/photoboxes/${l.photobox.id}`} className="text-ink underline-offset-4 hover:underline">
-                            {l.photobox.name} →
+                            {l.photobox.name}
                           </Link>
-                          <p className="font-mono text-xs text-muted">seen {timeAgo(l.photobox.lastSeenAt)}</p>
+                          <p className="num text-xs text-muted">seen {timeAgo(l.photobox.lastSeenAt)}</p>
                         </>
                       ) : (
                         <Signal tone="off">Not activated on a PC yet</Signal>
@@ -196,11 +195,11 @@ async function LicensesBody({
                 <span>
                   <span className="num mr-2 text-muted">{r.quantity}×</span>
                   {r.photoboxName}
-                  {r.decisionNote ? <span className="text-muted"> · {r.decisionNote}</span> : null}
+                  {r.decisionNote ? <span className="text-muted">, {r.decisionNote}</span> : null}
                 </span>
                 <span className="flex items-center gap-3">
                   {r.status === "FULFILLED" ? <Signal tone="ok">Key issued</Signal> : <Signal tone="off">Declined</Signal>}
-                  <span className="font-mono text-xs text-muted">{formatDateTime(r.decidedAt)}</span>
+                  <span className="num text-xs text-muted">{formatDateTime(r.decidedAt)}</span>
                 </span>
               </li>
             ))}

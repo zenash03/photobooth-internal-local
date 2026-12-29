@@ -30,11 +30,7 @@ export default async function VoucherDetailPage({ params }: { params: Promise<{ 
   return (
     <>
       <PageHeader
-        eyebrow={
-          <Link href={`/t/${slug}/vouchers`} className="hover:text-ink">
-            ← Vouchers
-          </Link>
-        }
+        back={{ href: `/t/${slug}/vouchers`, label: "Vouchers" }}
         title={manage ? revealVoucherCode(voucher) : `Voucher ••••${voucher.codeHint}`}
         description="Redemption confirms Cloud accepted the voucher. It is not proof that a print succeeded."
       />
@@ -104,7 +100,7 @@ export default async function VoucherDetailPage({ params }: { params: Promise<{ 
           <Table head={["Event", "Status", "Source", "Redeemed", "Confirmed", "Session", "Reason"]}>
             {voucher.redemptions.map((row) => (
               <tr key={row.id}>
-                <Td className="font-mono text-xs">{row.eventId}</Td>
+                <Td className="num text-xs">{row.eventId}</Td>
                 <Td>{row.status}</Td>
                 <Td>{row.source}</Td>
                 <Td>{formatDateTime(row.redeemedAt)}</Td>

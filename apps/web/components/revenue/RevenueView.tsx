@@ -112,7 +112,7 @@ export async function RevenueView({
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Paid revenue" value={formatIdr(totals.paidAmount)} note={`${num.format(totals.paidCount)} paid sessions · ${period.label.toLowerCase()}`} />
+        <Stat label="Paid revenue" value={formatIdr(totals.paidAmount)} note={`${num.format(totals.paidCount)} paid sessions, ${period.label.toLowerCase()}`} />
         <Stat label="Average per session" value={totals.paidCount ? formatIdr(Math.round(totals.paidAmount / totals.paidCount)) : "—"} note="paid only" />
         <Stat
           label="QR codes not paid"
@@ -147,7 +147,7 @@ export async function RevenueView({
               {split.map((s, i) => (
                 <li key={s.photoboxId} className="py-2.5 first:pt-0">
                   <div className="flex items-baseline gap-2 text-sm">
-                    <span className="num w-6 shrink-0 text-xs text-muted">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="num w-6 shrink-0 text-xs text-muted">{i + 1}</span>
                     <Link
                       href={`${tenantBase}/photoboxes/${s.photoboxId}/revenue?period=${period.value}`}
                       className="min-w-0 flex-1 truncate text-ink underline-offset-4 hover:underline"
@@ -164,7 +164,7 @@ export async function RevenueView({
                 </li>
               ))}
             </ol>
-            <div className="mt-1 flex items-baseline justify-between gap-3 border-t-[3px] border-double border-ink pt-2.5 text-sm">
+            <div className="mt-1 flex items-baseline justify-between gap-3 border-t-[3px] border-double border-line-strong pt-2.5 text-sm">
               <span className="label text-ink">Total paid</span>
               <span className="num font-medium text-ink">{formatIdr(totals.paidAmount)}</span>
             </div>
@@ -180,7 +180,7 @@ export async function RevenueView({
           <Table head={["Time", ...(photoboxId ? [] : ["Photobox"]), { label: "Amount", align: "right" }, "Status", "Frame / package", "Paid with", "Order ID"]}>
             {payments.map((p) => (
               <tr key={p.id}>
-                <Td className="font-mono text-xs whitespace-nowrap text-muted">{time.format(p.createdAt)}</Td>
+                <Td className="num text-xs whitespace-nowrap text-muted">{time.format(p.createdAt)}</Td>
                 {photoboxId ? null : (
                   <Td className="whitespace-nowrap">
                     <Link href={`${tenantBase}/photoboxes/${p.photobox.id}`} className="underline-offset-4 hover:underline">
@@ -191,14 +191,14 @@ export async function RevenueView({
                 <Td className="num text-right whitespace-nowrap">{formatIdr(p.amount)}</Td>
                 <Td className="whitespace-nowrap">
                   <PaymentStatusBadge status={p.status} />
-                  {p.environment === "SANDBOX" ? <span className="ml-2 font-mono text-[0.6875rem] text-warn-700 uppercase">sandbox</span> : null}
+                  {p.environment === "SANDBOX" ? <span className="ml-2 text-xs text-warn-700">sandbox</span> : null}
                 </Td>
                 <Td className="text-xs">
                   {p.frameName ?? "—"}
                   {p.description ? <span className="block text-muted">{p.description}</span> : null}
                 </Td>
                 <Td className="text-xs">{[p.issuer, p.acquirer && p.acquirer !== p.issuer ? `via ${p.acquirer}` : null].filter(Boolean).join(" ") || "QRIS"}</Td>
-                <Td className="font-mono text-xs text-muted">{p.orderId}</Td>
+                <Td className="num text-xs text-muted">{p.orderId}</Td>
               </tr>
             ))}
           </Table>

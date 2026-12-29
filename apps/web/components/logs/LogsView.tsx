@@ -172,7 +172,7 @@ export async function LogsView({
       </Card>
 
       <Card>
-        <CardTitle action={<span className="num text-xs text-muted">{logs.length === PAGE_SIZE ? `newest ${PAGE_SIZE}` : `${logs.length} ${logs.length === 1 ? "entry" : "entries"}`} · {range.label.toLowerCase()}</span>}>
+        <CardTitle action={<span className="num text-xs text-muted">{logs.length === PAGE_SIZE ? `newest ${PAGE_SIZE}` : `${logs.length} ${logs.length === 1 ? "entry" : "entries"}`}, {range.label.toLowerCase()}</span>}>
           Log entries
         </CardTitle>
         {logs.length === 0 ? (
@@ -181,7 +181,7 @@ export async function LogsView({
           <Table head={photoboxId ? ["Time", "Level", "Event / code", "Message"] : ["Time", "Photobox", "Level", "Event / code", "Message"]}>
             {logs.map((l) => (
               <tr key={l.id} className="align-top">
-                <Td className={cx("border-l-2 font-mono text-xs whitespace-nowrap text-muted", LEVEL_BADGE[l.level].bar)}>{time.format(l.at)}</Td>
+                <Td className={cx("border-l-2 num text-xs whitespace-nowrap text-muted", LEVEL_BADGE[l.level].bar)}>{time.format(l.at)}</Td>
                 {photoboxId ? null : (
                   <Td className="whitespace-nowrap">
                     <Link href={`${tenantBase}/photoboxes/${l.photobox.id}`} className="underline-offset-4 hover:underline">
@@ -192,17 +192,17 @@ export async function LogsView({
                 <Td>
                   <Signal tone={LEVEL_BADGE[l.level].tone}>{LEVEL_BADGE[l.level].label}</Signal>
                 </Td>
-                <Td className="font-mono text-xs">
+                <Td className="num text-xs">
                   {l.event ? <span className="block text-ink">{l.event}</span> : null}
                   {l.code ? <span className="block text-muted">{l.code}</span> : null}
                   {!l.event && !l.code ? "—" : null}
                 </Td>
                 <Td className="max-w-xl">
                   <p className="break-words whitespace-pre-wrap text-ink">{l.message}</p>
-                  <p className="mt-0.5 font-mono text-[0.6875rem] text-muted">
+                  <p className="mt-0.5 text-xs text-muted">
                     {[l.frameName ? `frame ${l.frameName}` : null, l.quantity ? `${l.quantity} sheet${l.quantity > 1 ? "s" : ""}` : null, l.source, l.sessionId ? `session ${l.sessionId}` : null]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </p>
                   {l.context ? (
                     <details className="mt-1">

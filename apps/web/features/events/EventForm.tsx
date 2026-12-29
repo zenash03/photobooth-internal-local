@@ -49,7 +49,7 @@ export function EventForm({ slug, eventId, initial, options }: Props) {
       <BoothFontFaces />
       <Card>
         <CardTitle>
-          <span className="num mr-2 text-muted">01</span>The event
+          The event
         </CardTitle>
         <div className="grid gap-4 md:grid-cols-3">
           <div className="md:col-span-3">
@@ -69,7 +69,7 @@ export function EventForm({ slug, eventId, initial, options }: Props) {
 
       <Card>
         <CardTitle>
-          <span className="num mr-2 text-muted">02</span>Photoboxes
+          Photoboxes
         </CardTitle>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2">
@@ -97,7 +97,7 @@ export function EventForm({ slug, eventId, initial, options }: Props) {
 
       <Card>
         <CardTitle>
-          <span className="num mr-2 text-muted">03</span>Frames for this event
+          Frames for this event
         </CardTitle>
         <p className="mb-4 text-sm text-muted">
           During the event, booths show only these frames, in the order you click them. A frame used by an event is kept for your events:
@@ -118,7 +118,7 @@ export function EventForm({ slug, eventId, initial, options }: Props) {
                 >
                   {pos >= 0 ? (
                     <span className="num absolute top-2 left-2 bg-ink px-1.5 text-xs leading-5 font-semibold text-paper" aria-label={`Order ${pos + 1}`}>
-                      {String(pos + 1).padStart(2, "0")}
+                      {pos + 1}
                     </span>
                   ) : null}
                   <span className="flex h-28 w-full items-center justify-center border border-line bg-cream-200 p-1.5">
@@ -128,7 +128,7 @@ export function EventForm({ slug, eventId, initial, options }: Props) {
                   <span className="w-full truncate text-xs font-medium text-ink">{f.name}</span>
                   <span className="label w-full truncate">
                     {f.formatLabel}
-                    {f.staff ? " · MemoriAbadi" : ""}
+                    {f.staff ? ", MemoriAbadi" : ""}
                   </span>
                 </button>
               );
@@ -144,7 +144,7 @@ export function EventForm({ slug, eventId, initial, options }: Props) {
 
       <Card>
         <CardTitle>
-          <span className="num mr-2 text-muted">04</span>Booth look
+          Booth look
         </CardTitle>
         <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <Field label="Look during the event" hint="Colours, logo and words on the booth screens. Make a special look on the Booth look page.">
@@ -169,7 +169,7 @@ export function EventForm({ slug, eventId, initial, options }: Props) {
       </Card>
 
       <FormError message={error} />
-      <div className="flex flex-wrap items-center gap-2 border-t border-ink pt-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
         <Button type="button" onClick={submit} disabled={busy} data-testid="event-save">
           {busy ? "Saving…" : eventId ? "Save event" : "Create event"}
         </Button>

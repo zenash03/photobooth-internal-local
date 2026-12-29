@@ -52,14 +52,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
 
   return (
     <>
-      <PageHeader eyebrow="Settings · owners and admins" title="Settings" description={`Business details, Midtrans payments and who can access ${org.name}.`} />
+      <PageHeader title="Settings" description={`Business details, Midtrans payments and who can access ${org.name}.`} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle>Business</CardTitle>
           <BusinessForm slug={slug} name={org.name} contactPhone={org.contactPhone} />
           <dl className="mt-5 border-t border-line pt-3">
             <SpecRow label="Web address">
-              <span className="font-mono text-xs">/t/{org.slug}</span>
+              <span className="num text-xs">/t/{org.slug}</span>
             </SpecRow>
           </dl>
         </Card>
@@ -91,7 +91,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
                   {m.user.name ?? "—"}
                   {m.user.id === ctx.viewer.id ? <span className="label ml-2">you</span> : null}
                 </Td>
-                <Td className="font-mono text-xs">{m.user.email}</Td>
+                <Td className="num text-xs">{m.user.email}</Td>
                 <Td>
                   {locked ? (
                     <Signal tone={m.role === "OWNER" ? "ink" : "off"}>{roleLabel(m.role)}</Signal>

@@ -52,7 +52,7 @@ export function PaymentSettingsForm({ slug, org, canChangeMode }: { slug: string
             </select>
           </Field>
         ) : (
-          <p className="border-l-2 border-ink bg-cream px-3 py-2 text-sm text-ink">
+          <p className="border-l-2 border-line-strong bg-cream px-3 py-2 text-sm text-ink">
             Guests pay into:{" "}
             <span className="font-medium">{org.paymentMode === "OWN" ? "your own Midtrans account" : "the central MemoriAbadi account"}</span>
             {org.paymentMode === "CENTRAL" ? ". We settle your paid total to you. Nothing to set up here." : null}
@@ -109,7 +109,7 @@ function RemoveServerKeyForm({ slug }: { slug: string }) {
     >
       <FormError message={state.error} />
       <FormSuccess message={state.ok} />
-      <button type="submit" disabled={pending} className="font-mono text-[0.6875rem] tracking-[0.06em] text-bad uppercase underline-offset-4 hover:underline">
+      <button type="submit" disabled={pending} className="text-xs font-medium text-bad underline-offset-4 hover:underline">
         {pending ? "Removing…" : "Remove saved key"}
       </button>
     </form>
@@ -165,7 +165,7 @@ export function MemberRoleForm({
           <option value="OPERATOR">Operator</option>
           <option value="VIEWER">Viewer</option>
         </select>
-        <button type="submit" disabled={pending} className="font-mono text-[0.6875rem] tracking-[0.06em] text-ink uppercase underline underline-offset-4 hover:text-brand">
+        <button type="submit" disabled={pending} className="text-xs font-medium text-ink underline underline-offset-4 hover:text-brand-600">
           {pending ? "Saving…" : "Change"}
         </button>
       </div>
@@ -187,7 +187,7 @@ export function RemoveMemberForm({ slug, userId, email }: { slug: string; userId
     >
       <input type="hidden" name="userId" value={userId} />
       <input type="hidden" name="op" value="remove" />
-      <button type="submit" disabled={pending} className="font-mono text-[0.6875rem] tracking-[0.06em] text-bad uppercase underline-offset-4 hover:underline">
+      <button type="submit" disabled={pending} className="text-xs font-medium text-bad underline-offset-4 hover:underline">
         {pending ? "Removing…" : "Remove"}
       </button>
       <FormError message={state.error} />

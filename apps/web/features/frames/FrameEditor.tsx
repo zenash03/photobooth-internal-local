@@ -501,13 +501,13 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
         >
           {image ? (
             <>
-              {FRAME_SIZES[format].label} <span className="num font-normal text-muted">· {size.width}×{size.height} px</span>
+              {FRAME_SIZES[format].label} <span className="num font-normal text-muted">{size.width}×{size.height} px</span>
             </>
           ) : (
             "Frame picture"
           )}
         </CardTitle>
-        {/* Cutting mat: a faint grid, a ruler in print pixels along the top and left, crop marks on the sheet. */}
+        {/* Cutting mat: a faint grid, a ruler in print pixels along the top and left, marks on the sheet. */}
         <div
           className="-mx-1 overflow-x-auto border border-line bg-cream-200 px-3 pt-2 pb-5"
           style={{
@@ -529,7 +529,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
           onPointerCancel={onPointerUp}
           onPointerDown={() => setSelected(null)}
           onKeyDown={onKeyDown}
-          className="crop relative select-none bg-[length:16px_16px] outline-none ring-1 ring-line-strong focus-visible:ring-2 focus-visible:ring-ink"
+          className="relative select-none bg-[length:16px_16px] outline-none ring-1 ring-line-strong focus-visible:ring-2 focus-visible:ring-ink"
           style={{
             width: size.width * scale,
             height: STAGE_HEIGHT,
@@ -583,7 +583,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                     }}
                   >
                     <span className="num absolute top-0 left-0 px-1 text-[10px] leading-4 font-semibold text-paper" style={{ background: color }}>
-                      {String(i + 1).padStart(2, "0")}
+                      {i + 1}
                     </span>
                     {isSel
                       ? (["nw", "ne", "sw", "se"] as const).map((corner) => (
@@ -622,7 +622,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                 />
               ))}
               <div aria-hidden className="pointer-events-none absolute inset-y-0 z-30 border-l-2 border-dashed border-ink/60" style={{ left: STRIP_SIZE.width * scale }}>
-                <span className="num absolute top-1 left-1 bg-ink px-1 text-[9px] leading-4 tracking-[0.08em] text-paper uppercase">Cut</span>
+                <span className="num absolute top-1 left-1 bg-ink px-1 text-[9px] leading-4 text-paper">Cut</span>
               </div>
             </>
           ) : null}
@@ -719,7 +719,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
           </p>
           {message ? <p className="mb-3 border-l-2 border-accent bg-accent-50 px-3 py-2 text-sm text-accent-600">{message}</p> : null}
           {slots.length ? (
-            <ol className="border-t border-ink">
+            <ol className="border-t border-line">
               {slots.map((s, i) => (
                 <li
                   key={i}
@@ -727,7 +727,7 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                 >
                   <button type="button" onClick={() => setSelected(i)} className="flex w-24 items-center gap-2 text-sm font-medium text-ink">
                     <span className="h-3 w-1.5" style={{ background: SLOT_COLORS[i % SLOT_COLORS.length] }} />
-                    <span className="num text-xs text-muted">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="num text-xs text-muted">{i + 1}</span>
                     Photo
                   </button>
                   {(["x", "y", "width", "height"] as const).map((k) => (
@@ -761,10 +761,10 @@ export function FrameEditor({ save, cancelHref, target, categorySuggestions, ini
                 <li key={p} className="text-bad">✕ {p}</li>
               ))}
               {hidden.map((n) => (
-                <li key={`h${n}`} className="text-warn-700">▲ Photo {n} is mostly covered by the picture: guests won&apos;t see much of it.</li>
+                <li key={`h${n}`} className="text-warn-700">Photo {n} is mostly covered by the picture: guests won&apos;t see much of it.</li>
               ))}
               {check.warnings.map((w) => (
-                <li key={w} className="text-warn-700">▲ {w}</li>
+                <li key={w} className="text-warn-700">{w}</li>
               ))}
             </ul>
           ) : null}

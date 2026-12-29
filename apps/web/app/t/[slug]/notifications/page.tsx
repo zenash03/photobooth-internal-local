@@ -30,7 +30,6 @@ export default async function NotificationsPage({ params, searchParams }: { para
   return (
     <>
       <PageHeader
-        eyebrow="Notifications · kept 90 days"
         title="Notifications"
         description="Photoboxes going offline or coming back; camera, printer, paper and disk problems; failed captures and prints; app errors."
         actions={
@@ -41,14 +40,14 @@ export default async function NotificationsPage({ params, searchParams }: { para
           )
         }
       />
-      <nav aria-label="Filter by severity" className="mb-4 inline-flex border border-ink bg-paper">
+      <nav aria-label="Filter by severity" className="mb-4 inline-flex border border-line-strong bg-paper">
         {FILTERS.map((f) => (
           <Link
             key={f.label}
             href={f.value ? `${base}/notifications?severity=${f.value}` : `${base}/notifications`}
             aria-current={f.value === severity ? "page" : undefined}
             className={cx(
-              "flex items-center gap-2 border-r border-ink px-3.5 py-1.5 text-sm transition-colors last:border-r-0",
+              "flex items-center gap-2 border-r border-line-strong px-3.5 py-1.5 text-sm transition-colors last:border-r-0",
               f.value === severity ? "bg-ink text-paper" : "text-ink hover:bg-cream",
             )}
           >
@@ -61,7 +60,7 @@ export default async function NotificationsPage({ params, searchParams }: { para
         <CardTitle
           action={
             <span className="num text-xs text-muted">
-              {items.length} shown{unread ? ` · ${unread} unread` : ""}
+              {items.length} shown{unread ? `, ${unread} unread` : ""}
             </span>
           }
         >

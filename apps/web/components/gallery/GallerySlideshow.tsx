@@ -70,8 +70,8 @@ export function GallerySlideshow({ photos, startIndex = 0, onClose }: Props) {
         <div className="min-w-0 text-paper">
           <p className="font-display text-lg font-semibold">Slideshow</p>
           <p className="num text-xs text-paper/60">
-            {kindLabel(photo.kind)} · {index + 1}/{photos.length}
-            {paused ? " · Paused" : ""}
+            {kindLabel(photo.kind)}, {index + 1}/{photos.length}
+            {paused ? ", Paused" : ""}
           </p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">

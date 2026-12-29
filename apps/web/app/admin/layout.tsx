@@ -23,9 +23,8 @@ async function AdminShell({ children }: { children: ReactNode }) {
     <AppShell
       viewer={viewer}
       top={
-        <div className="border border-ink bg-ink px-3 py-2.5 text-paper">
-          <p className="label text-paper/60">MemoriAbadi team</p>
-          <p className="mt-0.5 font-display text-sm">Platform admin</p>
+        <div className="rounded-md bg-slate px-3 py-2.5 text-paper">
+          <p className="font-display text-base">Platform admin</p>
         </div>
       }
       nav={

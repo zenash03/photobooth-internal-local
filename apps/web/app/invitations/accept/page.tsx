@@ -19,7 +19,7 @@ export default function AcceptInvitationPage({ searchParams }: PageProps) {
   return (
     <Suspense
       fallback={
-        <AuthShell eyebrow="Sheet 03 · Invitation" title="Join your team" subtitle="Checking your invitation…">
+        <AuthShell title="Join your team" subtitle="Checking your invitation…">
           <p className="text-sm text-muted">Please wait…</p>
         </AuthShell>
       }
@@ -35,7 +35,7 @@ async function AcceptBody({ searchParams }: PageProps) {
   const token = typeof params.token === "string" ? params.token.trim() : "";
   if (!token) {
     return (
-      <AuthShell eyebrow="Sheet 03 · Invitation" title="Invitation not found" subtitle="This link is incomplete.">
+      <AuthShell title="Invitation not found" subtitle="This link is incomplete.">
         <p className="text-sm text-muted">Ask your administrator for a fresh invitation link.</p>
       </AuthShell>
     );
@@ -44,7 +44,7 @@ async function AcceptBody({ searchParams }: PageProps) {
   const peeked = await peekInvitation(token);
   if (!peeked.ok) {
     return (
-      <AuthShell eyebrow="Sheet 03 · Invitation" title="Invitation unavailable" subtitle={peeked.error}>
+      <AuthShell title="Invitation unavailable" subtitle={peeked.error}>
         <p className="text-sm text-muted">Ask your administrator to send a new invitation link.</p>
       </AuthShell>
     );
@@ -57,7 +57,6 @@ async function AcceptBody({ searchParams }: PageProps) {
 
   return (
     <AuthShell
-      eyebrow="Sheet 03 · Invitation"
       title="Join your team"
       subtitle={`Activate access to ${peeked.invitation.organizationName}.`}
     >

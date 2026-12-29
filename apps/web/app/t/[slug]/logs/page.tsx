@@ -13,7 +13,6 @@ export default async function LogsPage({ params, searchParams }: { params: Promi
   return (
     <>
       <PageHeader
-        eyebrow="Logs · times in WIB"
         title="Logs"
         description="Log lines and events sent by your photoboxes. Log lines are kept 14 days; session, capture and print events 400 days, for reports."
       />

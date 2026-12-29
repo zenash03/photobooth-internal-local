@@ -45,7 +45,6 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
   return (
     <>
       <PageHeader
-        eyebrow="Bookings · Events"
         title="Events"
         description="For a wedding, a party or a company event: from start to end, the chosen photoboxes show only the event's frames and its look, then go back to normal on their own."
         actions={<ButtonLink href={`${base}/new`} data-testid="new-event">New event</ButtonLink>}
@@ -69,8 +68,8 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
           {groups.map((g) =>
             g.items.length ? (
               <section key={g.key} className="border border-line bg-paper">
-                <div className="flex items-baseline justify-between gap-3 border-b border-ink px-4 py-2.5 sm:px-5">
-                  <h2 className="flex items-center gap-2 font-sans text-[0.8125rem] font-semibold tracking-[0.02em] text-ink uppercase">
+                <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-2.5 sm:px-5">
+                  <h2 className="flex items-center gap-2 font-sans text-[0.8125rem] font-semibold text-ink uppercase">
                     {g.key === "live" ? <span aria-hidden className="h-2 w-2 rounded-full bg-ok" /> : null}
                     {g.title}
                   </h2>
@@ -82,7 +81,7 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
                   <span>Date</span>
                   <span>Event</span>
                   <span>Frames</span>
-                  <span>Photoboxes · look</span>
+                  <span>Photoboxes, look</span>
                   <span className="text-right">Status</span>
                 </div>
                 <ol className="divide-y divide-line">
@@ -93,7 +92,7 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
                         className={`grid grid-cols-[4rem_minmax(0,1fr)] gap-x-4 gap-y-3 px-4 py-3.5 transition-colors hover:bg-cream sm:px-5 md:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_7rem] md:items-center ${e.status === "ended" ? "text-muted" : ""}`}
                         data-testid="event-card"
                       >
-                        <span className="row-span-2 flex flex-col items-center self-start border border-ink bg-paper text-center md:row-span-1">
+                        <span className="row-span-2 flex flex-col items-center self-start border border-line-strong bg-paper text-center md:row-span-1">
                           <span className="label w-full bg-ink py-0.5 text-[0.625rem] text-paper">{MONTH.format(e.startsAt)}</span>
                           <span className="num py-0.5 text-2xl leading-tight font-medium text-ink">{DAYNUM.format(e.startsAt)}</span>
                           <span className="label w-full border-t border-line py-0.5 text-[0.625rem]">{WEEKDAY.format(e.startsAt)}</span>

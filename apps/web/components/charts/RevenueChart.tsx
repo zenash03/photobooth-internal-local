@@ -60,14 +60,14 @@ export function RevenueChart({ data, unit = "idr", label = "Paid revenue per day
         <p className="text-xs text-muted">
           <span className="label mr-2">Total</span>
           <span className="num text-base text-ink">{unit === "idr" ? fmt(total) : `${fmt(total)} sheets`}</span>
-          <span className="ml-2 font-mono">· {data.length} days</span>
+          <span className="ml-2 num">over {data.length} days</span>
         </p>
         {peakDay ? (
           <p className="flex items-center gap-2 text-xs text-muted">
             <span aria-hidden className="size-2 bg-brand" />
             <span className="label">Highest</span>
             <span className="num text-ink">
-              {fmt(peakDay.amount)} · {dayFmt.format(new Date(`${peakDay.day}T00:00:00Z`))}
+              {fmt(peakDay.amount)}, {dayFmt.format(new Date(`${peakDay.day}T00:00:00Z`))}
             </span>
           </p>
         ) : null}
@@ -110,12 +110,12 @@ export function RevenueChart({ data, unit = "idr", label = "Paid revenue per day
       </svg>
       {hovered && active !== null ? (
         <div
-          className="pointer-events-none absolute top-9 border border-ink bg-paper px-2.5 py-1.5 text-xs"
+          className="pointer-events-none absolute top-9 border border-line-strong bg-paper px-2.5 py-1.5 text-xs"
           style={{ left: `${(x(active) / W) * 100}%`, transform: x(active) > W * 0.7 ? "translateX(calc(-100% - 8px))" : "translateX(8px)" }}
         >
           <p className="num text-sm text-[color:var(--text-primary)]">{unit === "idr" ? fmt(hovered.amount) : `${fmt(hovered.amount)} sheets`}</p>
-          <p className="font-mono text-[0.6875rem] text-[color:var(--text-secondary)]">
-            {hovered.count} {unit === "idr" ? "paid" : "print jobs"} · {longFmt.format(new Date(`${hovered.day}T00:00:00Z`))}
+          <p className="text-xs text-[color:var(--text-secondary)]">
+            {hovered.count} {unit === "idr" ? "paid" : "print jobs"}, {longFmt.format(new Date(`${hovered.day}T00:00:00Z`))}
           </p>
         </div>
       ) : null}

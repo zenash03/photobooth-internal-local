@@ -3,10 +3,10 @@ import type { Severity } from "@memori-abadi/database";
 import { Signal, type SignalTone } from "@/components/photobox";
 import { EmptyState, cx, formatDateTime } from "@/components/ui";
 
-const SEVERITY: Record<Severity, { tone: SignalTone; label: string; bar: string }> = {
-  CRITICAL: { tone: "bad", label: "Critical", bar: "border-l-bad" },
-  WARNING: { tone: "warn", label: "Warning", bar: "border-l-warn" },
-  INFO: { tone: "off", label: "Info", bar: "border-l-line-strong" },
+const SEVERITY: Record<Severity, { tone: SignalTone; label: string }> = {
+  CRITICAL: { tone: "bad", label: "Critical" },
+  WARNING: { tone: "warn", label: "Warning" },
+  INFO: { tone: "off", label: "Info" },
 };
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
@@ -27,7 +27,7 @@ export type NotificationItem = {
 };
 
 /**
- * A log of tickets: severity as the left bar, time in mono. Sits flush under a `CardTitle` inside a `Card`.
+ * A list of notifications: time, severity, what happened. Sits flush under a `CardTitle` inside a `Card`.
  * `base` is the tenant path (/t/slug), for links to the photobox.
  */
 export function NotificationList({ items, base, showPhotobox = true }: { items: NotificationItem[]; base: string; showPhotobox?: boolean }) {
@@ -37,12 +37,9 @@ export function NotificationList({ items, base, showPhotobox = true }: { items: 
       {items.map((n) => (
         <li
           key={n.id}
-          className={cx(
-            "grid gap-x-5 gap-y-1 border-l-[3px] py-3 pr-5 pl-[17px] sm:grid-cols-[11.5rem_6.5rem_1fr]",
-            SEVERITY[n.severity].bar,
-          )}
+          className="grid gap-x-5 gap-y-1 px-5 py-3 sm:grid-cols-[11.5rem_6.5rem_1fr]"
         >
-          <p className="font-mono text-xs leading-5 text-muted">{formatDateTime(n.createdAt)}</p>
+          <p className="num text-xs leading-5 text-muted">{formatDateTime(n.createdAt)}</p>
           <div>
             <SeverityBadge severity={n.severity} />
           </div>
@@ -50,8 +47,8 @@ export function NotificationList({ items, base, showPhotobox = true }: { items: 
             <p className={cx("text-sm leading-5 text-ink", n.unread && "font-semibold")}>
               {n.unread ? <span className="sr-only">Unread: </span> : null}
               {n.unread ? (
-                <span aria-hidden className="mr-2 inline-block bg-brand px-1 align-[1px] font-mono text-[0.625rem] leading-4 font-medium tracking-[0.06em] text-paper">
-                  NEW
+                <span aria-hidden className="mr-2 inline-block rounded-sm bg-brand-600 px-1 align-[1px] text-xs leading-4 font-semibold text-white">
+                  New
                 </span>
               ) : null}
               {n.title}
@@ -59,9 +56,9 @@ export function NotificationList({ items, base, showPhotobox = true }: { items: 
             </p>
             {n.body ? <p className="mt-0.5 text-sm text-muted">{n.body}</p> : null}
             {(n.occurrences > 1 || (showPhotobox && n.photobox)) ? (
-              <p className="mt-1 font-mono text-[0.6875rem] text-muted">
+              <p className="mt-1 text-xs text-muted">
                 {n.occurrences > 1 ? `last ${formatDateTime(n.lastOccurredAt)}` : null}
-                {n.occurrences > 1 && showPhotobox && n.photobox ? " · " : null}
+                {n.occurrences > 1 && showPhotobox && n.photobox ? ", " : null}
                 {showPhotobox && n.photobox ? (
                   <Link href={`${base}/photoboxes/${n.photobox.id}`} className="text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">
                     {n.photobox.name}
