@@ -80,6 +80,9 @@ async function TenantShell({ children, params }: { children: ReactNode; params: 
           <NavLink href={`${base}/licenses`} icon={<Icon name="key" />}>
             Licenses
           </NavLink>
+          <NavLink href={`${base}/download`} icon={<Icon name="download" />}>
+            Download app
+          </NavLink>
           {canManage(ctx.role) ? (
             <NavLink href={`${base}/settings`} icon={<Icon name="settings" />}>
               Settings
