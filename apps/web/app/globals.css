@@ -2,10 +2,29 @@
 
 /*
  * "Paper collage" design system: warm cream paper, burnt orange, slate, cut-out artwork.
- * Playfair Display for headings, Inter for everything people read or click.
+ * Helvetica for everything: bold and tight for headings, regular for reading.
  * The artwork carries the personality; the interface around it stays plain and quick to use.
  * See docs/design-system.md.
  */
+
+/*
+ * Helvetica is a paid font, so its files are never shipped. Macs, iPhones and iPads use the Helvetica Neue they
+ * already have; everyone else gets TeX Gyre Heros, a free equivalent (app/fonts/GUST-texgyreheros.txt).
+ * It is asked for by exact name with local(): a plain font-family "Helvetica Neue" lets some systems pick another font.
+ */
+@font-face {
+  font-family: "Site Helvetica";
+  font-weight: 400;
+  font-display: swap;
+  src: local("Helvetica Neue"), local("HelveticaNeue"), url("./fonts/texgyreheros-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Site Helvetica";
+  font-weight: 700;
+  font-display: swap;
+  src: local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), url("./fonts/texgyreheros-latin-700-normal.woff2") format("woff2");
+}
+
 @theme {
   --color-paper: #fffcf8; /* cards, inputs, prints */
   --color-cream: #f7f3ef; /* page */
@@ -30,8 +49,8 @@
   --color-bad: #a12b1a;
   --color-bad-50: #f7e2dd;
 
-  --font-sans: var(--font-inter), "Segoe UI", system-ui, sans-serif;
-  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-sans: "Site Helvetica", Arial, sans-serif;
+  --font-display: var(--font-sans);
   --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   /* 5px on buttons and fields, 2px on pictures and prints. */
@@ -62,8 +81,8 @@
   h3,
   .font-display {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     font-variant-numeric: lining-nums;
   }
 }

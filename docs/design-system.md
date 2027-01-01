@@ -22,9 +22,13 @@ About 75% cream, 15% dark, 10% orange. One main (orange) button per form.
 
 ## Type
 
-- **Playfair Display** (`font-display`, automatic on `h1`-`h3`): headings and big numbers. Italic for softer moments.
-  Extra bold **only** in the home page headline. Sentence case everywhere.
-- **Inter** (default): everything people read or click. `num` lines numbers up in columns.
+- **Helvetica** for everything. Macs, iPhones and iPads use their own Helvetica Neue; other devices get TeX Gyre Heros,
+  a free equivalent in `app/fonts` (Helvetica itself is a paid font, so don't add its files to the repo).
+- Headings and big numbers (`font-display`, automatic on `h1`-`h3`) are bold and tightly spaced; the bigger, the tighter.
+  Regular for reading. Only two weights exist: regular (`font-medium` too) and bold (`font-semibold` too).
+  No italics. Sentence case everywhere.
+- `num` lines numbers up in columns.
+- Booth screens and frame designs keep their own fonts, because owners choose those.
 - **IBM Plex Mono** (`font-mono`): only what people copy or compare character by character (license keys, voucher codes, log details).
 
 ## Shapes and artwork

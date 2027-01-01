@@ -52,7 +52,7 @@ export function FrameRack() {
     <>
       <div className="mx-auto w-full max-w-[1280px] px-5 lg:px-12">
         <div className="grid gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
-          <h2 className="max-w-[15ch] text-[clamp(2.25rem,5vw,4rem)] leading-[1.02] tracking-[-0.02em]">{b.own ? t.titleOwn : t.title}</h2>
+          <h2 className="max-w-[19ch] text-[clamp(2.25rem,5vw,4rem)] leading-[0.98] tracking-[-0.045em]">{b.own ? t.titleOwn : t.title}</h2>
           <p className="max-w-[50ch] text-[1.0625rem] leading-relaxed text-muted">{b.own ? t.bodyOwn : t.body}</p>
         </div>
         <div className="mt-7 flex flex-wrap gap-x-5 gap-y-1">

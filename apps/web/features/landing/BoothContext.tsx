@@ -51,7 +51,7 @@ export function useBooth(): Booth {
 export function BoothProvider({ T, children }: { T: LandingText; children: ReactNode }) {
   const [shot, setShot] = useState<{ photos: readonly string[]; own: boolean }>({ photos: GUEST_PHOTOS, own: false });
   const [frameId, setFrameId] = useState("classic");
-  const [look, setLookId] = useState<string>("midnight");
+  const [look, setLookId] = useState<string>("candy");
   const [name, setName] = useState(T.owner.defaultName);
   const [on, setOnState] = useState(true);
   const [log, setLog] = useState<LogEntry[]>([]);

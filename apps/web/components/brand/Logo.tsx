@@ -5,7 +5,7 @@ export function Wordmark({ href = "/", className, invert }: { href?: string; cla
   return (
     <Link
       href={href}
-      className={cx("inline-block font-display text-2xl leading-none font-semibold tracking-[-0.01em]", invert ? "text-paper" : "text-ink", className)}
+      className={cx("inline-block font-display text-2xl leading-none font-bold tracking-[-0.04em]", invert ? "text-paper" : "text-ink", className)}
       aria-label="MemoriAbadi Cloud home"
     >
       MemoriAbadi

@@ -50,7 +50,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
         <BoothProvider key={lang} T={T}>
           <section className={cx(WRAP, "relative grid gap-x-10 gap-y-7 pt-4 pb-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:pt-6 lg:pb-32")}>
             <div className="relative z-[1] lg:self-center">
-              <h1 className="max-w-[9ch] text-[clamp(3rem,5.5vw,4.9rem)] leading-[0.96] font-extrabold tracking-[-0.035em]">{T.hero.title}</h1>
+              <h1 className="max-w-[10.5ch] text-[clamp(3.1rem,5.7vw,5.1rem)] leading-[0.92] font-bold tracking-[-0.05em]">{T.hero.title}</h1>
               <p className="mt-6 max-w-[40ch] text-[1.0625rem] leading-relaxed">{T.hero.body}</p>
               <p className="mt-4 hidden max-w-[40ch] leading-relaxed text-muted lg:block">{T.hero.who}</p>
             </div>
@@ -77,7 +77,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
         <Saturday t={T.saturday} />
 
         <section id="faq" className={cx(WRAP, "scroll-mt-6 pb-24 lg:pl-[22%]")}>
-          <h2 className="text-[clamp(2rem,3.4vw,2.875rem)] leading-[1.05] tracking-[-0.02em]">{T.faq.title}</h2>
+          <h2 className="text-[clamp(2rem,3.4vw,2.875rem)] leading-[1.02] tracking-[-0.04em]">{T.faq.title}</h2>
           <div className="mt-6">
             {T.faq.items.map((f) => (
               <details key={f.q} className="group border-b border-line-strong/60 [&_summary::-webkit-details-marker]:hidden">
@@ -126,13 +126,13 @@ function Saturday({ t }: { t: LandingText["saturday"] }) {
   const mood = ["on", "low", "off"] as const;
   return (
     <section className={cx(WRAP, "pt-6 pb-24")}>
-      <h2 className="max-w-[16ch] text-[clamp(2.25rem,5vw,4rem)] leading-[1.02] tracking-[-0.02em]">{t.title}</h2>
+      <h2 className="max-w-[20ch] text-[clamp(2.25rem,5vw,4rem)] leading-[0.98] tracking-[-0.045em]">{t.title}</h2>
       <p className="mt-4 max-w-[60ch] text-[1.0625rem] leading-relaxed text-muted">{t.body}</p>
       <ol className="mt-10 grid gap-x-10 gap-y-10 md:grid-cols-6">
         {t.items.map((it, i) => (
           <li key={it.time} className={cx(i < 3 ? "md:col-span-2" : "md:col-span-3", i === 1 && "md:mt-14", i === 2 && "md:mt-5", i === 4 && "md:mt-10")}>
             {mood[i] ? <BoothArt mood={mood[i]} className="mb-4 h-auto w-44 md:w-[82%]" /> : null}
-            <time className="num font-display text-[2.25rem] leading-none font-semibold text-brand">{it.time}</time>
+            <time className="num font-display text-[2.25rem] leading-none font-bold tracking-[-0.04em] text-brand">{it.time}</time>
             <p className="mt-2 max-w-[42ch] text-[1.0625rem] leading-relaxed">{it.text}</p>
           </li>
         ))}

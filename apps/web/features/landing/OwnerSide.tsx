@@ -14,7 +14,7 @@ export function OwnerSide() {
   return (
     <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
       <div className="min-w-0">
-        <h2 className="max-w-[14ch] text-[clamp(2.375rem,5vw,4.25rem)] leading-[1.02] tracking-[-0.02em]">{t.title}</h2>
+        <h2 className="max-w-[17ch] text-[clamp(2.375rem,5vw,4.25rem)] leading-[0.98] tracking-[-0.045em]">{t.title}</h2>
         <p className="mt-5 max-w-[48ch] text-[1.0625rem] leading-relaxed">{t.body}</p>
 
         <fieldset className="mt-9">

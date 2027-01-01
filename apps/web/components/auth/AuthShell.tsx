@@ -12,7 +12,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         </div>
         <div className="flex flex-1 items-start py-8 sm:py-12 lg:items-center lg:pt-0 lg:pb-[88px]">
           <div className="w-full max-w-[26rem]">
-            <h1 className="text-[2.5rem] leading-[1.05] tracking-[-0.02em] text-ink sm:text-[3.25rem]">{title}</h1>
+            <h1 className="text-[2.5rem] leading-[1.03] tracking-[-0.04em] text-ink sm:text-[3.25rem]">{title}</h1>
             {subtitle ? <p className="mt-4 leading-relaxed text-muted">{subtitle}</p> : null}
             <div className="mt-8">{children}</div>
           </div>

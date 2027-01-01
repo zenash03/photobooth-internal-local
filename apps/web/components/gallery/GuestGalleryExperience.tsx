@@ -81,7 +81,7 @@ export function GuestGalleryExperience({ gallery }: { gallery: GalleryView }) {
       <header className="relative animate-[galleryRise_420ms_ease-out]">
         <div className="grid gap-6 py-2 sm:py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div className="min-w-0">
-            <h1 className="max-w-[12ch] text-[2.75rem] leading-[1] tracking-[-0.02em] text-ink sm:text-[4rem]">Your photos from the booth</h1>
+            <h1 className="max-w-[12ch] text-[2.75rem] leading-[0.98] tracking-[-0.045em] text-ink sm:text-[4rem]">Your photos from the booth</h1>
             <p className="mt-3 num text-[0.9375rem] text-muted">
               {totalLabel}
               {sessionDate ? `, ${sessionDate}` : ""}

@@ -52,8 +52,8 @@ export default async function TenantDashboard({ params }: { params: Promise<{ sl
 
   return (
     <>
-      <p className="font-display text-xl font-medium text-muted italic">{dayFmt.format(now)}</p>
-      <h1 className="mt-2 max-w-[24ch] text-[2.125rem] leading-[1.12] font-medium tracking-[-0.02em] text-ink sm:text-[2.875rem]">
+      <p className="text-lg text-muted">{dayFmt.format(now)}</p>
+      <h1 className="mt-2 max-w-[24ch] text-[2.125rem] leading-[1.1] tracking-[-0.035em] text-ink sm:text-[2.875rem]">
         {paidToday.paidCount === 0 ? (
           "No paid sessions yet today."
         ) : (
