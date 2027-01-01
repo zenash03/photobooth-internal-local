@@ -6,15 +6,18 @@ import { iconDataUrl } from "./icons";
 
 /**
  * A small, faithful picture of a design (template cards, without the canvas): the same fonts,
- * colours, icons and pictures; picture adjustments are left out. Grey boxes stand for the photos.
+ * colours, icons and pictures; picture adjustments are left out. Grey boxes stand for the photos,
+ * unless `photos` has pictures to put in them (repeated when there are fewer than boxes).
  */
 export const DesignPreview = memo(function DesignPreview({
   doc,
   assetUrls,
+  photos,
   className = "h-40",
 }: {
   doc: DesignDoc;
   assetUrls: Record<string, string>;
+  photos?: readonly string[];
   className?: string;
 }) {
   const { width, height } = sheetSize(doc.format);
@@ -28,9 +31,13 @@ export const DesignPreview = memo(function DesignPreview({
       {under.map((e) => (
         <Element key={e.id} el={e} assetUrls={assetUrls} />
       ))}
-      {sheetSlots(doc.format, doc.slots).map((s, i) => (
-        <rect key={i} x={s.x} y={s.y} width={s.width} height={s.height} fill="#cfc6bc" />
-      ))}
+      {sheetSlots(doc.format, doc.slots).map((s, i) =>
+        photos?.length ? (
+          <image key={i} href={photos[i % photos.length]!} x={s.x} y={s.y} width={s.width} height={s.height} preserveAspectRatio="xMidYMid slice" />
+        ) : (
+          <rect key={i} x={s.x} y={s.y} width={s.width} height={s.height} fill="#cfc6bc" />
+        ),
+      )}
       {over.map((e) => (
         <Element key={e.id} el={e} assetUrls={assetUrls} />
       ))}

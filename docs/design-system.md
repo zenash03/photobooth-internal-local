@@ -1,7 +1,7 @@
 # MemoriAbadi Cloud: "paper collage" design system
 
 Based on the BloomFrame sheet: retro editorial, warm paper, burnt orange, big serif headlines, surreal cut-outs.
-The collage is the loud part (home page hero, sign-in). Everything around it stays plain and quick to use.
+The collage is the loud part (the working photobooth on the home page, sign-in). Everything around it stays plain and quick to use.
 
 ## Colours (Tailwind tokens in `apps/web/app/globals.css`)
 
@@ -23,7 +23,7 @@ About 75% cream, 15% dark, 10% orange. One main (orange) button per form.
 ## Type
 
 - **Playfair Display** (`font-display`, automatic on `h1`-`h3`): headings and big numbers. Italic for softer moments.
-  Extra bold capitals **only** in the home page hero.
+  Extra bold **only** in the home page headline. Sentence case everywhere.
 - **Inter** (default): everything people read or click. `num` lines numbers up in columns.
 - **IBM Plex Mono** (`font-mono`): only what people copy or compare character by character (license keys, voucher codes, log details).
 
@@ -49,3 +49,16 @@ About 75% cream, 15% dark, 10% orange. One main (orange) button per form.
 
 `PageHeader`, `Card`, `CardTitle`, `Badge`, `Button`, `ButtonLink`, `buttonClass`, `inputClass`, `Field`,
 `FormError`, `FormSuccess`, `EmptyState`, `Table`, `Td`, `Stat`. Use these before writing new markup.
+
+## The home page booth
+
+The home page is a working photobooth (`apps/web/features/landing`). `BoothContext` holds one pretend booth for the
+whole page: the guest uses it in `Booth`, `OwnerSide` lists what happened and changes it, `FrameRack` shows the same
+photos in every strip template.
+
+- Photos stay in the visitor's browser. Nothing on this page may upload them; the page says so.
+- Camera access needs `https` (or `localhost`). Without a camera, visitors pick photos or use the stand-in guests.
+- **Real photos:** replace `public/booth/guest-1.webp`, `guest-2.webp` and `guest-3.webp` (about 820x750, face in the
+  middle). They appear in the booth and in every frame. Only use pictures of people who agreed to it.
+- The rupiah amounts on the owner's list are pretend, and the page says so. "A Saturday with three booths" is an example, and says so.
+- All words are in `content.ts`, English and Indonesian.

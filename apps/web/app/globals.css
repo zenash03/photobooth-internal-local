@@ -133,7 +133,7 @@
   }
 }
 
-/* Home page hero: the cut-outs settle into place once, on load. */
+/* Sign-in artwork: the cut-out settles into place once, on load. */
 @keyframes collageIn {
   from {
     opacity: 0;
@@ -143,5 +143,114 @@
 @media (prefers-reduced-motion: no-preference) {
   .collage-in {
     animation: collageIn 400ms ease-out both;
+  }
+}
+
+/* ---- Home page: the photobooth ---- */
+.booth-cabinet {
+  background: linear-gradient(90deg, #a83d26, #c94f32 7%, #c94f32 93%, #a83d26);
+  border: 2px solid var(--color-ink);
+  border-bottom-width: 12px;
+}
+.booth-sign {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border: 2px solid var(--color-ink);
+}
+.booth-sign-off {
+  background: #8d8a82;
+}
+.booth-lamp {
+  background: #efe2bd;
+  border: 2px solid var(--color-ink);
+}
+.booth-lens {
+  background: #171a18;
+  border: 2px solid var(--color-ink);
+}
+.booth-lens::after {
+  content: "";
+  width: 42%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 4px solid #55636a;
+  background: #0c0e0d;
+}
+.booth-chute {
+  background: #171a18;
+  border: 2px solid var(--color-ink);
+}
+.booth-chute::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 8px;
+  background: #000;
+  z-index: 1;
+}
+.booth-flash {
+  opacity: 0;
+}
+
+/* Strips on the drying line lean a little and swing when touched. */
+.hang {
+  transform: rotate(var(--r));
+  transform-origin: 50% 0;
+}
+
+@keyframes boothPrint {
+  from {
+    transform: translateY(-104%);
+  }
+}
+@keyframes boothFlash {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes boothLamp {
+  from {
+    background: #fff;
+    outline: 10px solid rgb(255 255 255 / 0.75);
+  }
+}
+@keyframes boothCount {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+@keyframes hangSwing {
+  25% {
+    transform: rotate(calc(var(--r) + 4deg));
+  }
+  60% {
+    transform: rotate(calc(var(--r) - 2.5deg));
+  }
+}
+@keyframes logIn {
+  from {
+    background: var(--color-tape);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .booth-print {
+    animation: boothPrint 2.5s steps(26) both;
+  }
+  .booth-flash {
+    animation: boothFlash 500ms ease-out both;
+  }
+  .booth-lamp-fire {
+    animation: boothLamp 500ms ease-out;
+  }
+  .booth-count {
+    animation: boothCount 220ms ease-out both;
+  }
+  .hang:hover,
+  .hang:focus-visible {
+    animation: hangSwing 700ms ease-in-out;
+  }
+  .log-in {
+    animation: logIn 1.2s ease-out;
   }
 }

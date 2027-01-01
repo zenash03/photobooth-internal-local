@@ -7,19 +7,33 @@ export type Lang = "en" | "id";
 
 export const LANG_PATH: Record<Lang, string> = { en: "/", id: "/id" };
 
+/** What happens in the booth, in the order the owner's list shows it. {n} is a photo number, {look} a look name. */
+export type BoothEvent = "start" | "photo" | "paid" | "print" | "saved" | "look" | "off" | "on";
+
 export type LandingText = {
   meta: { title: string; description: string };
-  nav: { look: string; work: string; guests: string; faq: string; signIn: string; language: string };
-  /** The headline is set as four lines around the collage; lines 2 and 4 are orange. Keep line 2 short: it touches the figure. */
-  hero: { lines: [string, string, string, string]; body: string; cta: string; figureAlt: string; postcardAlt: string };
-  look: { title: string; body: string; pickLook: string; yourName: string; yourWords: string; defaultName: string; defaultWords: string };
-  work: { title: string; items: Array<{ title: string; body: string }> };
-  frames: { title: string; body: string; all: string; categories: Record<string, string> };
-  guests: { title: string; steps: [string, string, string, string, string] };
+  nav: { booth: string; owner: string; frames: string; faq: string; signIn: string; language: string };
+  hero: { title: string; body: string; who: string };
+  play: {
+    camera: string; pick: string; models: string; privacy: string;
+    asking: string; photoOf: string; getReady: string; cancel: string;
+    printing: string; done: string; changeFrame: string; save: string; saving: string; again: string;
+    chute: string; stripAlt: string; offTitle: string; offBody: string; switchOn: string;
+    noCamera: string; blocked: string; badPhoto: string; saveFailed: string;
+  };
+  owner: {
+    title: string; body: string; panel: string; nothing: string; goPress: string;
+    /** {amount}, {n} */
+    oneSession: string; sessions: string; running: string; isOff: string; example: string;
+    events: Record<BoothEvent, string>; list: string;
+    controls: string; look: string; name: string; defaultName: string; turnOff: string; turnOn: string; offHint: string;
+  };
+  frames: { title: string; titleOwn: string; body: string; bodyOwn: string; all: string; categories: Record<string, string>; close: string; use: string; open: string };
+  saturday: { title: string; body: string; items: Array<{ time: string; text: string }> };
   faq: { title: string; items: Array<{ q: string; a: string }> };
   cta: { title: string; body: string; button: string };
   footer: string;
-  /** Words on the booth screen in the demo (the booth's own text when empty). */
+  /** Words on the booth screen (the booth's own text when empty). */
   booth: Partial<Record<"brandName" | "attractTitle" | "attractSubtitle" | "attractCta" | "frameTitle" | "smile" | "printing" | "thankYou" | "thankYouSubtitle" | "backToHome", string>>;
   brandFallback: string;
 };
@@ -27,39 +41,53 @@ export type LandingText = {
 export const LANDING_TEXT: Record<Lang, LandingText> = {
   en: {
     meta: {
-      title: "MemoriAbadi Cloud: every photobox in view from one screen",
-      description: "See your booths, alerts and QRIS payments, and design the frames and screens your guests see.",
+      title: "MemoriAbadi Cloud: try the photobooth, then run one",
+      description: "Take three photos on this page and keep the strip. Then see what the booth’s owner sees: payments, prints and problems, from anywhere.",
     },
-    nav: { look: "Booth look", work: "What you can do", guests: "For guests", faq: "Questions", signIn: "Sign in", language: "Language" },
+    nav: { booth: "The booth", owner: "Owner’s side", frames: "Frames", faq: "Questions", signIn: "Sign in", language: "Language" },
     hero: {
-      lines: ["Every booth", "in view", "from one", "screen"],
-      body: "See which booth is out of paper, which print failed and what QRIS brought in today, for every photobox you run.",
-      cta: "Sign in",
-      figureAlt: "Paper collage: a figure in a cream jacket with a photobox for a head, holding a bouquet of flowers and printed photo strips. The screen says Strike a pose.",
-      postcardAlt: "A printed postcard of three laughing friends, captioned Greetings from the booth",
+      title: "This page is\u00a0a photobooth.",
+      body: "Press the button. Three photos, one strip, yours to keep. Then scroll down to see what the booth’s owner just saw.",
+      who: "MemoriAbadi is what photobox owners use to run their booths.",
     },
-    look: {
-      title: "Your booth, dressed in your colours",
-      body: "Choose colours, fonts, a logo and the words on screen. The booth changes the next time it is waiting for a guest.",
-      pickLook: "Try a look",
-      yourName: "Name on screen",
-      yourWords: "Words on screen",
-      defaultName: "Rina & Budi",
-      defaultWords: "Strike a pose",
+    play: {
+      camera: "Start with my camera", pick: "Pick photos", models: "No camera? Use ours", privacy: "Your photos stay in this browser. They are never sent to us.",
+      asking: "Waiting for the camera. Your browser may ask you first.", photoOf: "Photo {n} of 3", getReady: "Get ready", cancel: "Stop",
+      printing: "Printing. Don’t pull it yet.", done: "Take it, it’s yours.", changeFrame: "Try another frame", save: "Save the strip", saving: "Saving…", again: "Go again",
+      chute: "Your strip drops here", stripAlt: "Your photo strip in the frame {frame}", offTitle: "This booth is switched off", offBody: "You did that, further down the page.", switchOn: "Switch it back on",
+      noCamera: "We can’t find a camera here. Pick photos instead, or use ours.",
+      blocked: "The browser blocked the camera. Allow it next to the web address, or pick photos instead.",
+      badPhoto: "That file wouldn’t open. Try a JPG or PNG.", saveFailed: "The strip couldn’t be saved. Try again, or take a screenshot.",
     },
-    work: {
-      title: "Run the booth without standing next to it",
+    owner: {
+      title: "You were the guest. This is the owner.",
+      body: "They can be at home while this happens. Everything you did up there is already on their list, and they can change your booth from here. Try it.",
+      panel: "Today", nothing: "Nobody has used the booth yet.", goPress: "Go press the button",
+      oneSession: "{amount} from one session.", sessions: "{amount} from {n} sessions.", running: "The booth is running.", isOff: "The booth is off.", example: "Pretend money, at Rp 35.000 a strip.",
+      events: { start: "A guest pressed start", photo: "Photo {n} taken", paid: "QRIS payment received, Rp 35.000", print: "Strip printed", saved: "Guest saved a soft copy", look: "Booth look changed to {look}", off: "Booth switched off", on: "Booth switched on" },
+      list: "What happened in the booth",
+      controls: "Change the booth", look: "Look", name: "Name on the booth", defaultName: "Rina & Budi", turnOff: "Switch the booth off", turnOn: "Switch the booth on",
+      offHint: "A real booth stops taking new guests within about a minute. Someone who already paid can still finish.",
+    },
+    frames: {
+      title: "More than 30 frames, ready to print", titleOwn: "That’s you, in every strip we have",
+      body: "Use the booth first and your own face shows up in all of them. Owners change the words and colours, or draw their own.",
+      bodyOwn: "Pick one you like better and save it too. Owners change the words and colours, or draw their own.",
+      all: "All", categories: {}, close: "Close", use: "Put it in the booth", open: "See {frame} bigger",
+    },
+    saturday: {
+      title: "A Saturday with three booths",
+      body: "An example of a normal busy day, and what you would get from us.",
       items: [
-        { title: "Know what broke", body: "A failed print, a camera that stopped answering, paper running low. A booth that goes silent is marked offline after three minutes." },
-        { title: "Draw the frames", body: "Start from a template, add your own pictures, and let the Christmas frame appear and disappear on its own dates." },
-        { title: "Set up an event", body: "For one wedding, one booth shows only that couple’s frames and colours. When it ends, everything goes back." },
-        { title: "Count the money", body: "Every QRIS payment by booth and by day, with a file your accountant can open." },
+        { time: "10:00", text: "The wedding starts. The hall booth switches to Rina and Budi’s frames and colours on its own." },
+        { time: "13:20", text: "The mall booth has 20 prints left. You get a note before the paper runs out, not after." },
+        { time: "16:45", text: "The campus booth goes quiet. Three minutes later it says offline on your screen, so you call the crew." },
+        { time: "18:10", text: "A print fails. You see which booth, which guest session, and what the printer said." },
+        { time: "22:00", text: "The wedding ends and the hall booth goes back to normal. You download the day’s payments for your accountant." },
       ],
     },
-    frames: { title: "Frames for the day it is", body: "More than 30 templates to change and print. Pick an occasion.", all: "All", categories: {} },
-    guests: { title: "Meanwhile, at the booth", steps: ["Pick a frame", "Pay with QRIS", "Pose", "Take the print", "Get the soft copy"] },
     faq: {
-      title: "Questions partners ask",
+      title: "Things owners ask us",
       items: [
         {
           q: "How do I start?",
@@ -88,48 +116,47 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         },
       ],
     },
-    cta: { title: "Your booths are waiting", body: "New partners get their account from the MemoriAbadi team.", button: "Sign in" },
-    footer: "The back office for the Photobox app",
+    cta: { title: "Already have an account?", body: "New owners get theirs from the MemoriAbadi team.", button: "Sign in" },
+    footer: "For people who own photoboxes",
     booth: {},
     brandFallback: "Your Studio",
   },
 
   id: {
     meta: {
-      title: "MemoriAbadi Cloud: semua photobox tampak dari satu layar",
-      description: "Lihat booth, notifikasi, dan pembayaran QRIS, lalu desain frame dan layar yang dilihat tamu Anda.",
+      title: "MemoriAbadi Cloud: coba photobooth-nya, lalu kelola punya sendiri",
+      description: "Ambil tiga foto di halaman ini dan simpan stripnya. Lalu lihat apa yang dilihat pemilik booth: pembayaran, cetakan, dan masalah, dari mana saja.",
     },
-    nav: { look: "Tampilan booth", work: "Yang bisa dilakukan", guests: "Untuk tamu", faq: "Pertanyaan", signIn: "Masuk", language: "Bahasa" },
+    nav: { booth: "Booth", owner: "Sisi pemilik", frames: "Frame", faq: "Pertanyaan", signIn: "Masuk", language: "Bahasa" },
     hero: {
-      lines: ["Semua booth", "tampak", "dari satu", "layar"],
-      body: "Lihat booth mana yang kehabisan kertas, cetakan mana yang gagal, dan berapa QRIS hari ini, untuk semua photobox Anda.",
-      cta: "Masuk",
-      figureAlt: "Kolase kertas: sosok berjaket krem dengan kepala photobox, memegang buket bunga dan strip foto. Layarnya bertuliskan Strike a pose.",
-      postcardAlt: "Kartu pos bergambar tiga teman yang tertawa, bertuliskan Greetings from the booth",
+      title: "Halaman ini photobooth.",
+      body: "Pencet tombolnya. Tiga foto, satu strip, boleh dibawa pulang. Habis itu scroll ke bawah dan lihat apa yang barusan dilihat pemilik booth.",
+      who: "MemoriAbadi dipakai pemilik photobox untuk mengelola booth mereka.",
     },
-    look: {
-      title: "Booth Anda, dengan warna Anda",
-      body: "Pilih warna, font, logo, dan tulisan di layar. Booth berganti tampilan saat sedang menunggu tamu berikutnya.",
-      pickLook: "Coba tampilan",
-      yourName: "Nama di layar",
-      yourWords: "Tulisan di layar",
-      defaultName: "Rina & Budi",
-      defaultWords: "Ayo bergaya",
+    play: {
+      camera: "Mulai pakai kamera saya", pick: "Pilih foto", models: "Tidak ada kamera? Pakai foto kami", privacy: "Foto tetap di browser ini. Tidak pernah dikirim ke kami.",
+      asking: "Menunggu kamera. Browser mungkin minta izin dulu.", photoOf: "Foto {n} dari 3", getReady: "Siap-siap", cancel: "Berhenti",
+      printing: "Lagi dicetak. Jangan ditarik dulu.", done: "Ambil, ini punya kamu.", changeFrame: "Coba frame lain", save: "Simpan strip", saving: "Menyimpan…", again: "Foto lagi",
+      chute: "Strip kamu keluar di sini", stripAlt: "Strip foto kamu dengan frame {frame}", offTitle: "Booth ini sedang dimatikan", offBody: "Kamu yang mematikannya, di bagian bawah.", switchOn: "Nyalakan lagi",
+      noCamera: "Kameranya tidak ketemu. Pilih foto saja, atau pakai foto kami.",
+      blocked: "Browser memblokir kamera. Izinkan di sebelah alamat web, atau pilih foto saja.",
+      badPhoto: "File itu tidak bisa dibuka. Coba JPG atau PNG.", saveFailed: "Strip gagal disimpan. Coba lagi, atau screenshot saja.",
     },
-    work: {
-      title: "Jalankan booth tanpa berdiri di sampingnya",
-      items: [
-        { title: "Tahu apa yang rusak", body: "Cetakan gagal, kamera tidak merespons, kertas hampir habis. Booth yang diam ditandai offline setelah tiga menit." },
-        { title: "Buat framenya", body: "Mulai dari template, tambahkan gambar sendiri, dan biarkan frame Natal muncul dan hilang sesuai tanggalnya." },
-        { title: "Siapkan acara", body: "Untuk satu pernikahan, satu booth hanya menampilkan frame dan warna pasangan itu. Setelah selesai, semuanya kembali." },
-        { title: "Hitung uangnya", body: "Setiap pembayaran QRIS per booth dan per hari, lengkap dengan file untuk akuntan Anda." },
-      ],
+    owner: {
+      title: "Tadi kamu tamunya. Ini pemiliknya.",
+      body: "Pemiliknya bisa saja sedang di rumah. Semua yang kamu lakukan di atas sudah masuk ke daftarnya, dan booth-nya bisa diubah dari sini. Coba saja.",
+      panel: "Hari ini", nothing: "Belum ada yang pakai booth-nya.", goPress: "Pencet tombolnya dulu",
+      oneSession: "{amount} dari satu sesi.", sessions: "{amount} dari {n} sesi.", running: "Booth sedang jalan.", isOff: "Booth sedang mati.", example: "Uang pura-pura, Rp 35.000 per strip.",
+      events: { start: "Tamu menekan tombol mulai", photo: "Foto {n} diambil", paid: "Pembayaran QRIS masuk, Rp 35.000", print: "Strip dicetak", saved: "Tamu menyimpan soft copy", look: "Tampilan booth diganti ke {look}", off: "Booth dimatikan", on: "Booth dinyalakan" },
+      list: "Yang terjadi di booth",
+      controls: "Ubah booth-nya", look: "Tampilan", name: "Nama di booth", defaultName: "Rina & Budi", turnOff: "Matikan booth", turnOn: "Nyalakan booth",
+      offHint: "Booth asli berhenti menerima tamu baru dalam sekitar satu menit. Yang sudah bayar tetap bisa menyelesaikan sesinya.",
     },
     frames: {
-      title: "Frame untuk setiap momen",
-      body: "Lebih dari 30 template yang tinggal diubah lalu dicetak. Pilih acaranya.",
-      all: "Semua",
-      categories: {
+      title: "Lebih dari 30 frame, tinggal cetak", titleOwn: "Itu kamu, di semua strip kami",
+      body: "Pakai booth-nya dulu, nanti wajah kamu muncul di semuanya. Pemilik booth bisa ganti tulisan dan warnanya, atau gambar sendiri.",
+      bodyOwn: "Pilih yang lebih kamu suka dan simpan juga. Pemilik booth bisa ganti tulisan dan warnanya, atau gambar sendiri.",
+      all: "Semua", categories: {
         basic: "Dasar",
         wedding: "Pernikahan",
         birthday: "Ulang tahun",
@@ -145,11 +172,21 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         independence: "17 Agustus",
         baby: "Bayi",
         school: "Sekolah & reuni",
-      },
+      }, close: "Tutup", use: "Pasang di booth", open: "Lihat {frame} lebih besar",
     },
-    guests: { title: "Sementara itu, di booth", steps: ["Pilih frame", "Bayar pakai QRIS", "Bergaya", "Ambil cetakan", "Terima soft copy"] },
+    saturday: {
+      title: "Hari Sabtu dengan tiga booth",
+      body: "Contoh hari ramai biasa, dan apa yang Anda terima dari kami.",
+      items: [
+        { time: "10.00", text: "Acara nikahan mulai. Booth di gedung otomatis ganti ke frame dan warna Rina dan Budi." },
+        { time: "13.20", text: "Kertas booth mal tinggal 20 cetakan. Anda dikabari sebelum habis, bukan sesudahnya." },
+        { time: "16.45", text: "Booth kampus mendadak diam. Tiga menit kemudian statusnya offline di layar Anda, jadi Anda telepon kru." },
+        { time: "18.10", text: "Ada cetakan gagal. Kelihatan booth mana, sesi tamu yang mana, dan apa kata printernya." },
+        { time: "22.00", text: "Nikahan selesai, booth gedung kembali seperti biasa. Anda unduh pembayaran hari itu untuk akuntan." },
+      ],
+    },
     faq: {
-      title: "Yang sering ditanyakan partner",
+      title: "Yang sering ditanya pemilik booth",
       items: [
         {
           q: "Bagaimana cara mulainya?",
@@ -181,8 +218,8 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         },
       ],
     },
-    cta: { title: "Booth Anda sudah menunggu", body: "Partner baru mendapat akun dari tim MemoriAbadi.", button: "Masuk" },
-    footer: "Dapur untuk aplikasi Photobox",
+    cta: { title: "Sudah punya akun?", body: "Pemilik baru mendapat akun dari tim MemoriAbadi.", button: "Masuk" },
+    footer: "Untuk orang yang punya photobox",
     booth: {
       attractTitle: "Ayo bergaya!",
       attractSubtitle: "Sentuh layar untuk mulai",

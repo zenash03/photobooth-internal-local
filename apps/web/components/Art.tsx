@@ -9,12 +9,6 @@ const ART = {
   "booth-low": [540, 640],
   "booth-off": [540, 640],
   sprig: [400, 400],
-  postcard: [660, 480],
-  step1: [480, 400],
-  step2: [480, 400],
-  step3: [480, 400],
-  step4: [480, 400],
-  step5: [480, 400],
   "edge-top": [1440, 60],
   "edge-bottom": [1440, 60],
 } as const satisfies Record<string, readonly [number, number]>;

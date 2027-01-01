@@ -1,30 +1,35 @@
 import { Art, BoothArt, TornEdge } from "@/components/Art";
 import { Wordmark } from "@/components/brand/Logo";
-import { ButtonLink, buttonClass, cx } from "@/components/ui";
-import { FrameShowcase, LookDemo } from "./LandingDemos";
-import { LANDING_TEXT, LANG_PATH, type Lang, type LandingText } from "./content";
+import { cx } from "@/components/ui";
+import { BoothFontFaces } from "@/features/booth-look/BoothPreview";
+import { Booth } from "./Booth";
+import { BoothProvider } from "./BoothContext";
+import { FrameRack } from "./FrameRack";
+import { OwnerSide } from "./OwnerSide";
 import { SetPageLang } from "./SetPageLang";
+import { LANDING_TEXT, LANG_PATH, type Lang, type LandingText } from "./content";
 
 /*
- * Public home page: a paper collage. The hero is the one loud thing; below it everything is quiet.
- * The artwork is original (public/art) and shows no real people or customer data.
+ * Public home page. The page is a working photobooth: the visitor is the guest at the top, then sees the
+ * same session from the owner's side, then finds their photos in every frame. One pretend booth
+ * (BoothContext) connects the three. Photos never leave the browser.
  */
 
 const WRAP = "mx-auto w-full max-w-[1280px] px-5 lg:px-12";
-const STEP_ART = ["step1", "step2", "step3", "step4", "step5"] as const;
 
 export function LandingPage({ lang }: { lang: Lang }) {
   const T = LANDING_TEXT[lang];
   const NAV = [
-    { href: "#look", label: T.nav.look },
-    { href: "#work", label: T.nav.work },
-    { href: "#guests", label: T.nav.guests },
+    { href: "#booth", label: T.nav.booth },
+    { href: "#owner", label: T.nav.owner },
+    { href: "#frames", label: T.nav.frames },
     { href: "#faq", label: T.nav.faq },
   ];
   return (
     <div className="flex flex-1 flex-col overflow-x-clip bg-cream">
       <SetPageLang lang={lang} />
-      <header className={cx(WRAP, "flex h-[88px] items-center justify-between gap-4 whitespace-nowrap")}>
+      <BoothFontFaces />
+      <header className={cx(WRAP, "relative z-10 flex h-[76px] items-center justify-between gap-4 whitespace-nowrap")}>
         <Wordmark />
         <nav className="hidden gap-8 text-sm font-medium lg:flex" aria-label="Main">
           {NAV.map((n) => (
@@ -42,57 +47,38 @@ export function LandingPage({ lang }: { lang: Lang }) {
       </header>
 
       <main>
-        <Hero h={T.hero} />
+        <BoothProvider key={lang} T={T}>
+          <section className={cx(WRAP, "relative grid gap-x-10 gap-y-7 pt-4 pb-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:pt-6 lg:pb-32")}>
+            <div className="relative z-[1] lg:self-center">
+              <h1 className="max-w-[9ch] text-[clamp(3rem,5.5vw,4.9rem)] leading-[0.96] font-extrabold tracking-[-0.035em]">{T.hero.title}</h1>
+              <p className="mt-6 max-w-[40ch] text-[1.0625rem] leading-relaxed">{T.hero.body}</p>
+              <p className="mt-4 hidden max-w-[40ch] leading-relaxed text-muted lg:block">{T.hero.who}</p>
+            </div>
+            <div className="relative z-[1] min-w-0">
+              <Art name="back" className="pointer-events-none absolute -bottom-20 -left-[1%] -z-10 hidden h-auto w-[116%] max-w-none [clip-path:inset(28%_0_0_0)] lg:block" priority />
+              <Booth />
+            </div>
+            <p className="relative max-w-[40ch] leading-relaxed text-muted lg:hidden">{T.hero.who}</p>
+          </section>
 
-        <TornEdge side="top" className="relative z-10 -mt-7 sm:-mt-12" />
-        <section id="look" className="relative z-10 -mt-px scroll-mt-10 bg-slate text-paper">
-          <div className={cx(WRAP, "pt-12 pb-16 sm:pt-16 sm:pb-20")}>
-            <LookDemo key={lang} T={T} />
-          </div>
-        </section>
-        <TornEdge side="bottom" />
+          <TornEdge side="top" className="relative z-10 -mt-7 sm:-mt-12" />
+          <section id="owner" className="relative z-10 -mt-px scroll-mt-4 bg-slate text-paper">
+            <div className={cx(WRAP, "pt-10 pb-16 sm:pt-14 sm:pb-20")}>
+              <OwnerSide />
+            </div>
+          </section>
+          <TornEdge side="bottom" />
 
-        <section id="work" className={cx(WRAP, "grid scroll-mt-6 gap-x-6 gap-y-10 pt-16 pb-24 lg:grid-cols-12")}>
-          <div className="lg:col-span-5">
-            <h2 className="max-w-[13ch] text-[clamp(2.25rem,4vw,3.5rem)] leading-[1.05] tracking-[-0.02em]">{T.work.title}</h2>
-            <BoothArt mood="on" className="mt-8 hidden w-[320px] lg:block" />
-          </div>
-          <dl className="lg:col-span-6 lg:col-start-7 lg:pt-2">
-            {T.work.items.map((it) => (
-              <div key={it.title} className="border-t border-line-strong/60 py-6 first:border-t-0 first:pt-0">
-                <dt className="font-display text-[1.625rem] leading-tight">{it.title}</dt>
-                <dd className="mt-2 max-w-[56ch] text-[1.0625rem] leading-relaxed text-muted">{it.body}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+          <section id="frames" className="scroll-mt-6 pt-14 pb-16">
+            <FrameRack />
+          </section>
+        </BoothProvider>
 
-        <section id="frames" className={cx(WRAP, "pb-24")}>
-          <h2 className="text-[clamp(2.25rem,4vw,3.5rem)] leading-[1.05] tracking-[-0.02em]">{T.frames.title}</h2>
-          <p className="mt-4 max-w-[52ch] text-[1.0625rem] leading-relaxed text-muted">{T.frames.body}</p>
-          <FrameShowcase t={T.frames} />
-        </section>
+        <Saturday t={T.saturday} />
 
-        <section id="guests" className={cx(WRAP, "scroll-mt-6 pb-24")}>
-          <h2 className="text-[clamp(2.25rem,4vw,3.5rem)] leading-[1.05] font-medium tracking-[-0.02em] italic">{T.guests.title}</h2>
-          <div className="mt-8 overflow-x-auto pb-3" tabIndex={0} role="region" aria-label={T.guests.title}>
-            <ol className="grid min-w-[1040px] grid-cols-5 gap-4 border border-line bg-paper p-4 pb-5">
-              {T.guests.steps.map((s, i) => (
-                <li key={s}>
-                  <Art name={STEP_ART[i]!} className="block h-auto w-full" />
-                  <p className="mt-3.5 font-display text-[1.3125rem] leading-snug font-semibold">
-                    <span className="mr-2 text-brand-600">{i + 1}</span>
-                    {s}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section id="faq" className={cx(WRAP, "grid scroll-mt-6 gap-x-6 gap-y-8 pb-24 lg:grid-cols-12")}>
-          <h2 className="max-w-[12ch] text-[clamp(2.25rem,4vw,3.5rem)] leading-[1.05] tracking-[-0.02em] lg:col-span-5">{T.faq.title}</h2>
-          <div className="lg:col-span-6 lg:col-start-7">
+        <section id="faq" className={cx(WRAP, "scroll-mt-6 pb-24 lg:pl-[22%]")}>
+          <h2 className="text-[clamp(2rem,3.4vw,2.875rem)] leading-[1.05] tracking-[-0.02em]">{T.faq.title}</h2>
+          <div className="mt-6">
             {T.faq.items.map((f) => (
               <details key={f.q} className="group border-b border-line-strong/60 [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-4 text-[1.0625rem] font-medium hover:text-brand-600">
@@ -101,21 +87,17 @@ export function LandingPage({ lang }: { lang: Lang }) {
                     +
                   </span>
                 </summary>
-                <p className="max-w-[60ch] pb-5 leading-relaxed text-muted">{f.a}</p>
+                <p className="max-w-[62ch] pb-5 leading-relaxed text-muted">{f.a}</p>
               </details>
             ))}
           </div>
-        </section>
-
-        <section className={cx(WRAP, "flex flex-col items-start gap-8 pb-20 sm:flex-row sm:items-center sm:gap-12")}>
-          <Art name="postcard" alt="" className="h-auto w-64 shrink-0 -rotate-2 sm:w-80" />
-          <div>
-            <h2 className="text-[clamp(2.25rem,4vw,3.5rem)] leading-[1.05] font-medium tracking-[-0.02em] italic">{T.cta.title}</h2>
-            <p className="mt-3 text-[1.0625rem] text-muted">{T.cta.body}</p>
-            <ButtonLink href="/login" className="mt-6 min-h-12 px-7">
+          <p className="mt-10 text-[1.0625rem] leading-relaxed">
+            <strong className="font-semibold">{T.cta.title}</strong>{" "}
+            <a href="/login" className="font-semibold text-brand-600 underline underline-offset-4">
               {T.cta.button}
-            </ButtonLink>
-          </div>
+            </a>
+            . <span className="text-muted">{T.cta.body}</span>
+          </p>
         </section>
       </main>
 
@@ -139,31 +121,22 @@ export function LandingPage({ lang }: { lang: Lang }) {
   );
 }
 
-/**
- * The headline runs through the collage: slate sun and torn paper at the back, then the dark lines,
- * then the figure, then the orange lines. On small screens it simply stacks.
- */
-function Hero({ h }: { h: LandingText["hero"] }) {
-  const line = "text-[clamp(2.25rem,11.6vw,6.625rem)] lg:text-[clamp(4.25rem,7.3vw,6.625rem)]";
-  const art = "[grid-area:5/1/6/-1] -mx-2 mt-3 h-auto w-[calc(100%+1rem)] max-w-none lg:[grid-area:1/2/6/9] lg:mx-0 lg:mt-3 lg:ml-9 lg:w-full lg:self-end";
+/** One busy day told by the clock. The three booths are drawn in the state they are in at that hour. */
+function Saturday({ t }: { t: LandingText["saturday"] }) {
+  const mood = ["on", "low", "off"] as const;
   return (
-    <section className={cx(WRAP, "relative grid grid-cols-12 gap-x-6 lg:grid-rows-[repeat(4,auto)_1fr]")}>
-      <h1 className="contents leading-[0.94] font-extrabold tracking-[-0.035em] uppercase">
-        <span className={cx(line, "relative z-[1] [grid-area:1/1/2/-1] lg:mt-5")}>{h.lines[0]} </span>
-        <span className={cx(line, "relative z-[3] [grid-area:2/1/3/-1] text-brand")}>{h.lines[1]} </span>
-        <span className={cx(line, "relative z-[1] [grid-area:3/1/4/-1] mt-2 text-right lg:mt-7")}>{h.lines[2]} </span>
-        <span className={cx(line, "relative z-[3] [grid-area:4/1/5/-1] text-right text-brand")}>{h.lines[3]}</span>
-      </h1>
-      <Art name="back" className={cx(art, "relative z-0")} priority />
-      <Art name="figure" alt={h.figureAlt} className={cx(art, "collage-in pointer-events-none relative z-[2]")} priority />
-      <Art name="sprig" className="relative z-[1] [grid-area:1/10/3/-1] hidden h-auto w-[190px] justify-self-end lg:block" />
-      <Art name="postcard" alt={h.postcardAlt} className="relative z-[3] [grid-area:5/1/6/4] mb-21 hidden h-auto w-[88%] self-end lg:block" />
-      <div className="relative z-[3] [grid-area:6/1/7/-1] pt-7 pb-20 lg:[grid-area:5/10/6/-1] lg:self-end lg:pt-8 lg:pb-24">
-        <p className="max-w-[46ch] text-[1.0625rem] leading-relaxed text-ink/90">{h.body}</p>
-        <a href="/login" className={buttonClass("primary", "mt-6 min-h-12 px-7")}>
-          {h.cta}
-        </a>
-      </div>
+    <section className={cx(WRAP, "pt-6 pb-24")}>
+      <h2 className="max-w-[16ch] text-[clamp(2.25rem,5vw,4rem)] leading-[1.02] tracking-[-0.02em]">{t.title}</h2>
+      <p className="mt-4 max-w-[60ch] text-[1.0625rem] leading-relaxed text-muted">{t.body}</p>
+      <ol className="mt-10 grid gap-x-10 gap-y-10 md:grid-cols-6">
+        {t.items.map((it, i) => (
+          <li key={it.time} className={cx(i < 3 ? "md:col-span-2" : "md:col-span-3", i === 1 && "md:mt-14", i === 2 && "md:mt-5", i === 4 && "md:mt-10")}>
+            {mood[i] ? <BoothArt mood={mood[i]} className="mb-4 h-auto w-44 md:w-[82%]" /> : null}
+            <time className="num font-display text-[2.25rem] leading-none font-semibold text-brand">{it.time}</time>
+            <p className="mt-2 max-w-[42ch] text-[1.0625rem] leading-relaxed">{it.text}</p>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

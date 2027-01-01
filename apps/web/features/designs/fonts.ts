@@ -17,6 +17,27 @@ const FILES: Array<{ family: string; file: string; weight: string; style: string
   { family: "Dancing Script", file: "dancing-script-latin-700-normal", weight: "700", style: "normal" },
 ];
 
+/** @font-face rules with the files inside them, for pictures of a design that are saved outside the page. */
+export async function embeddedFontCss(families: ReadonlySet<string>): Promise<string> {
+  const rules = await Promise.all(
+    FILES.filter((f) => families.has(f.family)).map(async (f) => {
+      const res = await fetch(`/designer-fonts/${f.file}.woff2`);
+      if (!res.ok) return "";
+      return `@font-face{font-family:'${f.family}';font-weight:${f.weight};font-style:${f.style};src:url(${await blobToDataUrl(await res.blob())}) format('woff2');}`;
+    }),
+  );
+  return rules.join("");
+}
+
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error ?? new Error("Could not read the picture"));
+    r.readAsDataURL(blob);
+  });
+}
+
 let loading: Promise<void> | null = null;
 
 /** Resolves when every designer font is ready (a font that fails to load falls back quietly). */
