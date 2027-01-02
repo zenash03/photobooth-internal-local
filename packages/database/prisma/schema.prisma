@@ -94,6 +94,7 @@ model Organization {
   pricing         PhotoboxPricing[]
   boothThemes     BoothTheme[]
   events          Event[]
+  partnerLeads    PartnerLead[]
 }
 
 enum OrganizationMemberRole {
@@ -187,6 +188,39 @@ enum LicenseRequestStatus {
   PENDING
   FULFILLED
   DECLINED
+}
+
+enum PartnerLeadStatus {
+  NEW
+  CONTACTED
+  APPROVED
+  DECLINED
+}
+
+/// Someone who asked for an account on the public home page. Approving one creates their business.
+model PartnerLead {
+  id             String            @id @default(uuid()) @db.Uuid
+  name           String
+  businessName   String
+  /// Digits with country code, e.g. 6281234567890.
+  phone          String
+  email          String
+  city           String
+  /// "0", "1", "2-4" or "5+": how many booths they already run.
+  booths         String
+  note           String?
+  /// Language of the form they filled in: "en" or "id".
+  locale         String            @default("id")
+  status         PartnerLeadStatus @default(NEW)
+  organizationId String?           @db.Uuid
+  decidedAt      DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([email])
 }
 
 /// A tenant asking the platform team for a license key (self sign-up flow).

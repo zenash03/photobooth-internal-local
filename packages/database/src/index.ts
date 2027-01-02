@@ -43,6 +43,7 @@ export {
   MidtransEnvironment,
   Severity,
   OrganizationMemberRole,
+  PartnerLeadStatus,
   PaymentMode,
   PaymentStatus,
   FrameAudience,

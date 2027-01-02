@@ -88,6 +88,7 @@ services:
       RATE_LIMIT_MODE: redis
       MAIL_FROM: ${MAIL_FROM:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      PARTNER_LEADS_EMAIL: ${PARTNER_LEADS_EMAIL:-}
       # Private guest-photo object storage (R2 / MinIO / S3). Required for uploads.
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
       STORAGE_REGION: ${STORAGE_REGION:-auto}

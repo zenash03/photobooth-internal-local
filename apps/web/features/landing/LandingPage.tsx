@@ -6,6 +6,7 @@ import { Booth } from "./Booth";
 import { BoothProvider } from "./BoothContext";
 import { FrameRack } from "./FrameRack";
 import { OwnerSide } from "./OwnerSide";
+import { PartnerForm } from "./PartnerForm";
 import { SetPageLang } from "./SetPageLang";
 import { LANDING_TEXT, LANG_PATH, type Lang, type LandingText } from "./content";
 
@@ -24,6 +25,7 @@ export function LandingPage({ lang }: { lang: Lang }) {
     { href: "#owner", label: T.nav.owner },
     { href: "#frames", label: T.nav.frames },
     { href: "#faq", label: T.nav.faq },
+    { href: "#partner", label: T.nav.partner },
   ];
   return (
     <div className="flex flex-1 flex-col overflow-x-clip bg-cream">
@@ -52,13 +54,17 @@ export function LandingPage({ lang }: { lang: Lang }) {
             <div className="relative z-[1] lg:self-center">
               <h1 className="max-w-[10.5ch] text-[clamp(3.1rem,5.7vw,5.1rem)] leading-[0.92] font-bold tracking-[-0.05em]">{T.hero.title}</h1>
               <p className="mt-6 max-w-[40ch] text-[1.0625rem] leading-relaxed">{T.hero.body}</p>
-              <p className="mt-4 hidden max-w-[40ch] leading-relaxed text-muted lg:block">{T.hero.who}</p>
+              <p className="mt-4 hidden max-w-[40ch] leading-relaxed text-muted lg:block">
+                {T.hero.who} <JoinLink>{T.hero.join}</JoinLink>
+              </p>
             </div>
             <div className="relative z-[1] min-w-0">
               <Art name="back" className="pointer-events-none absolute -bottom-20 -left-[1%] -z-10 hidden h-auto w-[116%] max-w-none [clip-path:inset(28%_0_0_0)] lg:block" priority />
               <Booth />
             </div>
-            <p className="relative max-w-[40ch] leading-relaxed text-muted lg:hidden">{T.hero.who}</p>
+            <p className="relative max-w-[40ch] leading-relaxed text-muted lg:hidden">
+              {T.hero.who} <JoinLink>{T.hero.join}</JoinLink>
+            </p>
           </section>
 
           <TornEdge side="top" className="relative z-10 -mt-7 sm:-mt-12" />
@@ -91,13 +97,23 @@ export function LandingPage({ lang }: { lang: Lang }) {
               </details>
             ))}
           </div>
-          <p className="mt-10 text-[1.0625rem] leading-relaxed">
-            <strong className="font-semibold">{T.cta.title}</strong>{" "}
-            <a href="/login" className="font-semibold text-brand-600 underline underline-offset-4">
-              {T.cta.button}
-            </a>
-            . <span className="text-muted">{T.cta.body}</span>
-          </p>
+        </section>
+
+        <section id="partner" className="scroll-mt-6 border-t border-line pt-16 pb-24">
+          <div className={cx(WRAP, "grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]")}>
+            <div>
+              <h2 className="max-w-[13ch] text-[clamp(2.375rem,5vw,4.25rem)] leading-[0.98] tracking-[-0.045em]">{T.partner.title}</h2>
+              <p className="mt-5 max-w-[44ch] text-[1.0625rem] leading-relaxed">{T.partner.body}</p>
+              <p className="mt-4 max-w-[44ch] leading-relaxed text-muted">{T.partner.trial}</p>
+              <p className="mt-8 leading-relaxed">
+                {T.cta.title}{" "}
+                <a href="/login" className="font-semibold text-brand-600 underline underline-offset-4">
+                  {T.cta.button}
+                </a>
+              </p>
+            </div>
+            <PartnerForm t={T.partner} lang={lang} />
+          </div>
         </section>
       </main>
 
@@ -118,6 +134,14 @@ export function LandingPage({ lang }: { lang: Lang }) {
         </div>
       </footer>
     </div>
+  );
+}
+
+function JoinLink({ children }: { children: string }) {
+  return (
+    <a href="#partner" className="font-semibold text-brand-600 underline underline-offset-4">
+      {children}
+    </a>
   );
 }
 

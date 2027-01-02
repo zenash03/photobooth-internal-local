@@ -13,7 +13,8 @@ export type RateLimitBucket =
   | "gallery-archive"
   | "gallery-media"
   | "org-invite"
-  | "org-invite-accept";
+  | "org-invite-accept"
+  | "partner-lead";
 
 export type RateLimitPolicy = {
   /** Maximum successful increments inside the window. */
@@ -45,4 +46,6 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitBucket, RateLimitPolicy> = {
   "gallery-media": { limit: 120, windowSec: 60 },
   "org-invite": { limit: 20, windowSec: 60 },
   "org-invite-accept": { limit: 20, windowSec: 60 },
+  // Public form on the home page.
+  "partner-lead": { limit: 5, windowSec: 600 },
 };

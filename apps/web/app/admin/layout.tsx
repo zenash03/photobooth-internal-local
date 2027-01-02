@@ -32,6 +32,9 @@ async function AdminShell({ children }: { children: ReactNode }) {
           <NavLink href="/admin" exact icon={<Icon name="shield" />}>
             Overview
           </NavLink>
+          <NavLink href="/admin/leads" icon={<Icon name="users" />}>
+            New partners
+          </NavLink>
           <NavLink href="/admin/frames" icon={<Icon name="frame" />}>
             Frames
           </NavLink>

@@ -18,6 +18,7 @@ This repository is a **pnpm workspace monorepo**. The Next.js web app (`apps/web
 - **Photobox pages** (click any photobox): Overview, Monitoring (24h availability, paper chart, health history), Revenue, Prints & frames (sheets per day, most used frames, failed prints) and Logs.
 - **Notifications** in the website for offline booths, camera/printer/paper/disk problems, failed captures and prints, and app errors.
 - **Revenue** from Midtrans QRIS payments, per photobox and per day, with CSV export. Each business uses its own Midtrans account (key entered in Settings) or the central MemoriAbadi account.
+- **New partners.** People ask for an account with the form on the home page (`/#partner`). The team sees them under `/admin/leads` and gets an email (needs `RESEND_API_KEY` and `MAIL_FROM`; sent to `PARTNER_LEADS_EMAIL`, or every platform admin). Approving creates the business, the owner's invitation link and, if wanted, a trial license for one booth, with a ready WhatsApp message. The link and key are shown once. Public registration stays off.
 - **Platform admin** (`/admin`): every business, open license requests, platform-wide revenue.
 
 How the desktop app talks to the website: [`docs/device-api.md`](docs/device-api.md).

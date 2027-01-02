@@ -70,6 +70,7 @@ services:
       RATE_LIMIT_MODE: redis
       MAIL_FROM: ${MAIL_FROM:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      PARTNER_LEADS_EMAIL: ${PARTNER_LEADS_EMAIL:-}
       CRON_SECRET: ${CRON_SECRET:-}
       # Private guest-photo object storage (Cloudflare R2 or S3-compatible). Required for uploads.
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}

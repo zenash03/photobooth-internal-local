@@ -24,7 +24,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const in30 = new Date(now.getTime() + 30 * 86400_000);
   const month = resolvePeriod("month", now);
 
-  const [tenants, boxCounts, onlineCounts, licenseCounts, requests, paidToday, paidMonth, summaries, expiring, offLicenses] = await Promise.all([
+  const [tenants, boxCounts, onlineCounts, licenseCounts, requests, paidToday, paidMonth, summaries, expiring, offLicenses, newLeads] = await Promise.all([
     db.organization.findMany({
       where: q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { slug: { contains: q.toLowerCase() } }] } : {},
       include: { members: { where: { role: "OWNER" }, include: { user: { select: { email: true } } }, take: 1, orderBy: { createdAt: "asc" } } },
@@ -40,6 +40,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     ownerSummaries({}, month),
     db.license.count({ where: { enabled: true, type: "EXPIRING", expiresAt: { gt: now, lte: in30 } } }),
     db.license.count({ where: { enabled: false } }),
+    db.partnerLead.count({ where: { status: "NEW" } }),
   ]);
   const count = (rows: Array<{ organizationId: string; _count: { _all: number } }>, id: string) => rows.find((r) => r.organizationId === id)?._count._all ?? 0;
   const totalBoxes = boxCounts.reduce((s, r) => s + r._count._all, 0);
@@ -60,6 +61,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {", "}
         {offLicenses} turned off
       </p>
+
+      {newLeads ? (
+        <p className="mt-5 rounded-md bg-paper px-4 py-3 text-sm ring-1 ring-line ring-inset">
+          {newLeads === 1 ? "One person asked" : `${newLeads} people asked`} for an account on the home page.{" "}
+          <Link href="/admin/leads" className="font-semibold text-brand-600 underline underline-offset-4">
+            See new partners
+          </Link>
+        </p>
+      ) : null}
 
       <Card className="mt-6">
         <CardTitle>License requests</CardTitle>

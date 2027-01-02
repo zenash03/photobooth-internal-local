@@ -3,6 +3,8 @@
  * The two must have the same shape; TypeScript checks that through `LandingText`.
  */
 
+import type { LeadBooths, LeadField } from "@/lib/partner-lead";
+
 export type Lang = "en" | "id";
 
 export const LANG_PATH: Record<Lang, string> = { en: "/", id: "/id" };
@@ -12,8 +14,8 @@ export type BoothEvent = "start" | "photo" | "paid" | "print" | "saved" | "look"
 
 export type LandingText = {
   meta: { title: string; description: string };
-  nav: { booth: string; owner: string; frames: string; faq: string; signIn: string; language: string };
-  hero: { title: string; body: string; who: string };
+  nav: { booth: string; owner: string; frames: string; faq: string; partner: string; signIn: string; language: string };
+  hero: { title: string; body: string; who: string; join: string };
   play: {
     camera: string; pick: string; models: string; privacy: string;
     asking: string; photoOf: string; getReady: string; cancel: string;
@@ -31,7 +33,15 @@ export type LandingText = {
   frames: { title: string; titleOwn: string; body: string; bodyOwn: string; all: string; categories: Record<string, string>; close: string; use: string; open: string };
   saturday: { title: string; body: string; items: Array<{ time: string; text: string }> };
   faq: { title: string; items: Array<{ q: string; a: string }> };
-  cta: { title: string; body: string; button: string };
+  partner: {
+    title: string; body: string; trial: string;
+    name: string; business: string; phone: string; email: string; city: string; booths: string;
+    boothOptions: Record<LeadBooths, string>;
+    note: string; notePlaceholder: string; send: string; sending: string; privacy: string;
+    sentTitle: string; sentBody: string;
+    errors: Record<LeadField | "busy" | "failed", string>;
+  };
+  cta: { title: string; button: string };
   footer: string;
   /** Words on the booth screen (the booth's own text when empty). */
   booth: Partial<Record<"brandName" | "attractTitle" | "attractSubtitle" | "attractCta" | "frameTitle" | "smile" | "printing" | "thankYou" | "thankYouSubtitle" | "backToHome", string>>;
@@ -44,11 +54,12 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
       title: "MemoriAbadi Cloud: try the photobooth, then run one",
       description: "Take three photos on this page and keep the strip. Then see what the booth’s owner sees: payments, prints and problems, from anywhere.",
     },
-    nav: { booth: "The booth", owner: "Owner’s side", frames: "Frames", faq: "Questions", signIn: "Sign in", language: "Language" },
+    nav: { booth: "The booth", owner: "Owner’s side", frames: "Frames", faq: "Questions", partner: "Get a booth", signIn: "Sign in", language: "Language" },
     hero: {
       title: "This page is\u00a0a photobooth.",
       body: "Press the button. Three photos, one strip, yours to keep. Then scroll down to see what the booth’s owner just saw.",
       who: "MemoriAbadi is what photobox owners use to run their booths.",
+      join: "Want it for yours?",
     },
     play: {
       camera: "Start with my camera", pick: "Pick photos", models: "No camera? Use ours", privacy: "Your photos stay in this browser. They are never sent to us.",
@@ -91,7 +102,7 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
       items: [
         {
           q: "How do I start?",
-          a: "The MemoriAbadi team sets up your account and gives you a license key for each booth. Type the key into the Photobox app once, choose a booth look and frames, and connect your Midtrans account.",
+          a: "Fill in the form below and we’ll message you on WhatsApp. The MemoriAbadi team then sets up your account and gives you a license key for each booth. Type the key into the Photobox app once, choose a booth look and frames, and connect your Midtrans account.",
         },
         {
           q: "What happens when the internet drops at the venue?",
@@ -116,7 +127,22 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         },
       ],
     },
-    cta: { title: "Already have an account?", body: "New owners get theirs from the MemoriAbadi team.", button: "Sign in" },
+    partner: {
+      title: "Put this in your own booth",
+      body: "Tell us a little about your business. Someone from our team reads it and messages you on WhatsApp to talk about the booth, the price and the setup.",
+      trial: "You can ask to try it on one booth for free first.",
+      name: "Your name", business: "Business name", phone: "WhatsApp number", email: "Email", city: "City", booths: "Booths you have now",
+      boothOptions: { "0": "None yet", "1": "One", "2-4": "Two to four", "5+": "Five or more" },
+      note: "Anything else? (optional)", notePlaceholder: "Which camera and printer you have, or an event date",
+      send: "Ask for an account", sending: "Sending…", privacy: "We only use this to contact you about MemoriAbadi.",
+      sentTitle: "Got it, {name}.", sentBody: "We’ll message you on WhatsApp at +{phone}. If that number is wrong, reload the page and send it again.",
+      errors: {
+        name: "Write your name.", business: "Write your business name.", phone: "That doesn’t look like a phone number. Example: 0812 3456 7890.",
+        email: "That doesn’t look like an email address.", city: "Write your city.", booths: "Choose how many booths you have.", note: "Keep the note under 1,000 characters.",
+        busy: "Too many tries from your connection. Wait ten minutes, then send it again.", failed: "It didn’t send. What you typed is still here, so try again.",
+      },
+    },
+    cta: { title: "Already have an account?", button: "Sign in" },
     footer: "For people who own photoboxes",
     booth: {},
     brandFallback: "Your Studio",
@@ -127,11 +153,12 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
       title: "MemoriAbadi Cloud: coba photobooth-nya, lalu kelola punya sendiri",
       description: "Ambil tiga foto di halaman ini dan simpan stripnya. Lalu lihat apa yang dilihat pemilik booth: pembayaran, cetakan, dan masalah, dari mana saja.",
     },
-    nav: { booth: "Booth", owner: "Sisi pemilik", frames: "Frame", faq: "Pertanyaan", signIn: "Masuk", language: "Bahasa" },
+    nav: { booth: "Booth", owner: "Sisi pemilik", frames: "Frame", faq: "Pertanyaan", partner: "Jadi partner", signIn: "Masuk", language: "Bahasa" },
     hero: {
       title: "Halaman ini photobooth.",
       body: "Pencet tombolnya. Tiga foto, satu strip, boleh dibawa pulang. Habis itu scroll ke bawah dan lihat apa yang barusan dilihat pemilik booth.",
       who: "MemoriAbadi dipakai pemilik photobox untuk mengelola booth mereka.",
+      join: "Mau pakai juga?",
     },
     play: {
       camera: "Mulai pakai kamera saya", pick: "Pilih foto", models: "Tidak ada kamera? Pakai foto kami", privacy: "Foto tetap di browser ini. Tidak pernah dikirim ke kami.",
@@ -190,7 +217,7 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
       items: [
         {
           q: "Bagaimana cara mulainya?",
-          a: "Tim MemoriAbadi menyiapkan akun dan memberi satu kunci lisensi untuk tiap booth. Masukkan kuncinya sekali ke aplikasi Photobox, pilih tampilan booth dan frame, lalu hubungkan akun Midtrans Anda.",
+          a: "Isi form di bawah, nanti kami hubungi lewat WhatsApp. Tim MemoriAbadi lalu menyiapkan akun dan memberi satu kunci lisensi untuk tiap booth. Masukkan kuncinya sekali ke aplikasi Photobox, pilih tampilan booth dan frame, lalu hubungkan akun Midtrans Anda.",
         },
         {
           q: "Bagaimana kalau internet di lokasi putus?",
@@ -218,7 +245,22 @@ export const LANDING_TEXT: Record<Lang, LandingText> = {
         },
       ],
     },
-    cta: { title: "Sudah punya akun?", body: "Pemilik baru mendapat akun dari tim MemoriAbadi.", button: "Masuk" },
+    partner: {
+      title: "Pakai ini di booth Anda",
+      body: "Ceritakan sedikit tentang bisnis Anda. Tim kami akan membacanya dan menghubungi Anda lewat WhatsApp untuk membahas booth, harga, dan pemasangannya.",
+      trial: "Anda bisa minta coba gratis dulu di satu booth.",
+      name: "Nama Anda", business: "Nama bisnis", phone: "Nomor WhatsApp", email: "Email", city: "Kota", booths: "Jumlah booth sekarang",
+      boothOptions: { "0": "Belum punya", "1": "Satu", "2-4": "Dua sampai empat", "5+": "Lima atau lebih" },
+      note: "Ada yang mau ditambahkan? (boleh kosong)", notePlaceholder: "Kamera dan printer yang dipakai, atau tanggal acara",
+      send: "Minta akun", sending: "Mengirim…", privacy: "Data ini hanya dipakai untuk menghubungi Anda soal MemoriAbadi.",
+      sentTitle: "Sudah kami terima, {name}.", sentBody: "Kami akan menghubungi Anda lewat WhatsApp di +{phone}. Kalau nomornya salah, muat ulang halaman ini dan kirim lagi.",
+      errors: {
+        name: "Tulis nama Anda.", business: "Tulis nama bisnis Anda.", phone: "Nomornya sepertinya salah. Contoh: 0812 3456 7890.",
+        email: "Alamat emailnya sepertinya salah.", city: "Tulis kota Anda.", booths: "Pilih jumlah booth Anda.", note: "Catatannya maksimal 1.000 karakter.",
+        busy: "Terlalu banyak percobaan dari koneksi Anda. Tunggu sepuluh menit, lalu kirim lagi.", failed: "Belum terkirim. Isian Anda masih ada, silakan coba lagi.",
+      },
+    },
+    cta: { title: "Sudah punya akun?", button: "Masuk" },
     footer: "Untuk orang yang punya photobox",
     booth: {
       attractTitle: "Ayo bergaya!",
